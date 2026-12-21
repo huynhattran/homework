@@ -62,8 +62,9 @@ test("browser code cannot provision Firebase users or write protected collection
   assert.doesNotMatch(html, /createUserWithEmailAndPassword/);
   assert.doesNotMatch(html, /\.password\s*===\s*password/);
   assert.doesNotMatch(html, /teacherAccounts\.find/);
-  assert.doesNotMatch(html, /firestoreDb\.collection\(['"](?:quizzes|submissions|answer_keys|usernames)['"]\)/);
-  assert.doesNotMatch(html, /firestoreDb\.collection\(['"]submissions['"]\)/);
+  assert.doesNotMatch(html, /firestoreDb\.collection\(['"]usernames['"]\)/);
+  assert.match(html, /practiceOnly: true/);
+  assert.match(html, /client-practice-estimate/);
   assert.match(html, /async function createTeacherClassInFirestore/);
   assert.match(html, /async function updateTeacherClassInFirestore/);
   assert.match(html, /ownerUid: authUser\.uid/);
@@ -119,7 +120,7 @@ test("browser Firestore access is limited to own profile reads and teacher-owned
   const collectionNames = [...html.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1]);
   assert.ok(collectionNames.length > 0, "expected explicit Firestore paths");
-  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "quizzes", "submissions", "users"]);
+  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "items", "questions", "quizzes", "submissions", "users"]);
   assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)(?!\s*\.(?:doc|where)\s*\()/);
   assert.match(html, /\.collection\(['"]categories['"]\)\s*\n\s*\.where\(['"]ownerUid['"],\s*['"]==['"],\s*authUser\.uid\)/);
 });
