@@ -46,7 +46,7 @@ test("teacher listing transports include submissions without enabling the migrat
 
 test("new managed accounts have a Firebase password-change flow", () => {
   assert.match(html, /function renderPasswordChangeRequiredView/);
-  assert.match(html, /completePasswordChangeViaFunction/);
+  assert.match(html, /changeOwnPasswordViaFunction/);
   assert.match(html, /reauthenticateWithCredential/);
   assert.match(html, /updatePassword/);
 });
