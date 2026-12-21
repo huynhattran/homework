@@ -17,7 +17,7 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 
 4. **Schema hồ sơ không thống nhất.** Function backend lưu `fullName`; giao diện hiện đọc `name`. Backend cũng yêu cầu mật khẩu tối thiểu 8 ký tự, còn giao diện hiện chấp nhận từ 6 ký tự. Cần chốt một schema và một chính sách mật khẩu trước khi nối hai phía.
 
-5. **Dữ liệu mẫu và đáp án có trong mã frontend.** Các tài khoản đăng nhập mẫu hard-code (`hocsinh`/`giaovien`) đã được gỡ khỏi frontend và có regression test. Tuy nhiên, `index.html` vẫn chứa dữ liệu bài kiểm tra mẫu có trường đáp án/giải thích và dữ liệu bài nộp mẫu; không được coi dữ liệu này là dữ liệu riêng tư hoặc dùng làm kho đáp án thật.
+5. **Dữ liệu cũ trên thiết bị.** Đã xóa DEFAULT_QUIZZES khỏi mã frontend và không còn tài khoản demo. Dữ liệu quiz/submission legacy có thể còn trong localStorage/IndexedDB của thiết bị cũ; không được đồng bộ trực tiếp. Chỉ migration quiz qua CLI sau dry-run và backup; submission legacy vẫn được gắn nhãn chưa xác minh.
 
 6. **Chấm điểm cần được tin cậy ở backend.** Việc gửi bài và dữ liệu kết quả hiện có thao tác từ client. Đáp án đúng phải nằm trong vùng chỉ backend đọc được; backend mới xác thực bài nộp và tính điểm.
 
