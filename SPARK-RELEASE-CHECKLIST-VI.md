@@ -2,66 +2,59 @@
 
 Ngày rà soát: 21/12/2026
 
-Tài liệu này là cổng kiểm tra trước khi phát hành, không phải xác nhận website đã sẵn sàng.
+Tài liệu này phân biệt rõ phần triển khai đã kiểm thử và các thao tác còn cần chủ dự án xác nhận. CI xanh không đồng nghĩa website đã được phát hành.
 
 ## Giới hạn cố định
 
-- Hosting tĩnh GitHub Pages.
-- Firebase Authentication và Cloud Firestore trên gói Spark.
-- Không bật Blaze, Cloud Billing, Cloud Functions, Storage upload hoặc dịch vụ trả phí.
-- Không đưa mật khẩu, private key, service-account JSON hoặc token quản trị vào repository hay frontend.
-- Không dùng điểm do trình duyệt tính làm điểm thi chính thức.
-- Không cam kết giữ bí mật answer key trong mô hình client-only.
+- Hosting tĩnh GitHub Pages; Firebase Authentication và Cloud Firestore trên gói Spark.
+- Không bật Blaze/Cloud Billing, không triển khai Cloud Functions hoặc Firebase Storage.
+- Không đưa mật khẩu, private key, service-account JSON hoặc token quản trị vào repository/frontend.
+- Bài làm và điểm do trình duyệt tính chỉ là luyện tập; answer key gửi tới trình duyệt không thể được coi là bí mật.
 
-## Các việc đã có trong nhánh thử nghiệm
+## Đã hoàn thành trên nhánh PR #6
 
-- Candidate Rules tách riêng tại `firestore.spark.rules`; chưa thay `firestore.rules`.
-- Emulator tests cho hồ sơ, lớp, đề, câu hỏi, answer key luyện tập, bài nộp, tài liệu và truy cập chéo lớp.
-- Đã nối UI Spark cho đăng nhập, tải lớp/học sinh/đề/bài nộp/tài liệu; học sinh mở đề đúng lớp, làm bài luyện tập, lưu kết quả và xem lại chi tiết. Lưu ý: các luồng này mới được kiểm tra bằng unit/contract tests và Rules Emulator; chưa được chạy E2E bằng tài khoản Firebase thật.
-- Đã nối luồng giáo viên tạo đề Spark mới theo ba giai đoạn: metadata chưa xuất bản, câu hỏi không chứa đáp án + answer key luyện tập, rồi mới xuất bản.
-- Đã thêm tải dữ liệu bài nộp theo lớp cho giáo viên; điểm hiển thị rõ là dữ liệu luyện tập do client chấm, không phải kết quả thi chính thức.
-- Đã thêm tải nội dung đề khi xuất PDF; đề Spark đã xuất bản không cho sửa/xóa từ giao diện.
-- Tài liệu lớp hiện chỉ đọc metadata; giao diện ẩn thao tác tạo/xóa và không sử dụng Firebase Storage.
-- Cấp tài khoản học sinh vẫn là thao tác thủ công của chủ dự án trong Firebase Console; giao diện không tự cấp role/hồ sơ.
-- Đã tắt holding mode và bật luồng Firebase Auth/Firestore client cho Spark; Playwright smoke mới được cập nhật để kiểm tra màn hình chọn vai trò, cấu hình Firebase, không đọc dữ liệu khi chưa đăng nhập và hiển thị desktop/mobile. Đây vẫn chưa phải E2E đăng nhập hoặc thao tác dữ liệu.
+- Luồng Firebase Auth + Firestore client Spark đã bật; holding mode đã tắt.
+- Hồ sơ người dùng/role/status do chủ dự án cấp thủ công; client không được tạo, sửa hoặc xóa hồ sơ.
+- Candidate Rules tách riêng tại `firestore.spark.rules`; `firebase.json` trỏ emulator/deploy config tới file candidate. Production `firestore.rules` không bị thay thế trong PR này.
+- Admin chỉ đọc; giáo viên chỉ truy cập lớp/dữ liệu thuộc UID của mình; học sinh chỉ truy cập lớp được gán.
+- Đã nối luồng Spark cho lớp, danh sách học sinh, đề luyện tập, câu hỏi, answer key luyện tập, bài nộp và tài liệu chỉ đọc.
+- Giáo viên tạo đề mới theo giai đoạn; câu hỏi công khai không chứa trường đáp án; answer key tách riêng. Đề đã xuất bản không cho sửa/xóa từ UI.
+- Học sinh làm và nộp bài luyện tập; dữ liệu điểm do client chấm không được xem là kết quả thi chính thức.
+- Không dùng Storage upload; không có chức năng tự cấp role/tài khoản từ frontend.
+- Đăng nhập bị từ chối nếu hồ sơ thiếu, sai role hoặc không active; phiên Firebase Auth được đăng xuất khi xác thực role thất bại.
+- Có kiểm thử Auth + Firestore Emulator trên trình duyệt: tài khoản student đăng nhập nhầm màn hình Admin bị từ chối/đăng xuất; tài khoản Admin active đăng nhập thành công.
 
-## Cổng bắt buộc trước khi mở website
+## Kết quả CI mới nhất
 
-1. CI đầy đủ phải thành công trên commit mới nhất. Lượt gần nhất trước khi cập nhật smoke test (run #595) đã đạt unit tests, audit, Firestore Rules Emulator, Spark candidate Rules Emulator, Functions integration và kiểm tra cú pháp JavaScript; chỉ Playwright smoke thất bại vì còn kiểm tra heading/chế độ holding cũ. Đã sửa smoke test theo luồng chọn vai trò Spark; run #596 đang được kiểm tra.
-2. Rà soát diff cuối cùng của `index.html`, `firestore.spark.rules`, `firestore.indexes.json` và các test. Candidate Rules hiện khóa ghi câu hỏi/answer key sau khi đề được xuất bản.
-3. Hoàn thiện chuyển đổi giao diện: đăng nhập, lớp, danh sách học sinh, danh sách đề, làm bài luyện tập, nộp bài, lịch sử điểm luyện tập và tài liệu chỉ đọc.
-4. Thêm kiểm thử giao diện thực tế trên project thử nghiệm và tài khoản giả lập; không thử bằng hồ sơ học sinh thật.
-5. Xác minh truy vấn thực tế không cần quyền đọc collection rộng và mọi thao tác ghi bị Rules giới hạn đúng.
-6. Kiểm tra hiển thị lỗi khi tài khoản không có hồ sơ active, sai lớp, đề legacy hoặc thiếu chỉ mục.
-7. Chỉ sau khi các bước trên đạt mới xem xét thay Firestore Rules production bằng candidate Rules.
-8. Chỉ sau khi Rules đã được kiểm tra trên project thử nghiệm mới xem xét hợp nhất nhánh phát hành GitHub Pages.
-9. Sau phát hành, kiểm tra trang công khai, đăng nhập, phân quyền hai lớp thử nghiệm và đăng xuất trên trình duyệt.
 
-## Cấu hình triển khai đã chuẩn bị và phần cần chủ dự án xác nhận
 
-- Workflow GitHub Pages đã có tại `.github/workflows/deploy-pages.yml`; workflow build đúng một tệp `index.html`, tạo `.nojekyll`, rồi deploy artifact bằng GitHub Pages Actions.
-- Workflow chỉ tự chạy khi có push vào nhánh `main`; cũng có `workflow_dispatch` để chạy thủ công. PR chưa được hợp nhất nên workflow chưa phát hành website.
-- Firebase web config trong `index.html` đang trỏ đúng project ID `eduquiz-bef6d`. Web API key là cấu hình client công khai, không phải service-account/private key; không dùng nó làm cơ chế bảo mật.
-- App Check site key hiện để trống và App Check chưa được kích hoạt. Không bật một provider có thể phát sinh chi phí khi chưa xác nhận giới hạn miễn phí và cấu hình provider.
-- Chủ dự án xác nhận đã hoàn thành các mục Firebase Console: bật Authentication provider Email/Password, thêm `huynhattran.github.io` vào Authorized domains và tạo tài khoản thử nghiệm giáo viên/học sinh. Đây là xác nhận của chủ dự án, chưa được trợ lý xác minh độc lập qua Firebase Console/API. Không yêu cầu hoặc lưu mật khẩu.
-- Cấu hình Pages source phải là GitHub Actions trong Settings → Pages. Quyền này thuộc cài đặt repository; không thể xác nhận hoặc thay đổi chỉ bằng commit mã nguồn.
-- Chỉ mục Firestore trong `firestore.indexes.json` đã có trong repository nhưng chưa được triển khai lên Firebase project. Không deploy indexes hoặc candidate Rules production trước khi có project thử nghiệm và kiểm thử luồng đăng nhập/dữ liệu đầy đủ.
+Run #604 đã thành công toàn bộ trên commit `003645b801b43c1aa0d77244572d8158982f7393`:
+- Dependency audit, unit tests.
+- Firestore Rules Emulator và Spark candidate Rules Emulator.
+- Firebase Functions integration tests (không triển khai Functions).
+- Inline JavaScript syntax guard.
+- Playwright browser smoke desktop/mobile.
+- Firebase Auth + Firestore Emulator browser E2E.
 
-## Tài khoản
+## Rà soát bảo mật và giới hạn còn lại
 
-Vì không có backend tin cậy trên Spark để tạo tài khoản và gán role, chủ dự án phải tạo trước Firebase Authentication users và hồ sơ `users/{uid}` tương ứng bằng Firebase Console. Không bật đăng ký công khai và không cho trình duyệt ghi role hoặc hồ sơ.
+- Rules không cho client ghi hồ sơ/role; không mở quyền đọc/ghi collection đại trà.
+- Query học sinh bị giới hạn theo classId + teacherUid và trạng thái published/schemaVersion.
+- Câu hỏi công khai không chứa đáp án; answer key riêng nhưng học sinh đúng lớp được phép đọc để tự chấm.
+- Bài nộp do client tạo là dữ liệu luyện tập, không chống sửa điểm.
+- Emulator E2E hiện kiểm tra luồng Admin login và từ chối role mismatch; chưa phải kiểm thử toàn bộ mọi thao tác teacher/student trên Firebase project thật.
+- Chủ dự án đã xác nhận đã bật Email/Password, thêm GitHub Pages domain vào Authorized domains và tạo tài khoản thử nghiệm. Trợ lý chưa có quyền truy cập Firebase Console để xác minh độc lập.
+- Cần chủ dự án xác nhận GitHub Settings → Pages dùng GitHub Actions; không thể suy ra cài đặt này từ mã nguồn.
 
-Không gửi mật khẩu, mã xác thực, service-account key hoặc thông tin đăng nhập cho trợ lý. Dùng dữ liệu giả lập trong bước thử nghiệm.
+## Trạng thái phát hành
 
-## Quy tắc dữ liệu luyện tập
+**Phần triển khai và kiểm thử tự động của phần 2 đã hoàn tất trên nhánh thử nghiệm. Website chưa được phát hành.**
 
-- Chỉ hỗ trợ quiz `schemaVersion: 2`.
-- Document đề và câu hỏi không chứa `answer`, `correctAnswer` hoặc `explanation`.
-- Answer key được học sinh đúng lớp đọc trong trình duyệt; người dùng có kỹ năng kỹ thuật có thể xem được.
-- Điểm và câu trả lời do client gửi có thể bị sửa trước khi ghi; chỉ dùng tham khảo/luyện tập.
-- Bài nộp là immutable; không có thao tác sửa/xóa từ client.
-- Tài liệu lớp chỉ đọc metadata; không upload hoặc tải tệp qua Firebase Storage trong bản Spark-only hiện tại.
+PR #6 vẫn là draft, chưa merge. Không tự động thay production Firestore Rules, không bật billing và không deploy Firebase. Trước khi phát hành công khai, chủ dự án cần xác nhận cấu hình Pages, kiểm thử tài khoản thật trên project Firebase và quyết định có hợp nhất PR hay không.
 
-## Trạng thái phát hành hiện tại
+## Tài khoản và dữ liệu
 
-**Chưa phát hành.** Luồng Spark Auth/Firestore client đã được bật trong nhánh PR #6; Playwright smoke đã được sửa để khớp với màn hình chọn vai trò, nhưng phải chờ run #596 xác nhận. Repository chưa có harness E2E đăng nhập giáo viên/học sinh chạy cùng Auth + Firestore Emulator. Candidate Rules đã được kiểm thử bằng Firestore Emulator, nhưng chưa được xác minh trên project Firebase thử nghiệm độc lập. Giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi E2E và kiểm tra Rules/queries trên project thử nghiệm hoàn tất. Cấu hình Firebase Console và tài khoản thử nghiệm đã được chủ dự án xác nhận hoàn thành, nhưng chưa có xác minh độc lập.
+- Chủ dự án cấp Auth user và hồ sơ `users/{uid}` tương ứng bằng Firebase Console.
+- Không gửi mật khẩu, mã xác thực hoặc service-account key cho trợ lý.
+- Không chuyển đổi đề legacy nếu chưa xác minh dữ liệu đáp án; chỉ dùng schemaVersion 2 trong Spark flow.
+- Tài liệu lớp chỉ đọc metadata; không tải tệp qua Firebase Storage.
