@@ -44,3 +44,5 @@ Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa 
 - Đã bổ sung Firestore Rules Emulator tests cho quyền đọc hồ sơ cá nhân và deny toàn bộ collection đặc quyền/client writes. Đây là xác nhận Rules hiện tại vẫn khóa dữ liệu, không phải quy tắc production mới.
 - Đã bổ sung composite indexes cho truy vấn danh sách đề và submissions.
 - Đã sửa phân trang roster để không bỏ sót học sinh khi một trang có nhiều hơn giới hạn trả về.
+
+- Backend bổ sung API danh sách đề đã xuất bản trong đúng lớp học sinh và API kết quả cá nhân chỉ truy vấn UID đang đăng nhập. Frontend có adapter cho hai API này và adapter tạo đề giáo viên; chưa nối UI/không bật cờ.
