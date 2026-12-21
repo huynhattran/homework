@@ -2011,15 +2011,6 @@
                         else state.categories.push(classResult.class);
                         saveCategories();
                     }
-                } else if (profile.classId) {
-                    const classSnap = await firestoreDb.collection('categories').doc(profile.classId).get();
-                    if (classSnap.exists) {
-                        const cloudClass = { id: classSnap.id, ...classSnap.data() };
-                        const existingIndex = state.categories.findIndex(c => c.id === cloudClass.id);
-                        if (existingIndex >= 0) state.categories[existingIndex] = { ...state.categories[existingIndex], ...cloudClass };
-                        else state.categories.push(cloudClass);
-                        saveCategories();
-                    }
                 }
                 await loadStudentCloudData(state.currentUser);
                 state.authDraft.studentLoginUser = username; saveAuthDraft(); saveActiveSession();
@@ -2171,19 +2162,10 @@
                 return;
             }
 
-            const [quizSnap, submissionSnap] = await Promise.all([
-                firestoreDb.collection('quizzes').where('categoryId', '==', classId).get(),
-                firestoreDb.collection('submissions').where('studentUid', '==', profile.uid).get()
-            ]);
-            const cloudQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .filter(q => q.teacherUid && Array.isArray(q.questions));
-            const cloudSubmissions = submissionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-            state.quizzes = [
-                ...(state.quizzes || []).filter(q => q.categoryId !== classId),
-                ...cloudQuizzes
-            ];
-            state.submissions = mergeCloudRecords(state.submissions, cloudSubmissions);
+            state.quizzes = (state.quizzes || []).filter(q => q.categoryId !== classId);
+            state.submissions = (state.submissions || []).filter(row => row.studentUid !== profile.uid);
             saveQuizzes(); saveSubmissions();
+            showToast('Dữ liệu lớp và kết quả chưa khả dụng vì backend bảo mật chưa được triển khai.', 'info');
         }
 
         async function syncTeacherQuizToCloud(quiz) {
@@ -2279,29 +2261,12 @@
                 return;
             }
 
-            const [categorySnap, studentSnap, quizSnap, submissionSnap] = await Promise.all([
-                firestoreDb.collection('categories').get(),
-                firestoreDb.collection('users').where('createdBy', '==', uid).get(),
-                firestoreDb.collection('quizzes').where('teacherUid', '==', uid).get(),
-                firestoreDb.collection('submissions').where('teacherUid', '==', uid).get()
-            ]);
-            const cloudCategories = categorySnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => !DEFAULT_SAMPLE_CLASS_IDS.has(String(c.id)));
-            state.categories = removeDefaultSampleClasses(state.categories);
-            const categoryMap = new Map((state.categories || []).map(c => [c.id, c]));
-            cloudCategories.forEach(c => categoryMap.set(c.id, { ...categoryMap.get(c.id), ...c }));
-            state.categories = Array.from(categoryMap.values());
-            const ownStudents = studentSnap.docs.map(d => ({ id: d.id, uid: d.id, ...d.data() }))
-                .filter(u => u.role === 'student' && u.status === 'active');
-            state.users = ownStudents.map(u => ({
-                uid: u.uid, username: u.username, name: u.name || u.username,
-                classId: u.classId || null, createdBy: u.createdBy
-            }));
-            const cloudQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .filter(q => Array.isArray(q.questions));
-            const cloudSubmissions = submissionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-            state.quizzes = mergeCloudRecords(state.quizzes, cloudQuizzes);
-            state.submissions = mergeCloudRecords(state.submissions, cloudSubmissions);
+            state.categories = [];
+            state.users = [];
+            state.quizzes = [];
+            state.submissions = [];
             saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
+            showToast('Dữ liệu quản lý chưa khả dụng vì backend bảo mật chưa được triển khai.', 'info');
         }
 
         async function createManagedStudent(e) {
