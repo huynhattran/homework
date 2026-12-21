@@ -40,6 +40,10 @@ Workflow CI thành công trên head commit hiện tại:
 - Run: https://github.com/huynhattran/homework/actions/runs/50768412807
 - Tất cả bước đều pass: cài dependencies, production dependency audit, unit tests, Firestore Rules Emulator, Functions integration (bao gồm kiểm thử rate limit HTTP 429 bằng tài khoản riêng) và kiểm tra cú pháp inline JavaScript.
 
+Kiểm thử bổ sung trên PR #4:
+- Commit: `167da0d98e0dc121c8651f6dc3f85662f0af0fb8`
+- Run #483: https://github.com/huynhattran/homework/actions/runs/50770799279 — thành công toàn bộ 10 bước, bao gồm regression tests xác nhận feature flags tiếp tục tắt, luồng thi và cấp tài khoản fail-closed khi backend chưa deploy, loader dữ liệu giáo viên/học sinh dùng server adapters, cùng các kiểm thử Emulator và kiểm tra cú pháp.
+
 ## Rủi ro và việc còn phải xử lý
 
 1. **App Check chưa enforce:** frontend đã sẵn sàng gửi token nhưng meta site key còn trống và `ENFORCE_APP_CHECK` mặc định không bật. Chủ dự án cần tạo/đăng ký reCAPTCHA Enterprise Web key cho domain GitHub Pages, điền site key vào meta `firebase-app-check-site-key`, kiểm tra App Check metrics, rồi mới bật `ENFORCE_APP_CHECK=true` cho Functions sau smoke-test.
