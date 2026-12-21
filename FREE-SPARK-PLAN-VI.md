@@ -36,6 +36,7 @@ Vì vậy, trong phiên bản không Cloud Billing:
 - Đã loại bỏ Netlify CLI và script `netlify dev` khỏi `package.json` ở thư mục gốc; repository dùng GitHub Pages làm nơi phát hành tĩnh.
 - Backend Firebase Functions vẫn được giữ trong thư mục `functions/` để bảo toàn mã nguồn và kiểm thử, nhưng không được triển khai trong phương án Spark-only. Việc có mã nguồn trong GitHub không đồng nghĩa Functions đang chạy hoặc phát sinh phí.
 - Workflow kiểm thử được cấu hình chạy khi tài liệu Spark-only hoặc cấu hình package gốc thay đổi.
+- Script kiểm tra frontend trong CI cũng xác nhận ba server feature flags vẫn `false`, JavaScript inline không lỗi cú pháp và Firestore Rules vẫn giữ đúng ba quyền: đọc hồ sơ cá nhân, từ chối ghi/liệt kê hồ sơ, và từ chối toàn bộ dữ liệu còn lại.
 
 ## Các bước thực hiện trên nhánh riêng
 
