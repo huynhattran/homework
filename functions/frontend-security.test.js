@@ -30,6 +30,11 @@ test("teacher listing transports include submissions without enabling the migrat
   assert.match(html, /function getTeacherStudentsViaFunction/);
   assert.match(html, /function getTeacherQuizzesViaFunction/);
   assert.match(html, /function getTeacherSubmissionsViaFunction/);
+  assert.match(html, /function createTeacherQuizViaFunction/);
+  assert.match(html, /function getStudentQuizzesViaFunction/);
+  assert.match(html, /function getStudentSubmissionsViaFunction/);
   assert.match(html, /callQuizFunction\('teacherSubmissions'/);
+  assert.match(html, /callQuizFunction\('studentQuizzes'/);
+  assert.match(html, /callQuizFunction\('studentSubmissions'/);
   assert.match(html, /USE_SERVER_QUIZ_FLOW\s*=\s*false/);
 });
