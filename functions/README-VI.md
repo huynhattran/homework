@@ -183,3 +183,12 @@ Integration check tạo tài khoản giả lập, seed hồ sơ/lớp, gọi HTT
 - GET /studentMaterials: học sinh chỉ xem hướng dẫn thuộc đúng classId và teacherUid trong hồ sơ của mình.
 - Tạo tài liệu cập nhật version trên document lớp trong transaction; không thể xóa lớp khi còn học sinh, đề thi hoặc tài liệu.
 - **Chỉ hỗ trợ văn bản.** Upload tệp bị tắt cho tới khi Firebase Storage, Rules và kiểm thử tải xuống an toàn được cấu hình; không lưu dataUrl trong localStorage/Firestore.
+
+
+## Dọn dữ liệu rate-limit bằng Firestore TTL
+
+- Repo khai báo field override `collectionGroup: "_rate_limits"`, `fieldPath: "expiresAt"`, `ttl: true` trong `firestore.indexes.json`; field này không được index vì không có truy vấn theo `expiresAt`.
+- Chủ dự án cần deploy cấu hình Firestore indexes/TTL sau khi review: `firebase deploy --only firestore:indexes`. Việc này thay đổi cấu hình Firestore của project thật, vì vậy không được thực hiện tự động trong giai đoạn audit.
+- Sau khi deploy, kiểm tra Google Cloud Console → Databases → chọn database → Time-to-live; xác nhận collection group `_rate_limits`, field `expiresAt` có trạng thái `Active`. Có thể mất ít nhất 10 phút để policy được bật; tài liệu hết hạn thường được dọn trong vòng 24 giờ, không phải ngay lập tức.
+- TTL chỉ là cơ chế dọn document cũ, không tham gia quyết định chặn request. Rate limit vẫn được kiểm tra đồng bộ trong Functions.
+- Tài liệu chính thức: https://firebase.google.com/docs/firestore/ttl và https://firebase.google.com/docs/firestore/query-data/configure-indexes-json.
