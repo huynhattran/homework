@@ -35,3 +35,15 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Chỉ cho phép origin GitHub Pages của repository và localhost phục vụ kiểm thử; nếu dùng domain riêng, thêm origin chính xác vào allowlist.
 - Frontend đã chuẩn bị adapter cho cả hai luồng cấp tài khoản (Admin tạo giáo viên; giáo viên tạo học sinh), đồng bộ mức mật khẩu tối thiểu 8 ký tự và kiểm tra cú pháp JavaScript trong CI. Cờ `USE_SERVER_ACCOUNT_PROVISIONING` đang tắt; khi tắt, frontend vẫn dùng luồng Firebase Auth cũ để duy trì tương thích. Không bật cờ hoặc gỡ luồng cũ trước khi deploy và smoke-test backend.
 - Đây chưa phải backend hoàn chỉnh cho quản lý lớp, đề thi, đáp án, nộp bài, chấm điểm và tài liệu. Không mở quyền Firestore công khai để làm giao diện hoạt động.
+
+## API quản lý lớp học (mới, chưa nối frontend)
+
+Backend hiện có thêm các endpoint sau, tất cả đều yêu cầu Firebase ID token của giáo viên đang hoạt động:
+
+- `GET /teacherClasses`: chỉ trả các lớp có `ownerUid` bằng UID giáo viên hiện tại.
+- `POST /teacherClasses` với `{ "action": "create", "name": "...", "icon": "fa-folder" }`: tạo lớp do giáo viên sở hữu.
+- `POST /teacherClasses` với `{ "action": "update", "id": "...", "name": "...", "icon": "fa-folder" }`: sửa lớp do chính giáo viên sở hữu.
+- `POST /teacherClasses` với `{ "action": "delete", "id": "..." }`: chỉ xóa lớp rỗng; từ chối nếu còn học sinh hoặc đề thi.
+- `POST /moveStudentToClass` với `{ "studentUid": "...", "classId": "..." }`: chỉ chuyển học sinh do chính giáo viên tạo/quản lý sang lớp cũng thuộc giáo viên đó.
+
+Các endpoint chưa được deploy và frontend chưa gọi chúng. Không mở Firestore Rules để thay thế các API này. Trước khi bật, cần kiểm thử Emulator gồm truy cập chéo lớp, học sinh không thuộc giáo viên, lớp có học sinh/đề thi, và race condition khi xóa.
