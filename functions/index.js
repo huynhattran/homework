@@ -605,22 +605,50 @@ export const startStudentQuiz = onRequest(async (req, res) => {
         !Number.isInteger(quiz.duration) || quiz.duration < 1 || quiz.duration > 300) {
       return send(res, 404, { error: "Quiz not found" });
     }
-    const attemptRef = db.collection("quiz_attempts").doc(randomUUID());
+    // One attempt per student and quiz. A repeated start request resumes the same active attempt.
+    const attemptId = `${quizId}__${actor.uid}`;
+    const attemptRef = db.collection("quiz_attempts").doc(attemptId);
     const startedAt = Timestamp.now();
     const expiresAt = Timestamp.fromMillis(startedAt.toMillis() + quiz.duration * 60000);
-    await attemptRef.create({
-      id: attemptRef.id, quizId, studentUid: actor.uid,
-      teacherUid: quiz.teacherUid, categoryId: quiz.categoryId,
-      status: "in_progress", startedAt, expiresAt,
-      durationMinutes: quiz.duration, createdAt: FieldValue.serverTimestamp()
+    const result = await db.runTransaction(async (tx) => {
+      const existing = await tx.get(attemptRef);
+      if (existing.exists) {
+        const data = existing.data();
+        if (data.studentUid !== actor.uid || data.quizId !== quizId) {
+          throw new Error("ATTEMPT_ID_CONFLICT");
+        }
+        if (data.status === "submitted") throw new Error("ATTEMPT_ALREADY_SUBMITTED");
+        if (data.status === "expired" || data.expiresAt.toMillis() <= startedAt.toMillis()) {
+          if (data.status !== "expired") tx.update(attemptRef, { status: "expired" });
+          throw new Error("ATTEMPT_EXPIRED");
+        }
+        return {
+          id: attemptRef.id, quizId,
+          startedAt: data.startedAt.toDate().toISOString(),
+          expiresAt: data.expiresAt.toDate().toISOString(),
+          durationMinutes: data.durationMinutes,
+          resumed: true
+        };
+      }
+      tx.create(attemptRef, {
+        id: attemptRef.id, quizId, studentUid: actor.uid,
+        teacherUid: quiz.teacherUid, categoryId: quiz.categoryId,
+        status: "in_progress", startedAt, expiresAt,
+        durationMinutes: quiz.duration, createdAt: FieldValue.serverTimestamp()
+      });
+      return {
+        id: attemptRef.id, quizId,
+        startedAt: startedAt.toDate().toISOString(),
+        expiresAt: expiresAt.toDate().toISOString(),
+        durationMinutes: quiz.duration,
+        resumed: false
+      };
     });
-    return send(res, 201, { ok: true, attempt: {
-      id: attemptRef.id, quizId,
-      startedAt: startedAt.toDate().toISOString(),
-      expiresAt: expiresAt.toDate().toISOString(),
-      durationMinutes: quiz.duration
-    }});
+    return send(res, result.resumed ? 200 : 201, { ok: true, attempt: result });
   } catch (error) {
+    if (error.message === "ATTEMPT_ALREADY_SUBMITTED") return send(res, 409, { error: "This quiz attempt has already been submitted" });
+    if (error.message === "ATTEMPT_EXPIRED") return send(res, 409, { error: "This quiz attempt has expired" });
+    if (error.message === "ATTEMPT_ID_CONFLICT") return send(res, 409, { error: "Quiz attempt conflict" });
     console.error("startStudentQuiz failed", error);
     return send(res, 500, { error: "Could not start quiz" });
   }
@@ -665,7 +693,8 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
 
   const quizId = String(input.quizId ?? "").trim();
   const attemptId = String(input.attemptId ?? "").trim();
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) || !/^[a-f0-9-]{36}$/i.test(attemptId)) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) ||
+      attemptId !== `${quizId}__${actor.uid}`) {
     return send(res, 400, { error: "Invalid submission or missing attempt id" });
   }
 
