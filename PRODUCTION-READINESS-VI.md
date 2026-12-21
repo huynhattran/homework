@@ -69,7 +69,7 @@ Backend có `GET /teacherSubmissions` với ownership checks, bộ lọc và cur
 
 ## Các điểm chặn còn lại trước production
 
-1. Hoàn thiện các phần UI còn lại (tài liệu lớp học/đính kèm vẫn lưu local, chưa có Storage API) và kiểm tra end-to-end trên môi trường thử nghiệm.
+1. Kiểm tra end-to-end trên môi trường thử nghiệm; upload tệp đính kèm vẫn bị tắt cho tới khi cấu hình Firebase Storage và Rules. Hướng dẫn dạng văn bản đã có API server.
 2. API sửa đề chỉ cho phép khi chưa có attempt/submission; không xóa đề; chính sách hiện tại là một attempt/học sinh/đề và không thi lại.
 3. Viết Emulator integration tests cho Functions authorization, truy cập chéo lớp, tạo tài khoản, concurrency của attempt và kết quả.
 4. Rate limiting đã có; cấu hình Firebase App Check provider ở frontend rồi mới bật `ENFORCE_APP_CHECK`.
