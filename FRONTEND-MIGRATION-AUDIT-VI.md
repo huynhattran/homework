@@ -31,7 +31,7 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 - Đã gỡ username/password demo hard-code khỏi frontend và thêm regression test. Trang kiểm tra Firebase cũng đã được đồng bộ email nội bộ `@accounts.eduquiz.local`.
 - Chưa triển khai Cloud Functions, chưa thay đổi Firestore Rules hoặc dữ liệu Firebase. Backend hiện kiểm tra cả username reservation và hồ sơ `users` có username trùng.
 - Chưa bật GitHub Pages hoặc công bố website.
-- Tài khoản demo hard-code đã được xóa. Dữ liệu quiz/submission mẫu vẫn còn trong frontend; cần phân biệt dữ liệu minh họa với dữ liệu thật và loại bỏ/cô lập trước production.
+- Đã xóa tài khoản demo, mật khẩu demo và DEFAULT_QUIZZES có đáp án khỏi frontend. Hồ sơ local cũ được lọc bỏ trường password; localStorage không còn được dùng để xác thực. Quiz/submission legacy còn trên thiết bị không được dùng làm nguồn dữ liệu cloud.
 
 ## Kết luận
 
