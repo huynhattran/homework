@@ -2205,25 +2205,11 @@
                 return created.quiz;
             }
 
-            quiz.teacherUid = state.currentUser.uid;
-            quiz.ownerUid = state.currentUser.uid;
-            const payload = {
-                ...quiz,
-                id: quiz.id,
-                categoryId: ownedClass.id,
-                teacherUid: state.currentUser.uid,
-                ownerUid: state.currentUser.uid,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            };
-            await firestoreDb.collection('quizzes').doc(String(quiz.id)).set(payload, { merge: true });
+            throw new Error('Backend tạo đề thi chưa được triển khai. Không thể ghi đề có đáp án trực tiếp từ trình duyệt.');
         }
 
         async function deleteTeacherQuizFromCloud(quizId) {
-            if (USE_SERVER_QUIZ_FLOW) {
-                throw new Error('Không thể xóa đề đã đồng bộ vì hệ thống cần giữ lịch sử bài làm và kết quả.');
-            }
-            if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) return;
-            await firestoreDb.collection('quizzes').doc(String(quizId)).delete();
+            throw new Error('Chức năng xóa đề từ trình duyệt đã bị khóa để bảo vệ lịch sử bài làm.');
         }
 
         async function loadTeacherCloudData() {
@@ -2313,11 +2299,8 @@
             const targetClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
             if (!student?.uid || !targetClass) { showToast('Chỉ được xếp học sinh vào lớp do mày quản lý.', 'error'); renderCurrentView(); return; }
             try {
-                if (USE_SERVER_DATA_FLOW) {
-                    await moveStudentToClassViaFunction(student.uid, classId);
-                } else {
-                    await firestoreDb.collection('users').doc(student.uid).update({ classId, teacherUid: state.currentUser.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-                }
+                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
+                await moveStudentToClassViaFunction(student.uid, classId);
                 student.classId = classId; saveUsers();
                 showToast('Đã chuyển lớp và đồng bộ lên Firebase.', 'success');
             } catch (err) { console.error(err); showToast('Không thể chuyển lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
@@ -6730,12 +6713,9 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) { showToast('Chỉ giáo viên đã đăng nhập mới tạo lớp được.', 'error'); return; }
             const newCat = { id: 'cat_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name, icon: 'fa-folder', ownerUid: state.currentUser.uid, createdBy: state.currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
             try {
-                if (USE_SERVER_DATA_FLOW) {
-                    const result = await manageTeacherClassViaFunction('create', { id: newCat.id, name, icon: newCat.icon });
-                    Object.assign(newCat, result.class || {});
-                } else {
-                    await firestoreDb.collection('categories').doc(newCat.id).set(newCat);
-                }
+                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
+                const result = await manageTeacherClassViaFunction('create', { id: newCat.id, name, icon: newCat.icon });
+                Object.assign(newCat, result.class || {});
                 newCat.createdAt = new Date().toISOString();
                 state.categories.push(newCat); saveCategories(); closeModal();
                 showToast(`Đã tạo lớp "${name}" và lưu lên Firebase!`, 'success');
@@ -6750,11 +6730,8 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             const cat = state.categories.find(c => c.id === catId);
             if (!cat || cat.ownerUid !== state.currentUser?.uid) { showToast('Mày chỉ được sửa lớp do mình tạo.', 'error'); return; }
             try {
-                if (USE_SERVER_DATA_FLOW) {
-                    await manageTeacherClassViaFunction('update', { id: catId, name, icon: cat.icon || 'fa-folder' });
-                } else {
-                    await firestoreDb.collection('categories').doc(catId).update({ name, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-                }
+                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
+                await manageTeacherClassViaFunction('update', { id: catId, name, icon: cat.icon || 'fa-folder' });
                 cat.name = name; saveCategories(); closeModal(); showToast('Đã cập nhật lớp trên Firebase!', 'success');
                 renderCurrentView();
             } catch (err) { console.error(err); showToast('Không thể sửa lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
@@ -6766,11 +6743,8 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             try {
                 const students = state.users.filter(u => u.classId === catId);
                 if (students.length) { showToast('Lớp còn học sinh. Hãy chuyển học sinh sang lớp khác trước khi xóa.', 'error'); return; }
-                if (USE_SERVER_DATA_FLOW) {
-                    await manageTeacherClassViaFunction('delete', { id: catId });
-                } else {
-                    await firestoreDb.collection('categories').doc(catId).delete();
-                }
+                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
+                await manageTeacherClassViaFunction('delete', { id: catId });
                 state.categories = state.categories.filter(c => c.id !== catId);
                 saveCategories(); closeModal(); showToast('Đã xóa lớp trên Firebase!', 'success');
                 renderCurrentView();
