@@ -78,9 +78,19 @@ service cloud.firestore {
         && resource.data.teacherUid == request.auth.uid
         && resource.data.createdBy == request.auth.uid);
 
-      // Role, status, class membership and account identity are provisioned
-      // by the trusted project owner, never by a browser client.
-      allow create, update, delete: if false;
+      // Only an active Admin may create a teacher profile. The client cannot
+      // create Admin/student roles, change existing roles, or edit/delete profiles.
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["username", "name", "role", "status", "createdAt"])
+        && request.resource.data.keys().hasAll(["username", "name", "role", "status"])
+        && request.resource.data.role == "teacher"
+        && request.resource.data.status == "active"
+        && request.resource.data.username is string
+        && request.resource.data.username.matches("^[a-z0-9._-]{3,30}$")
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80;
+      allow update, delete: if false;
     }
 
     match /categories/{classId} {
