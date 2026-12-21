@@ -233,6 +233,140 @@ export const createManagedUser = onRequest(async (req, res) => {
   }
 });
 
+
+const CLASS_ID_PATTERN = /^[a-zA-Z0-9_-]{1,100}$/;
+
+export function validateClassInput(input) {
+  const name = String(input.name ?? "").trim();
+  const id = input.id == null ? null : String(input.id).trim();
+  const icon = input.icon == null ? "fa-folder" : String(input.icon).trim();
+  if (!name || name.length > 80) return { error: "Class name must be 1–80 characters" };
+  if (id !== null && !CLASS_ID_PATTERN.test(id)) return { error: "Invalid class id" };
+  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(icon)) return { error: "Invalid class icon" };
+  return { name, id, icon };
+}
+
+async function handleTeacherClasses(req, res) {
+  if (cors(req, res)) return;
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  if (req.method === "GET") {
+    const snapshot = await db.collection("categories")
+      .where("ownerUid", "==", actor.uid).get();
+    return send(res, 200, {
+      ok: true,
+      classes: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+    });
+  }
+
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const action = String(input.action ?? "");
+  const validated = validateClassInput(input);
+  if (validated.error) return send(res, 400, { error: validated.error });
+
+  if (action === "create") {
+    const id = validated.id || db.collection("categories").doc().id;
+    const ref = db.collection("categories").doc(id);
+    try {
+      await db.runTransaction(async (tx) => {
+        const existing = await tx.get(ref);
+        if (existing.exists) throw new Error("CLASS_EXISTS");
+        tx.create(ref, {
+          id,
+          name: validated.name,
+          icon: validated.icon,
+          ownerUid: actor.uid,
+          createdBy: actor.uid,
+          createdAt: FieldValue.serverTimestamp()
+        });
+      });
+      return send(res, 201, { ok: true, class: { id, name: validated.name, icon: validated.icon, ownerUid: actor.uid, createdBy: actor.uid } });
+    } catch (error) {
+      if (error.message === "CLASS_EXISTS") return send(res, 409, { error: "Class id already exists" });
+      console.error("teacherClasses create failed", error);
+      return send(res, 500, { error: "Could not create class" });
+    }
+  }
+
+  if (!validated.id) return send(res, 400, { error: "Class id is required" });
+  const ref = db.collection("categories").doc(validated.id);
+  try {
+    if (action === "update") {
+      const updated = await db.runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists || snapshot.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
+        tx.update(ref, { name: validated.name, icon: validated.icon, updatedAt: FieldValue.serverTimestamp() });
+        return { id: ref.id, name: validated.name, icon: validated.icon, ownerUid: actor.uid };
+      });
+      return send(res, 200, { ok: true, class: updated });
+    }
+    if (action === "delete") {
+      await db.runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists || snapshot.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
+        const students = await db.collection("users").where("classId", "==", ref.id).limit(1).get();
+        const quizzes = await db.collection("quizzes").where("categoryId", "==", ref.id).limit(1).get();
+        if (!students.empty || !quizzes.empty) throw new Error("CLASS_NOT_EMPTY");
+        tx.delete(ref);
+      });
+      return send(res, 200, { ok: true, deletedId: ref.id });
+    }
+    return send(res, 400, { error: "Unknown class action" });
+  } catch (error) {
+    if (error.message === "CLASS_NOT_OWNED") return send(res, 404, { error: "Class not found" });
+    if (error.message === "CLASS_NOT_EMPTY") return send(res, 409, { error: "Class still has students or quizzes" });
+    console.error("teacherClasses mutation failed", error);
+    return send(res, 500, { error: "Could not update class" });
+  }
+}
+
+export const teacherClasses = onRequest(handleTeacherClasses);
+
+export const moveStudentToClass = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const studentUid = String(input.studentUid ?? "").trim();
+  const classId = String(input.classId ?? "").trim();
+  if (!studentUid || studentUid.length > 128 || !CLASS_ID_PATTERN.test(classId)) {
+    return send(res, 400, { error: "Invalid student or class id" });
+  }
+
+  try {
+    await db.runTransaction(async (tx) => {
+      const studentRef = db.collection("users").doc(studentUid);
+      const classRef = db.collection("categories").doc(classId);
+      const [studentSnap, classSnap] = await Promise.all([tx.get(studentRef), tx.get(classRef)]);
+      const student = studentSnap.exists ? studentSnap.data() : null;
+      const targetClass = classSnap.exists ? classSnap.data() : null;
+      if (!student || student.role !== "student" || student.status !== "active" ||
+          student.createdBy !== actor.uid || student.teacherUid !== actor.uid) {
+        throw new Error("STUDENT_NOT_MANAGED");
+      }
+      if (!targetClass || targetClass.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
+      tx.update(studentRef, {
+        classId,
+        teacherUid: actor.uid,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    });
+    return send(res, 200, { ok: true, studentUid, classId });
+  } catch (error) {
+    if (error.message === "STUDENT_NOT_MANAGED" || error.message === "CLASS_NOT_OWNED") {
+      return send(res, 404, { error: "Student or class not found in your managed records" });
+    }
+    console.error("moveStudentToClass failed", error);
+    return send(res, 500, { error: "Could not move student" });
+  }
+});
+
 export const health = onRequest(async (req, res) => {
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
   try {
