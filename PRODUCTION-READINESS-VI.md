@@ -17,7 +17,7 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 
 4. **Schema hồ sơ không thống nhất.** Function backend lưu `fullName`; giao diện hiện đọc `name`. Backend cũng yêu cầu mật khẩu tối thiểu 8 ký tự, còn giao diện hiện chấp nhận từ 6 ký tự. Cần chốt một schema và một chính sách mật khẩu trước khi nối hai phía.
 
-5. **Dữ liệu mẫu và đáp án có trong mã frontend.** `index.html` chứa tài khoản mẫu local, dữ liệu bài kiểm tra mẫu có trường đáp án/giải thích và dữ liệu bài nộp mẫu. Không được coi dữ liệu này là dữ liệu riêng tư hoặc dùng làm kho đáp án thật.
+5. **Dữ liệu mẫu và đáp án có trong mã frontend.** Các tài khoản đăng nhập mẫu hard-code (`hocsinh`/`giaovien`) đã được gỡ khỏi frontend và có regression test. Tuy nhiên, `index.html` vẫn chứa dữ liệu bài kiểm tra mẫu có trường đáp án/giải thích và dữ liệu bài nộp mẫu; không được coi dữ liệu này là dữ liệu riêng tư hoặc dùng làm kho đáp án thật.
 
 6. **Chấm điểm cần được tin cậy ở backend.** Việc gửi bài và dữ liệu kết quả hiện có thao tác từ client. Đáp án đúng phải nằm trong vùng chỉ backend đọc được; backend mới xác thực bài nộp và tính điểm.
 
@@ -29,7 +29,7 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 2. Chuyển cấp tài khoản, quản lý lớp, lưu đề, nộp bài và chấm điểm sang Firebase Cloud Functions.
 3. Đổi frontend sang gọi API; bỏ luồng tạo tài khoản và ghi dữ liệu đặc quyền trực tiếp từ trình duyệt.
 4. Viết Firestore Rules theo từng collection và kiểm thử bằng Firebase Emulator Suite với vai trò admin/teacher/student; không mở quyền công khai.
-5. Xử lý dữ liệu mẫu/tài khoản mẫu, kiểm tra khả năng lộ đáp án và thử nghiệm bằng project/test accounts riêng.
+5. Tiếp tục loại bỏ hoặc cô lập dữ liệu bài kiểm tra/bài nộp mẫu khỏi môi trường production; kiểm tra khả năng lộ đáp án và thử nghiệm bằng project/test accounts riêng.
 6. Khi kiểm thử đạt, cấu hình domain GitHub Pages trong Firebase Authentication và mới bật public deployment.
 
 
@@ -43,3 +43,10 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 ## Hosting tĩnh
 
 Workflow trong PR này chỉ đóng gói `index.html` ở thư mục gốc. Nó không triển khai Netlify Functions, không thay Firestore Rules và không thay đổi dữ liệu Firebase. Vì các điểm chặn trên, PR được để ở trạng thái draft cho tới khi hoàn tất rà soát bảo mật và backend.
+
+
+## Hardening đã thực hiện trong nhánh backend
+
+- Đã xóa tài khoản và mật khẩu demo được nhúng trong frontend; form đăng nhập giáo viên không còn hiển thị thông tin đăng nhập mẫu.
+- Đã thêm `functions/frontend-security.test.js` để CI phát hiện việc vô tình đưa tài khoản demo trở lại và bảo đảm hai feature flag migration vẫn tắt cho tới khi tích hợp hoàn chỉnh.
+- CI chạy unit tests và kiểm tra cú pháp JavaScript frontend thành công sau thay đổi này.
