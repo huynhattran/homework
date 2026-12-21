@@ -14,6 +14,7 @@ const env = await initializeTestEnvironment({ projectId, firestore: { rules } })
 try {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-a"), { uid: "admin-a", role: "admin", status: "active" });
     await setDoc(doc(db, "users", "teacher-a"), {
       uid: "teacher-a", role: "teacher", status: "active"
     });
@@ -75,13 +76,17 @@ try {
     });
   });
 
+  const adminA = env.authenticatedContext("admin-a").firestore();
   const teacherA = env.authenticatedContext("teacher-a").firestore();
   const teacherB = env.authenticatedContext("teacher-b").firestore();
   const studentA = env.authenticatedContext("student-a").firestore();
   const studentB = env.authenticatedContext("student-b").firestore();
   const anon = env.unauthenticatedContext().firestore();
 
-  // Profiles: own profile, plus only teacher-managed students.
+  // Profiles: admin is read-only; teachers remain class-scoped.
+  await assertSucceeds(getDoc(doc(adminA, "users", "teacher-a")));
+  await assertSucceeds(getDocs(collection(adminA, "users")));
+  await assertFails(setDoc(doc(adminA, "users", "teacher-a"), { role: "admin" }));
   await assertSucceeds(getDoc(doc(teacherA, "users", "teacher-a")));
   await assertSucceeds(getDoc(doc(teacherA, "users", "student-a")));
   await assertFails(getDoc(doc(teacherA, "users", "student-b")));
@@ -110,6 +115,17 @@ try {
   }));
   await assertFails(setDoc(doc(teacherA, "categories", "class-a"), {
     name: "Ownership takeover", ownerUid: "teacher-b", createdBy: "teacher-a"
+  }));
+
+  // Admin oversight is read-only across the Spark data model.
+  await assertSucceeds(getDocs(collection(adminA, "categories")));
+  await assertSucceeds(getDocs(collection(adminA, "quizzes")));
+  await assertSucceeds(getDoc(doc(adminA, "quizzes", "quiz-a", "questions", "q1")));
+  await assertSucceeds(getDoc(doc(adminA, "answer_keys", "quiz-a", "items", "q1")));
+  await assertSucceeds(getDoc(doc(adminA, "submissions", "sub-a")));
+  await assertSucceeds(getDoc(doc(adminA, "class_materials", "mat-a")));
+  await assertFails(setDoc(doc(adminA, "categories", "admin-forged"), {
+    name: "No admin client writes", ownerUid: "admin-a", createdBy: "admin-a"
   }));
 
   // Class boundary.
