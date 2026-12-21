@@ -1368,7 +1368,35 @@ export const teacherSubmissions = onRequest(async (req, res) => {
     }
 
     const snapshot = await query.get();
-    const submissions = snapshot.docs.map((doc) => {
+    const rawSubmissionDocs = snapshot.docs;
+    const quizIds = [...new Set(rawSubmissionDocs.map(doc => String(doc.data().quizId || "")).filter(Boolean))];
+    const studentIds = [...new Set(rawSubmissionDocs.map(doc => String(doc.data().studentUid || "")).filter(Boolean))];
+    const quizRefs = quizIds.map(id => db.collection("quizzes").doc(id));
+    const studentRefs = studentIds.map(id => db.collection("users").doc(id));
+    const [quizSnaps, studentSnaps] = await Promise.all([
+      quizRefs.length ? db.getAll(...quizRefs) : Promise.resolve([]),
+      studentRefs.length ? db.getAll(...studentRefs) : Promise.resolve([])
+    ]);
+    const quizById = new Map(quizSnaps.map(snap => [snap.id, snap]));
+    const studentById = new Map(studentSnaps.map(snap => [snap.id, snap]));
+    const submissionDocs = rawSubmissionDocs.filter(doc => {
+      const data = doc.data();
+      const quiz = quizById.get(String(data.quizId || ""));
+      const student = studentById.get(String(data.studentUid || ""));
+      return quiz?.exists && quiz.data()?.teacherUid === actor.uid &&
+        quiz.data()?.categoryId === data.categoryId &&
+        student?.exists && student.data()?.role === "student" &&
+        student.data()?.teacherUid === actor.uid &&
+        student.data()?.createdBy === actor.uid &&
+        student.data()?.classId === data.categoryId;
+    });
+    const ownedClassIds = [...new Set(submissionDocs.map(doc => String(doc.data().categoryId || "")).filter(Boolean))];
+    const classRefs = ownedClassIds.map(id => db.collection("categories").doc(id));
+    const classSnaps = classRefs.length ? await db.getAll(...classRefs) : [];
+    const validClassIds = new Set(
+      classSnaps.filter(snap => snap.exists && snap.data()?.ownerUid === actor.uid).map(snap => snap.id)
+    );
+    const submissions = submissionDocs.filter(doc => validClassIds.has(String(doc.data().categoryId || ""))).map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
