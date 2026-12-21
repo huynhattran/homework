@@ -243,3 +243,10 @@ test("server-managed password change endpoint is exported", async () => {
   const mod = await import("./index.js");
   assert.equal(typeof mod.changeOwnPassword, "function");
 });
+
+
+test("class materials endpoints are exported", async () => {
+  const mod = await import("./index.js");
+  assert.equal(typeof mod.teacherMaterials, "function");
+  assert.equal(typeof mod.studentMaterials, "function");
+});
