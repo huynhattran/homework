@@ -174,6 +174,7 @@ service cloud.firestore {
         // Public question documents must never contain answer-bearing fields.
         allow create, update: if isTeacher()
           && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.published == false
           && request.resource.data.keys().hasOnly(["text", "options", "image", "order"])
           && request.resource.data.keys().hasAll(["text", "options", "order"])
           && request.resource.data.text is string
@@ -203,6 +204,7 @@ service cloud.firestore {
         || quizForStudent(quizId);
       allow create, update: if isTeacher()
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.published == false
         && request.resource.data.keys().hasOnly(["answer", "explanation"])
         && request.resource.data.keys().hasAll(["answer"])
         && request.resource.data.answer in ["A", "B", "C", "D"]
