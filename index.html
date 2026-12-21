@@ -2099,6 +2099,43 @@
                 return;
             }
 
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                const [classSnap, quizRows, submissionRows, materialRows] = await Promise.all([
+                    firestoreDb.collection('categories').doc(String(classId)).get(),
+                    getStudentQuizzesFromFirestore(profile),
+                    getStudentSubmissionsFromFirestore(profile),
+                    getStudentMaterialsFromFirestore(profile)
+                ]);
+                if (classSnap.exists) {
+                    const classData = classSnap.data() || {};
+                    if (classData.ownerUid !== profile.teacherUid) throw new Error('Lớp được phân công không khớp giáo viên.');
+                    state.categories = (state.categories || []).filter(item => item.id !== classId);
+                    state.categories.push({ id: classSnap.id, ...classData });
+                }
+                state.quizzes = (state.quizzes || []).filter(q => q.categoryId !== classId).concat(quizRows);
+                state.submissions = (state.submissions || []).filter(row => row.studentUid !== profile.uid)
+                    .concat(submissionRows.map(row => {
+                        const quiz = quizRows.find(item => item.id === row.quizId);
+                        const submitted = row.submittedAt?.toDate ? row.submittedAt.toDate() :
+                            (row.submittedAt ? new Date(row.submittedAt) : null);
+                        const total = Number(row.totalQuestions || 0);
+                        const correct = Math.round((Number(row.score || 0) / 10) * total);
+                        return {
+                            ...row, username: profile.username || profile.name || 'Học sinh',
+                            studentName: profile.name || profile.username || 'Học sinh',
+                            quizTitle: quiz?.title || 'Bài luyện tập', totalQuestions: total,
+                            correctCount: correct, wrongCount: Math.max(0, total - correct),
+                            timeTakenSec: 0, submittedAt: submitted ? submitted.toLocaleString('vi-VN') : '',
+                            questionsSnapshot: []
+                        };
+                    }));
+                state.classMaterials = materialRows.map(row => ({
+                    ...row, classId, title: String(row.title || row.name || ''),
+                    description: String(row.description || ''), dataUrl: null
+                }));
+                saveCategories(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
             state.quizzes = (state.quizzes || []).filter(q => q.categoryId !== classId);
             state.submissions = (state.submissions || []).filter(row => row.studentUid !== profile.uid);
             state.classMaterials = [];
@@ -2170,17 +2207,18 @@
                     data.questionCount < 1 || data.questionCount > 100) {
                     throw new Error('Metadata đề không hợp lệ hoặc không thuộc giáo viên hiện tại.');
                 }
+                if (data.sparkReady !== true) return null;
                 return {
                     id: doc.id, title: String(data.title || ''),
                     categoryId: String(data.categoryId || ''),
                     teacherUid: data.teacherUid, ownerUid: data.ownerUid,
                     duration: Number(data.duration || 0), published: data.published === true,
                     questionCount: data.questionCount, subject: String(data.subject || ''),
-                    schemaVersion: 2, shuffleQuestions: data.shuffleQuestions !== false,
+                    schemaVersion: 2, sparkReady: true, shuffleQuestions: data.shuffleQuestions !== false,
                     shuffleOptions: data.shuffleOptions !== false, hasAttempts: data.hasAttempts === true,
                     questions: []
                 };
-            });
+            }).filter(Boolean);
         }
 
         async function getStudentQuizzesFromFirestore(profile = state.currentUser) {
@@ -2531,17 +2569,40 @@
             }
 
             if (USE_SPARK_CLIENT_CLASS_FLOW) {
-                const [classRows, studentRows] = await Promise.all([
-                    getTeacherClassesFromFirestore(),
-                    getTeacherStudentsFromFirestore()
-                ]);
+                const classRows = await getTeacherClassesFromFirestore();
                 state.categories = classRows;
+                const [studentRows, quizRows, materialRows] = await Promise.all([
+                    getTeacherStudentsFromFirestore(),
+                    getTeacherQuizzesFromFirestore(),
+                    getTeacherMaterialsFromFirestore()
+                ]);
+                const submissionGroups = await Promise.all(classRows.map(item =>
+                    getTeacherSubmissionsFromFirestore(item.id)
+                ));
                 state.users = studentRows;
-                state.quizzes = [];
-                state.submissions = [];
-                state.classMaterials = [];
+                state.quizzes = quizRows;
+                state.classMaterials = materialRows.map(row => ({
+                    ...row, classId: row.classId, title: String(row.title || row.name || ''),
+                    description: String(row.description || ''), uploadedAt: row.uploadedAt || row.createdAt || null
+                }));
+                state.submissions = submissionGroups.flat().map(row => {
+                    const student = studentRows.find(item => item.uid === row.studentUid);
+                    const quiz = quizRows.find(item => item.id === row.quizId);
+                    const submitted = row.submittedAt?.toDate ? row.submittedAt.toDate() :
+                        (row.submittedAt ? new Date(row.submittedAt) : null);
+                    return {
+                        ...row, username: student?.username || 'Học sinh',
+                        studentName: student?.name || student?.username || 'Học sinh',
+                        quizTitle: quiz?.title || 'Bài luyện tập',
+                        score: Number(row.score || 0), totalQuestions: Number(row.totalQuestions || 0),
+                        correctCount: Math.round((Number(row.score || 0) / 10) * Number(row.totalQuestions || 0)),
+                        wrongCount: Math.max(0, Number(row.totalQuestions || 0) -
+                            Math.round((Number(row.score || 0) / 10) * Number(row.totalQuestions || 0))),
+                        timeTakenSec: 0, submittedAt: submitted ? submitted.toLocaleString('vi-VN') : ''
+                    };
+                });
                 saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
-                showToast('Đã tải danh sách lớp và hồ sơ học sinh được phân công từ Firebase Spark. Đề và bài nộp đang được chuyển đổi.', 'info');
+                showToast('Đã tải lớp, học sinh, đề và bài luyện tập từ Firebase Spark. Điểm chỉ mang tính tham khảo.', 'info');
                 return;
             }
 
@@ -2862,19 +2923,30 @@
             return Array.isArray(state.activeQuizVariant) ? state.activeQuizVariant : (quiz?.questions || []);
         }
 
-        function startStudentQuizFlow(quizId) {
-            if (state.role === 'student' && firebaseAuth.currentUser && !USE_SERVER_QUIZ_FLOW) {
-                showToast('Luồng thi an toàn phía máy chủ chưa được triển khai. Tạm khóa bài thi tài khoản để tránh chấm điểm không đáng tin cậy.', 'error');
-                return;
-            }
+        async function startStudentQuizFlow(quizId) {
             state.activeQuizId = quizId;
-            if (state.currentUser && state.role === 'student') {
-                const requestedQuiz = state.quizzes.find(q => q.id === quizId);
-                if (!canStudentAccessQuiz(requestedQuiz)) { showToast('Bài kiểm tra này không thuộc lớp bạn được phân công.', 'error'); navigateView('student_home'); return; }
-            }
             if (!state.currentUser) {
                 state.authGateStep = 'student';
                 navigateView('auth_gate');
+                return;
+            }
+            if (state.role === 'student' && firebaseAuth.currentUser && USE_SPARK_CLIENT_CLASS_FLOW) {
+                try {
+                    const loaded = await getQuizQuestionsFromFirestore(quizId);
+                    const quiz = { ...loaded.quiz, questions: loaded.questions };
+                    if (quiz.sparkReady !== true || quiz.published !== true) throw new Error('Đề chưa sẵn sàng cho chế độ luyện tập Spark.');
+                    const index = state.quizzes.findIndex(item => item.id === quizId);
+                    if (index < 0) throw new Error('Đề không thuộc danh sách lớp được phân công.');
+                    state.quizzes[index] = quiz;
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải đề luyện tập.', 'error');
+                    return;
+                }
+            }
+            const requestedQuiz = state.quizzes.find(q => q.id === quizId);
+            if (state.role === 'student' && !canStudentAccessQuiz(requestedQuiz)) {
+                showToast('Bài kiểm tra này không thuộc lớp bạn được phân công.', 'error');
+                navigateView('student_home');
                 return;
             }
             navigateView('quiz_preview');
@@ -3135,7 +3207,30 @@
             let quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (!quiz) return;
 
-            if (USE_SERVER_QUIZ_FLOW) {
+            if (USE_SPARK_CLIENT_CLASS_FLOW && state.role === 'student' && firebaseAuth.currentUser) {
+                try {
+                    const practiceData = await getQuizQuestionsFromFirestore(quiz.id, { includePracticeAnswers: true });
+                    if (!practiceData.practiceOnly) throw new Error('Đề không ở chế độ luyện tập.');
+                    quiz = {
+                        ...quiz, ...practiceData.quiz,
+                        questions: practiceData.questions.map(question => ({
+                            ...question,
+                            answer: practiceData.answerKeys[question.id].answer,
+                            explanation: practiceData.answerKeys[question.id].explanation || ''
+                        }))
+                    };
+                    const quizIndex = state.quizzes.findIndex(item => item.id === quiz.id);
+                    if (quizIndex >= 0) state.quizzes[quizIndex] = quiz;
+                    state.userAnswers = {};
+                    state.activeQuizVariant = createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
+                    state.quizEndAt = Date.now() + Math.max(1, Number(quiz.duration) || 15) * 60 * 1000;
+                    state.secondsLeft = Math.max(1, Number(quiz.duration) || 15) * 60;
+                    state.activeQuizAttemptId = null;
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải dữ liệu luyện tập.', 'error');
+                    return;
+                }
+            } else if (USE_SERVER_QUIZ_FLOW) {
                 try {
                     const quizResult = await getStudentQuizViaFunction(quiz.id);
                     const serverQuiz = quizResult.quiz;
@@ -3696,7 +3791,7 @@
 
         async function processQuizSubmit() {
             if (state.currentView !== 'quiz_taking') return;
-            if (state.role === 'student' && firebaseAuth.currentUser && !USE_SERVER_QUIZ_FLOW) {
+            if (state.role === 'student' && firebaseAuth.currentUser && !USE_SERVER_QUIZ_FLOW && !USE_SPARK_CLIENT_CLASS_FLOW) {
                 stopQuizTimer(); clearQuizProgress();
                 showToast('Đã khóa nộp bài từ trình duyệt. Hệ thống cần backend chấm điểm an toàn.', 'error');
                 navigateView('student_home');
@@ -3760,6 +3855,44 @@
             }
 
             const remainingSec = getQuizRemainingSeconds();
+            if (USE_SPARK_CLIENT_CLASS_FLOW && state.role === 'student' && firebaseAuth.currentUser) {
+                try {
+                    const variantQuestions = getActiveQuizQuestions(quiz);
+                    const elapsed = Math.max(0, (Number(quiz.duration) || 15) * 60 - remainingSec);
+                    const saved = await submitPracticeSubmissionToFirestore({
+                        quiz, questions: variantQuestions,
+                        answerKeys: Object.fromEntries(variantQuestions.map(q => [q.id, {
+                            answer: q.answer, explanation: q.explanation || ''
+                        }])),
+                        userAnswers: { ...state.userAnswers }, timeTakenSec: elapsed
+                    });
+                    const submission = {
+                        id: saved.id, quizId: quiz.id, quizTitle: quiz.title,
+                        studentUid: state.currentUser.uid, teacherUid: quiz.teacherUid,
+                        categoryId: quiz.categoryId, username: state.currentUser.username || '',
+                        studentName: state.currentUser.name || state.currentUser.username || '',
+                        score: saved.score, correctCount: saved.correctCount,
+                        wrongCount: Math.max(0, saved.totalQuestions - saved.correctCount),
+                        totalQuestions: saved.totalQuestions, timeTakenSec: saved.timeTakenSec || elapsed,
+                        submittedAt: new Date().toLocaleString('vi-VN'),
+                        userAnswers: { ...state.userAnswers },
+                        questionsSnapshot: JSON.parse(JSON.stringify(variantQuestions)),
+                        practiceOnly: true, verifiedByServer: false
+                    };
+                    state.submissions.push(submission);
+                    state.activeSubmission = submission;
+                    saveSubmissions(); clearQuizProgress();
+                    showToast('Đã lưu kết quả luyện tập. Điểm do trình duyệt tự chấm, không phải điểm thi chính thức.', 'info');
+                    navigateView('quiz_result');
+                    return;
+                } catch (error) {
+                    state.quizEndAt = Date.now() + 30000;
+                    state.secondsLeft = 30;
+                    saveQuizProgress(); startQuizTimer();
+                    showToast(error.message || 'Không thể lưu bài luyện tập. Bài làm vẫn còn trên thiết bị.', 'error');
+                    return;
+                }
+            }
             clearQuizProgress();
             const variantQuestions = getActiveQuizQuestions(quiz);
             let correctCount = 0;
