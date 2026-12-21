@@ -1562,10 +1562,10 @@
         const USE_SERVER_QUIZ_FLOW = false;
         const USE_SERVER_DATA_FLOW = false;
 
-        async function callQuizFunction(functionName, { method = 'POST', query = null, body = null } = {}) {
+        async function callQuizFunction(functionName, { method = 'POST', query = null, body = null, forceRefresh = false } = {}) {
             const currentUser = firebaseAuth.currentUser;
             if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-            const token = await currentUser.getIdToken();
+            const token = await currentUser.getIdToken(forceRefresh);
             const endpoint = new URL(`https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/${functionName}`);
             if (query && typeof query === 'object') {
                 Object.entries(query).forEach(([key, value]) => {
@@ -1590,8 +1590,11 @@
             return callQuizFunction('studentClass', { method: 'GET' });
         }
 
-        async function completePasswordChangeViaFunction() {
-            return callQuizFunction('completePasswordChange', { body: { confirmed: true } });
+        async function changeOwnPasswordViaFunction(newPassword) {
+            return callQuizFunction('changeOwnPassword', {
+                body: { newPassword },
+                forceRefresh: true
+            });
         }
 
         async function getAllFunctionPages(fetchPage, key) {
@@ -1963,8 +1966,13 @@
             try {
                 const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPwd);
                 await user.reauthenticateWithCredential(credential);
-                await user.updatePassword(newPwd);
-                if (mustChangePassword) await completePasswordChangeViaFunction();
+                if (USE_SERVER_ACCOUNT_PROVISIONING) {
+                    await changeOwnPasswordViaFunction(newPwd);
+                } else if (mustChangePassword) {
+                    throw new Error('Backend đổi mật khẩu lần đầu chưa sẵn sàng.');
+                } else {
+                    await user.updatePassword(newPwd);
+                }
                 if (state.currentUser) state.currentUser.mustChangePassword = false;
                 saveActiveSession();
                 closeModal();
