@@ -2193,12 +2193,13 @@
             const snapshot = await firestoreDb.collection('quizzes')
                 .where('published', '==', true)
                 .where('schemaVersion', '==', 2)
+                .where('sparkReady', '==', true)
                 .where('categoryId', '==', profile.classId)
                 .where('teacherUid', '==', profile.teacherUid)
                 .get();
             return snapshot.docs.map(doc => {
                 const data = doc.data() || {};
-                if (data.published !== true || data.schemaVersion !== 2 ||
+                if (data.published !== true || data.schemaVersion !== 2 || data.sparkReady !== true ||
                     data.categoryId !== profile.classId || data.teacherUid !== profile.teacherUid ||
                     Object.keys(data).some(key => ['questions', 'answer', 'correctAnswer', 'explanation'].includes(key))) {
                     throw new Error('Đề không đáp ứng cấu trúc Spark an toàn.');
@@ -2225,7 +2226,7 @@
                 state.currentUser?.uid === authUser.uid && quiz.teacherUid === authUser.uid;
             const isAssignedStudent = state.role === 'student' &&
                 state.currentUser?.uid === authUser.uid && quiz.published === true &&
-                quiz.schemaVersion === 2 && quiz.categoryId === state.currentUser?.classId &&
+                quiz.schemaVersion === 2 && quiz.sparkReady === true && quiz.categoryId === state.currentUser?.classId &&
                 quiz.teacherUid === state.currentUser?.teacherUid;
             if (!isTeacherOwner && !isAssignedStudent) throw new Error('Bạn không có quyền xem đề này.');
             if (quiz.schemaVersion !== 2 ||
@@ -2352,7 +2353,7 @@
             if (!authUser || state.role !== 'student' || profile?.uid !== authUser.uid) {
                 throw new Error('Chỉ học sinh đang đăng nhập mới có thể nộp bài luyện tập.');
             }
-            if (!quiz || quiz.published !== true || quiz.schemaVersion !== 2 ||
+            if (!quiz || quiz.published !== true || quiz.schemaVersion !== 2 || quiz.sparkReady !== true ||
                 quiz.categoryId !== profile.classId || quiz.teacherUid !== profile.teacherUid) {
                 throw new Error('Đề không thuộc lớp được phân công hoặc chưa xuất bản.');
             }
