@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+
 const marker = "<!-- MAIN APPLICATION JAVASCRIPT -->";
 const markerIndex = html.indexOf(marker);
 if (markerIndex < 0) throw new Error("Main application script marker was not found.");
@@ -16,3 +18,70 @@ if (closeTag < 0) throw new Error("Main application script closing tag was not f
 const source = html.slice(sourceStart, closeTag);
 new vm.Script(source, { filename: "index.html:inline-application" });
 process.stdout.write("Inline application JavaScript syntax: OK\n");
+
+const requiredPublicModeFragments = [
+  "const SPARK_ONLY_PUBLIC_MODE = true;",
+  "if (SPARK_ONLY_PUBLIC_MODE) {",
+  "await firebaseAuth.signOut()",
+  "state.currentView = 'auth_gate';",
+  "Đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm đang tạm khóa.",
+  "không thể bảo vệ đáp án bí mật",
+];
+for (const fragment of requiredPublicModeFragments) {
+  if (!source.includes(fragment)) {
+    throw new Error("Spark-only public holding mode is missing required safety behavior: " + fragment);
+  }
+}
+process.stdout.write("Spark-only public holding mode guard: OK\n");
+if (source.includes("studentName: 'Nguyễn Văn An'") || source.includes("id: 'sub_demo'")) {
+  throw new Error("Hard-coded sample student submission must not be shipped in the public HTML.");
+}
+if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(source) || /client_secret\s*[:=]/i.test(source)) {
+  throw new Error("Potential private credential found in public HTML.");
+}
+process.stdout.write("Public HTML sample-data and private-key checks: OK\n");
+
+
+const serverFlags = [
+  "USE_SERVER_ACCOUNT_PROVISIONING",
+  "USE_SERVER_QUIZ_FLOW",
+  "USE_SERVER_DATA_FLOW",
+];
+
+for (const flag of serverFlags) {
+  const matches = [...html.matchAll(new RegExp("const\\s+" + flag + "\\s*=\\s*(true|false)\\s*;", "g"))];
+  if (matches.length !== 1 || matches[0][1] !== "false") {
+    throw new Error(flag + " must be declared exactly once and remain false for Spark-only release.");
+  }
+}
+process.stdout.write("Spark-only server feature flags: disabled\n");
+
+const requiredRuleFragments = [
+  "allow get: if request.auth != null && request.auth.uid == uid;",
+  "allow list, create, update, delete: if false;",
+  "allow read, write: if false;",
+];
+for (const fragment of requiredRuleFragments) {
+  if (!rules.includes(fragment)) {
+    throw new Error("Firestore Rules are missing required restriction: " + fragment);
+  }
+}
+const allowStatements = rules.match(/\ballow\s+(?:[a-z, ]+)\s*:/g) || [];
+if (allowStatements.length !== 4) {
+  throw new Error("Unexpected Firestore allow statement detected; review rules before release.");
+}
+process.stdout.write("Firestore browser access policy: deny-by-default guard OK\n");
+
+const firestoreLines = source.split("\n").filter(line => line.includes("firestoreDb.collection("));
+if (firestoreLines.length === 0) {
+  throw new Error("Expected the authenticated user's profile read to remain available.");
+}
+for (const line of firestoreLines) {
+  if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\([^)]*\)\.get\(\)/.test(line)) {
+    throw new Error("Spark-only frontend may only read the signed-in user's own users/{uid} profile; review Firestore access.");
+  }
+}
+if (/firestoreDb\.[\s\S]{0,160}?\.(?:add|set|update|delete)\s*\(/.test(source)) {
+  throw new Error("Direct Firestore writes are not allowed in the Spark-only frontend.");
+}
+process.stdout.write("Spark-only Firestore frontend access: own-profile reads only; no direct writes\n");

@@ -771,6 +771,23 @@
         }
 
         window.onload = async function() {
+            // Spark-only public holding mode: do not restore accounts or read student/class data.
+            if (SPARK_ONLY_PUBLIC_MODE) {
+                try { if (firebaseAuth.currentUser) await firebaseAuth.signOut(); } catch (error) {
+                    console.warn('Could not clear previous Firebase session:', error);
+                }
+                PersistStore.removeItem(STORAGE_KEYS.SESSION);
+                state.role = 'student';
+                state.isTeacherAuthenticated = false;
+                state.currentUser = null;
+                state.currentView = 'auth_gate';
+                state.authGateStep = 'role_select';
+                renderAppHeader();
+                renderCurrentView();
+                initHistoryStack();
+                return;
+            }
+
             await PersistStore.hydrateFromBackup();
             initPersistentData();
             let firebaseUser = null;
@@ -927,26 +944,7 @@
             state.classMaterials = Array.isArray(materials) ? materials : [];
 
             const s = PersistStore.getItem(STORAGE_KEYS.SUBMISSIONS, null);
-            if (Array.isArray(s)) {
-                state.submissions = s;
-            } else {
-                state.submissions = [
-                    {
-                        id: 'sub_demo',
-                        quizId: 'quiz_tienganh_11',
-                        quizTitle: 'Đề Ôn Tập Tiếng Anh Trình Độ B1',
-                        username: 'hocsinh',
-                        studentName: 'Nguyễn Văn An',
-                        score: 10.0,
-                        correctCount: 4,
-                        wrongCount: 0,
-                        totalQuestions: 4,
-                        timeTakenSec: 210,
-                        submittedAt: new Date(Date.now() - 3600000).toLocaleString('vi-VN'),
-                        userAnswers: { q_eng_1: 'A', q_eng_2: 'A', q_eng_3: 'A', q_eng_4: 'A' }
-                    }
-                ];
-            }
+            state.submissions = Array.isArray(s) ? s : [];
 
             const draft = PersistStore.getItem(STORAGE_KEYS.AUTH_DRAFT, null);
             if (draft && typeof draft === 'object') {
@@ -1010,6 +1008,11 @@
 
         // ================= 5. CENTRAL VIEW ROUTER ENGINE =================
         function navigateView(viewName, params = {}, skipHistory = false) {
+            if (SPARK_ONLY_PUBLIC_MODE && viewName !== 'auth_gate') {
+                showToast('Chế độ miễn phí hiện chỉ hiển thị trang giới thiệu. Các chức năng lớp học đang tạm khóa để bảo vệ dữ liệu.', 'info');
+                viewName = 'auth_gate';
+                state.authGateStep = 'role_select';
+            }
             // Bảo vệ quyền truy cập: chưa đăng nhập thì luôn đưa về cổng đăng nhập
             if (viewName !== 'auth_gate' && !state.currentUser) {
                 viewName = 'auth_gate';
@@ -1280,6 +1283,30 @@
         }
 
         function renderAuthGateView(container) {
+            if (SPARK_ONLY_PUBLIC_MODE) {
+                container.innerHTML = `
+                    <section class="max-w-3xl mx-auto my-10 bg-white rounded-3xl border border-slate-200 p-7 sm:p-10 shadow-sm space-y-6">
+                        <div class="text-center space-y-3">
+                            <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-700 mx-auto flex items-center justify-center text-3xl">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                            </div>
+                            <p class="text-xs font-bold tracking-[0.2em] text-brand-600 uppercase">EduQuiz Pro</p>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800">Nền tảng luyện tập trực tuyến</h1>
+                            <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">Website đang được chuẩn bị cho phiên bản miễn phí. Chúng tôi ưu tiên bảo vệ dữ liệu học sinh và đáp án.</p>
+                        </div>
+                        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5 space-y-2">
+                            <h2 class="font-bold text-amber-900 flex items-center gap-2"><i class="fa-solid fa-shield-halved"></i> Chế độ phát hành an toàn</h2>
+                            <p class="text-sm text-amber-900">Đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm đang tạm khóa. Bản hosting tĩnh miễn phí không thể bảo vệ đáp án bí mật hoặc xác thực điểm thi chính thức nếu không có máy chủ đáng tin cậy.</p>
+                        </div>
+                        <div class="grid sm:grid-cols-2 gap-3 text-sm">
+                            <div class="rounded-xl bg-slate-50 p-4"><p class="font-semibold text-slate-800">Miễn phí</p><p class="text-slate-600 mt-1">Không yêu cầu thẻ thanh toán, Cloud Billing hoặc gói Firebase Blaze.</p></div>
+                            <div class="rounded-xl bg-slate-50 p-4"><p class="font-semibold text-slate-800">Bảo vệ dữ liệu</p><p class="text-slate-600 mt-1">Không mở quyền truy cập trình duyệt vào dữ liệu lớp học hoặc đáp án riêng tư.</p></div>
+                        </div>
+                        <p class="text-center text-xs text-slate-400">Phiên bản luyện tập công khai sẽ được mở sau khi có nội dung phù hợp để xuất bản an toàn.</p>
+                    </section>
+                `;
+                return;
+            }
             let innerHtml = '';
 
             if (state.authGateStep === 'role_select') {
@@ -1570,6 +1597,8 @@
         // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
         // The endpoint URL is derived from Firebase config; region must match functions/index.js.
         const FIREBASE_FUNCTIONS_REGION = 'us-central1';
+        // Public GitHub Pages release stays in a safe holding screen until a trusted backend exists.
+        const SPARK_ONLY_PUBLIC_MODE = true;
         const USE_SERVER_ACCOUNT_PROVISIONING = false;
 
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.

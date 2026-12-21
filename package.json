@@ -3,13 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "Static EduQuiz site published with GitHub Pages",
   "scripts": {
-    "dev": "netlify dev"
-  },
-  "dependencies": {
-    "firebase-admin": "^13.0.0"
-  },
-  "devDependencies": {
-    "netlify-cli": "^23.0.0"
+    "check": "node scripts/check-inline-js.mjs"
   }
 }
