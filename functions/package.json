@@ -10,7 +10,8 @@
     "test": "node --test",
     "test:rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz \"node functions/scripts/run-firestore-rules-check.mjs\"",
     "test:functions": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only auth,firestore,functions --project demo-eduquiz \"node functions/scripts/run-functions-integration-check.mjs\"",
-    "test:spark-rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz-spark-rules \"node functions/scripts/run-spark-rules-check.mjs\""
+    "test:spark-rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz-spark-rules \"node functions/scripts/run-spark-rules-check.mjs\"",
+    "test:browser": "node scripts/run-browser-smoke.mjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
     "firebase": "^11.0.0",
-    "firebase-tools": "^14.0.0"
+    "firebase-tools": "^14.0.0",
+    "playwright": "^1.56.1"
   }
 }
