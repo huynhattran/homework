@@ -38,7 +38,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 
 
 
-## API đề thi và chấm điểm phía máy chủ (mới, chưa nối frontend)
+## API đề thi và chấm điểm phía máy chủ (đã có frontend adapter; chưa deploy)
 
 - `POST /createTeacherQuiz`: giáo viên đã xác thực gửi `title`, `categoryId`, `duration` và mảng `questions`. Backend xác minh lớp thuộc giáo viên, kiểm tra 1–100 câu, bốn lựa chọn A–D và đáp án hợp lệ.
 - Metadata đề thi lưu tại `quizzes/{quizId}`; câu hỏi công khai lưu tại `quizzes/{quizId}/questions/{questionId}`; đáp án và giải thích lưu riêng tại `answer_keys/{quizId}/items/{questionId}`.
@@ -49,7 +49,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 
 **Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; mỗi học sinh chỉ có một phiên cho mỗi đề (không hỗ trợ thi lại trong phiên bản này); chưa có rate limiting/App Check hoặc Emulator integration tests. Backend xác thực thời lượng theo phiên và chặn nộp trùng; mỗi học sinh chỉ có một phiên cho mỗi đề và phiên đang chạy có thể được tiếp tục sau khi tải lại. Hiện chưa hỗ trợ thi lại sau khi nộp hoặc hết hạn. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
 
-## API danh sách học sinh (mới, chưa nối frontend)
+## API danh sách học sinh (đã có frontend adapter; chưa deploy)
 
 - `GET /teacherStudents` — yêu cầu ID token của giáo viên đang hoạt động.
 - Query tùy chọn: `?classId=<id-lớp>&limit=50`; giới hạn `limit` từ 1 đến 100.
@@ -57,7 +57,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Chỉ trả các trường cần cho danh sách: UID, username, tên, classId và cờ yêu cầu đổi mật khẩu; không trả email nội bộ hay dữ liệu xác thực.
 - Truy vấn phân trang theo document ID, mỗi trang quét tối đa 200 hồ sơ có `teacherUid` phù hợp; response trả `nextCursor` để gọi trang tiếp theo. Client cần tiếp tục phân trang cho tới khi `nextCursor` là `null`; bộ lọc lớp và trạng thái được áp dụng phía máy chủ.
 
-## API quản lý lớp học (mới, chưa nối frontend)
+## API quản lý lớp học (đã có frontend adapter; chưa deploy)
 
 Backend hiện có thêm các endpoint sau, tất cả đều yêu cầu Firebase ID token của giáo viên đang hoạt động:
 
@@ -67,10 +67,10 @@ Backend hiện có thêm các endpoint sau, tất cả đều yêu cầu Firebas
 - `POST /teacherClasses` với `{ "action": "delete", "id": "..." }`: chỉ xóa lớp rỗng; từ chối nếu còn học sinh hoặc đề thi.
 - `POST /moveStudentToClass` với `{ "studentUid": "...", "classId": "..." }`: chỉ chuyển học sinh do chính giáo viên tạo/quản lý sang lớp cũng thuộc giáo viên đó.
 
-Các endpoint chưa được deploy và frontend chưa gọi chúng. Không mở Firestore Rules để thay thế các API này. Trước khi bật, cần kiểm thử Emulator gồm truy cập chéo lớp, học sinh không thuộc giáo viên, lớp có học sinh/đề thi, và race condition khi xóa.
+Các endpoint chưa deploy; frontend adapters đã nối nhưng feature flags đang tắt. Không mở Firestore Rules để thay thế các API này. Trước khi bật, cần kiểm thử Emulator gồm truy cập chéo lớp, học sinh không thuộc giáo viên, lớp có học sinh/đề thi, và race condition khi xóa.
 
 
-## API danh sách đề thi của giáo viên (mới, chưa nối frontend)
+## API danh sách đề thi của giáo viên (đã có frontend adapter; chưa deploy)
 
 - `GET /teacherQuizzes` — yêu cầu Firebase ID token của giáo viên đang hoạt động.
 - Query tùy chọn: `?classId=<id-lớp>&limit=50&cursor=<quiz-id>`; `limit` từ 1 đến 100.
@@ -78,7 +78,7 @@ Các endpoint chưa được deploy và frontend chưa gọi chúng. Không mở
 - Chỉ trả metadata cần cho màn hình quản lý đề: ID, tiêu đề, lớp, thời lượng, số câu, trạng thái công khai, thời điểm cập nhật và phiên bản schema. Không đọc hoặc trả nội dung answer key.
 - Kết quả sắp xếp theo `updatedAt` giảm dần, có cursor phân trang. Truy vấn có thêm bộ lọc lớp có thể cần composite index Firestore; khi triển khai, tạo index theo thông báo lỗi/index link do Firestore cung cấp.
 
-## API danh sách kết quả của giáo viên (mới, chưa nối frontend)
+## API danh sách kết quả của giáo viên (đã có frontend adapter; chưa deploy)
 
 - `GET /teacherSubmissions` — yêu cầu Firebase ID token của giáo viên đang hoạt động.
 - Query tùy chọn: `?quizId=<id-đề>&classId=<id-lớp>&studentUid=<uid>&limit=50&cursor=<submission-id>`; `limit` từ 1 đến 100.
@@ -132,7 +132,7 @@ Không chạy chế độ `--apply` trong CI hoặc tự động. Chưa có dữ
 **Phân biệt kết quả cũ và kết quả đã chấm phía máy chủ:** API danh sách kết quả có trường `verifiedByServer`. Chỉ kết quả có `gradingVersion: 1` và `timeTakenSource: "server-attempt-clock"` mới được đánh dấu đã xác minh bởi backend. Kết quả lịch sử được tạo từ luồng client cũ vẫn được giữ lại nhưng không được gắn nhãn đã xác minh.
 
 
-## API quản lý metadata đề thi của giáo viên (mới, chưa nối frontend)
+## API quản lý metadata đề thi của giáo viên (đã có frontend adapter; chưa deploy)
 
 POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng một action:
 - {"action":"update","title":"...","duration":45}: cập nhật tiêu đề/thời lượng (1–300 phút).
