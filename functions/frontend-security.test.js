@@ -53,6 +53,8 @@ test("new managed accounts have a Firebase password-change flow", () => {
 
 test("browser code cannot provision Firebase users or write protected collections directly", () => {
   assert.doesNotMatch(html, /createUserWithEmailAndPassword/);
+  assert.doesNotMatch(html, /\.password\s*===\s*password/);
+  assert.doesNotMatch(html, /teacherAccounts\.find/);
   assert.doesNotMatch(html, /firestoreDb\.collection\(['"](?:categories|quizzes|submissions|answer_keys|usernames)['"]\)[\s\S]{0,300}\.(?:set|update|delete)\(/);
   assert.doesNotMatch(html, /firestoreDb\.collection\(['"]submissions['"]\)/);
 });
