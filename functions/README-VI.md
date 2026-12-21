@@ -140,3 +140,13 @@ POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng m
 - Chỉ hỗ trợ quiz schema v2 do chính giáo viên sở hữu. API không sửa câu hỏi/answer key; thay đổi nội dung câu hỏi cần quy trình phiên bản riêng.
 - Không hỗ trợ xóa đề: giữ lại lịch sử và tránh race condition với attempt đang được tạo. Đề cũ schema v1 phải được migration trước khi dùng API này.
 - Adapter frontend chưa nối màn hình; chưa deploy và cần Emulator integration tests trước khi bật.
+
+
+## Bảo vệ API bổ sung
+
+- Tất cả endpoint yêu cầu đăng nhập dùng giới hạn tốc độ theo UID và từng Cloud Function: mặc định 90 request/phút; cấp tài khoản, bắt đầu/nộp bài giới hạn 8 request/phút. Bộ đếm dùng một document cố định cho mỗi UID/endpoint để không tạo document mới theo từng request.
+- Có thể bật xác minh Firebase App Check bằng biến môi trường ENFORCE_APP_CHECK=true. Chưa bật mặc định vì frontend chưa được cấu hình App Check provider/site key; chỉ bật sau khi cấu hình và kiểm thử token ở cả frontend lẫn Functions.
+- Endpoint GET /studentClass trả thông tin lớp được phân công sau khi xác minh lớp thuộc đúng giáo viên trong hồ sơ học sinh.
+- startStudentQuiz đọc đề và attempt trong cùng transaction, chỉ tạo attempt mới khi đề đang công khai; attempt đã bắt đầu vẫn có thể tiếp tục sau khi giáo viên ẩn đề. submitStudentQuiz cho phép hoàn tất attempt hợp lệ dù đề vừa bị ẩn.
+- Thời lượng đề được khóa sau khi học sinh đầu tiên bắt đầu attempt; thay đổi tiêu đề và trạng thái công khai vẫn được phép.
+- Kết quả chấm máy chủ lưu snapshot câu hỏi và chỉ trả đáp án đúng cùng review sau khi bài đã nộp; API kết quả chỉ trả các submission thuộc người dùng/giáo viên đã xác thực.
