@@ -23,11 +23,11 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 - Đã thêm tải nội dung đề khi xuất PDF; đề Spark đã xuất bản không cho sửa/xóa từ giao diện.
 - Tài liệu lớp hiện chỉ đọc metadata; giao diện ẩn thao tác tạo/xóa và không sử dụng Firebase Storage.
 - Cấp tài khoản học sinh vẫn là thao tác thủ công của chủ dự án trong Firebase Console; giao diện không tự cấp role/hồ sơ.
-- Holding mode vẫn bật; Playwright hiện đã kiểm tra trang holding trên desktop/mobile, cấu hình Firebase và xác nhận không đọc Firestore/Storage. Đây chưa phải E2E đăng nhập hoặc thao tác dữ liệu.
+- Đã tắt holding mode và bật luồng Firebase Auth/Firestore client cho Spark; Playwright smoke mới được cập nhật để kiểm tra màn hình chọn vai trò, cấu hình Firebase, không đọc dữ liệu khi chưa đăng nhập và hiển thị desktop/mobile. Đây vẫn chưa phải E2E đăng nhập hoặc thao tác dữ liệu.
 
 ## Cổng bắt buộc trước khi mở website
 
-1. CI đầy đủ đã thành công trên commit `415d0875808b9430615b1c9d8c6db33b662a6174`: [run 50798385037](https://github.com/huynhattran/homework/actions/runs/50798385037). Job `unit-tests` và tất cả bước trong job đều thành công: cài dependencies, audit dependency production, unit tests, Firestore Rules Emulator, Spark candidate Rules Emulator, Firebase Functions integration, kiểm tra cú pháp JavaScript và Playwright holding-screen smoke.
+1. CI đầy đủ phải thành công trên commit mới nhất. Lượt gần nhất trước khi cập nhật smoke test (run #595) đã đạt unit tests, audit, Firestore Rules Emulator, Spark candidate Rules Emulator, Functions integration và kiểm tra cú pháp JavaScript; chỉ Playwright smoke thất bại vì còn kiểm tra heading/chế độ holding cũ. Đã sửa smoke test theo luồng chọn vai trò Spark; run #596 đang được kiểm tra.
 2. Rà soát diff cuối cùng của `index.html`, `firestore.spark.rules`, `firestore.indexes.json` và các test. Candidate Rules hiện khóa ghi câu hỏi/answer key sau khi đề được xuất bản.
 3. Hoàn thiện chuyển đổi giao diện: đăng nhập, lớp, danh sách học sinh, danh sách đề, làm bài luyện tập, nộp bài, lịch sử điểm luyện tập và tài liệu chỉ đọc.
 4. Thêm kiểm thử giao diện thực tế trên project thử nghiệm và tài khoản giả lập; không thử bằng hồ sơ học sinh thật.
@@ -64,4 +64,4 @@ Không gửi mật khẩu, mã xác thực, service-account key hoặc thông ti
 
 ## Trạng thái phát hành hiện tại
 
-**Chưa phát hành.** CI trên commit `415d0875808b9430615b1c9d8c6db33b662a6174` đã đạt (run `50798385037`), nhưng kiểm thử trình duyệt mới chỉ xác nhận holding screen; repository hiện chưa có harness E2E đăng nhập giáo viên/học sinh chạy cùng Auth + Firestore Emulator. Candidate Rules đã được kiểm thử bằng Firestore Emulator, nhưng chưa được xác minh trên project Firebase thử nghiệm độc lập. Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi E2E và kiểm tra Rules/queries trên project thử nghiệm hoàn tất. Cấu hình Firebase Console và tài khoản thử nghiệm đã được chủ dự án xác nhận hoàn thành, nhưng chưa có xác minh độc lập.
+**Chưa phát hành.** Luồng Spark Auth/Firestore client đã được bật trong nhánh PR #6; Playwright smoke đã được sửa để khớp với màn hình chọn vai trò, nhưng phải chờ run #596 xác nhận. Repository chưa có harness E2E đăng nhập giáo viên/học sinh chạy cùng Auth + Firestore Emulator. Candidate Rules đã được kiểm thử bằng Firestore Emulator, nhưng chưa được xác minh trên project Firebase thử nghiệm độc lập. Giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi E2E và kiểm tra Rules/queries trên project thử nghiệm hoàn tất. Cấu hình Firebase Console và tài khoản thử nghiệm đã được chủ dự án xác nhận hoàn thành, nhưng chưa có xác minh độc lập.
