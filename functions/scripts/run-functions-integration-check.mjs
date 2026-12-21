@@ -152,6 +152,21 @@ async function main() {
   assert.equal(studentClass.status, 200);
   assert.equal(studentClass.data.class.id, "class-it");
 
+  const invalidMaterialDate = await requestApi("teacherMaterials", teacher.token, {
+    method: "POST",
+    body: { action: "create", classId: "class-it", title: "Invalid date", dueDate: "2026-02-30" }
+  });
+  assert.equal(invalidMaterialDate.status, 400);
+  const emptyMaterialTitle = await requestApi("teacherMaterials", teacher.token, {
+    method: "POST",
+    body: { action: "create", classId: "class-it", title: "   " }
+  });
+  assert.equal(emptyMaterialTitle.status, 400);
+  const oversizedMaterialDescription = await requestApi("teacherMaterials", teacher.token, {
+    method: "POST",
+    body: { action: "create", classId: "class-it", title: "Too long", description: "x".repeat(5001) }
+  });
+  assert.equal(oversizedMaterialDescription.status, 400);
   const createdMaterial = await requestApi("teacherMaterials", teacher.token, {
     method: "POST",
     body: { action: "create", classId: "class-it", title: "Read chapter 1", description: "Write a short summary.", dueDate: "2026-12-31" }
