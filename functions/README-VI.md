@@ -159,3 +159,16 @@ POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng m
 - Frontend yêu cầu người dùng đăng nhập lại mật khẩu hiện tại, xác thực lại Firebase Auth, gọi updatePassword và sau đó gọi POST /completePasswordChange để xóa cờ nhắc đổi mật khẩu.
 - Endpoint chỉ cho người dùng đang đăng nhập tự cập nhật cờ hồ sơ của chính mình; request được xác thực bằng ID token và rate limit.
 - Không dùng mật khẩu lưu trong localStorage. Không bật cấp tài khoản server trước khi Functions đã deploy và luồng đổi mật khẩu đã smoke-test.
+
+
+## Kiểm thử tích hợp Functions Emulator
+
+Chạy toàn bộ unit tests, Rules Emulator và Functions/Auth/Firestore Emulator:
+
+```bash
+npm test --prefix functions
+npm run test:rules --prefix functions
+npm run test:functions --prefix functions
+```
+
+Integration check tạo tài khoản giả lập, seed hồ sơ/lớp, gọi HTTP Functions thật trong emulator và kiểm tra quyền sở hữu, phân tách answer key, tạo/sửa đề trước attempt, chấm điểm server-side, chặn thi lại, ẩn đề khi đang có attempt và đổi mật khẩu lần đầu. Toàn bộ dữ liệu nằm trong emulator `demo-eduquiz`; không kết nối Firebase project production.
