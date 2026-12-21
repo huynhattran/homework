@@ -778,7 +778,7 @@ export const startStudentQuiz = onRequest(async (req, res) => {
         if (data.status === "submitted") throw new Error("ATTEMPT_ALREADY_SUBMITTED");
         if (data.status === "expired" || data.expiresAt.toMillis() <= startedAt.toMillis()) {
           if (data.status !== "expired") tx.update(attemptRef, { status: "expired" });
-          throw new Error("ATTEMPT_EXPIRED");
+          return { expired: true };
         }
         return {
           id: attemptRef.id, quizId,
@@ -802,6 +802,7 @@ export const startStudentQuiz = onRequest(async (req, res) => {
         resumed: false
       };
     });
+    if (result.expired) return send(res, 409, { error: "This quiz attempt has expired" });
     return send(res, result.resumed ? 200 : 201, { ok: true, attempt: result });
   } catch (error) {
     if (error.message === "ATTEMPT_ALREADY_SUBMITTED") return send(res, 409, { error: "This quiz attempt has already been submitted" });
