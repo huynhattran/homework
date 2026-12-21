@@ -2020,9 +2020,17 @@
                     throw new Error('Tài khoản không tồn tại, không phải học sinh hoặc đã bị khóa.');
                 }
                 state.authErrorMsg = ''; state.role = 'student'; state.isTeacherAuthenticated = false;
-                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'student', classId: profile.classId || null };
+                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'student', classId: profile.classId || null, teacherUid: profile.teacherUid || null };
                 // Tải lớp được phân công từ Firestore: máy mới không có danh mục lưu trong localStorage.
-                if (profile.classId) {
+                if (profile.classId && USE_SERVER_DATA_FLOW) {
+                    const classResult = await getStudentClassViaFunction();
+                    if (classResult.class) {
+                        const existingIndex = state.categories.findIndex(c => c.id === classResult.class.id);
+                        if (existingIndex >= 0) state.categories[existingIndex] = { ...state.categories[existingIndex], ...classResult.class };
+                        else state.categories.push(classResult.class);
+                        saveCategories();
+                    }
+                } else if (profile.classId) {
                     const classSnap = await firestoreDb.collection('categories').doc(profile.classId).get();
                     if (classSnap.exists) {
                         const cloudClass = { id: classSnap.id, ...classSnap.data() };
@@ -2198,7 +2206,37 @@
             }
             const ownedClass = state.categories.find(c => c.id === quiz.categoryId && c.ownerUid === state.currentUser.uid);
             if (!ownedClass) throw new Error('Chỉ được giao bài trong lớp do chính giáo viên này tạo.');
-            // Keep local state aware that this quiz is now owned/synced by this teacher.
+
+            if (USE_SERVER_QUIZ_FLOW) {
+                const existing = (state.quizzes || []).find(q => q.id === quiz.id && q.teacherUid === state.currentUser.uid);
+                if (existing) {
+                    throw new Error('Đề đã tạo trên máy chủ không thể thay đổi câu hỏi trong phiên bản này. Hãy tạo đề mới để bảo toàn lịch sử bài thi.');
+                }
+                const created = await createTeacherQuizViaFunction({
+                    title: quiz.title,
+                    categoryId: ownedClass.id,
+                    subject: quiz.subject || '',
+                    duration: Number(quiz.duration),
+                    shuffleQuestions: quiz.shuffleQuestions !== false,
+                    shuffleOptions: quiz.shuffleOptions !== false,
+                    questions: (quiz.questions || []).map((q, index) => ({
+                        id: String(q.id || 'q_' + (index + 1)),
+                        text: q.text || q.question || '',
+                        options: q.options || {},
+                        answer: q.answer || q.correctAnswer || '',
+                        explanation: q.explanation || '',
+                        image: q.image || null
+                    }))
+                });
+                quiz.id = created.quiz.id;
+                quiz.teacherUid = state.currentUser.uid;
+                quiz.ownerUid = state.currentUser.uid;
+                quiz.schemaVersion = 2;
+                quiz.questionCount = created.quiz.questionCount;
+                quiz.published = true;
+                return created.quiz;
+            }
+
             quiz.teacherUid = state.currentUser.uid;
             quiz.ownerUid = state.currentUser.uid;
             const payload = {
@@ -2213,6 +2251,9 @@
         }
 
         async function deleteTeacherQuizFromCloud(quizId) {
+            if (USE_SERVER_QUIZ_FLOW) {
+                throw new Error('Không thể xóa đề đã đồng bộ vì hệ thống cần giữ lịch sử bài làm và kết quả.');
+            }
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) return;
             await firestoreDb.collection('quizzes').doc(String(quizId)).delete();
         }
