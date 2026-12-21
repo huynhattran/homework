@@ -944,26 +944,7 @@
             state.classMaterials = Array.isArray(materials) ? materials : [];
 
             const s = PersistStore.getItem(STORAGE_KEYS.SUBMISSIONS, null);
-            if (Array.isArray(s)) {
-                state.submissions = s;
-            } else {
-                state.submissions = [
-                    {
-                        id: 'sub_demo',
-                        quizId: 'quiz_tienganh_11',
-                        quizTitle: 'Đề Ôn Tập Tiếng Anh Trình Độ B1',
-                        username: 'hocsinh',
-                        studentName: 'Nguyễn Văn An',
-                        score: 10.0,
-                        correctCount: 4,
-                        wrongCount: 0,
-                        totalQuestions: 4,
-                        timeTakenSec: 210,
-                        submittedAt: new Date(Date.now() - 3600000).toLocaleString('vi-VN'),
-                        userAnswers: { q_eng_1: 'A', q_eng_2: 'A', q_eng_3: 'A', q_eng_4: 'A' }
-                    }
-                ];
-            }
+            state.submissions = Array.isArray(s) ? s : [];
 
             const draft = PersistStore.getItem(STORAGE_KEYS.AUTH_DRAFT, null);
             if (draft && typeof draft === 'object') {
