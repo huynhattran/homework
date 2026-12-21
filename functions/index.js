@@ -892,3 +892,96 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     return send(res, 500, { error: "Could not submit quiz" });
   }
 });
+
+// Lists only submissions belonging to quizzes owned by the signed-in teacher.
+export const teacherSubmissions = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
+  if (!/^\\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
+  const limit = Number(rawLimit);
+  if (limit < 1 || limit > 100) return send(res, 400, { error: "Limit must be between 1 and 100" });
+
+  const quizId = req.query.quizId == null ? null : String(req.query.quizId).trim();
+  const classId = req.query.classId == null ? null : String(req.query.classId).trim();
+  const studentUid = req.query.studentUid == null ? null : String(req.query.studentUid).trim();
+  const cursor = req.query.cursor == null ? null : String(req.query.cursor).trim();
+  if (quizId !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
+  if (classId !== null && !CLASS_ID_PATTERN.test(classId)) return send(res, 400, { error: "Invalid class id" });
+  if (studentUid !== null && (studentUid.length < 1 || studentUid.length > 128)) return send(res, 400, { error: "Invalid student id" });
+  if (cursor !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(cursor)) return send(res, 400, { error: "Invalid cursor" });
+
+  try {
+    if (classId) {
+      const classSnap = await db.collection("categories").doc(classId).get();
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) return send(res, 404, { error: "Class not found" });
+    }
+    if (quizId) {
+      const quizSnap = await db.collection("quizzes").doc(quizId).get();
+      if (!quizSnap.exists || quizSnap.data()?.teacherUid !== actor.uid ||
+          (classId && quizSnap.data()?.categoryId !== classId)) {
+        return send(res, 404, { error: "Quiz not found" });
+      }
+    }
+    if (studentUid) {
+      const studentSnap = await db.collection("users").doc(studentUid).get();
+      const student = studentSnap.exists ? studentSnap.data() : null;
+      if (!student || student.role !== "student" || student.teacherUid !== actor.uid ||
+          student.createdBy !== actor.uid || (classId && student.classId !== classId)) {
+        return send(res, 404, { error: "Student not found" });
+      }
+    }
+
+    let query = db.collection("submissions")
+      .where("teacherUid", "==", actor.uid)
+      .orderBy("submittedAt", "desc")
+      .orderBy(FieldPath.documentId(), "desc")
+      .limit(limit);
+    if (quizId) query = query.where("quizId", "==", quizId);
+    if (classId) query = query.where("categoryId", "==", classId);
+    if (studentUid) query = query.where("studentUid", "==", studentUid);
+    if (cursor) {
+      const cursorSnap = await db.collection("submissions").doc(cursor).get();
+      const row = cursorSnap.exists ? cursorSnap.data() : null;
+      if (!row || row.teacherUid !== actor.uid ||
+          (quizId && row.quizId !== quizId) ||
+          (classId && row.categoryId !== classId) ||
+          (studentUid && row.studentUid !== studentUid)) {
+        return send(res, 400, { error: "Invalid cursor" });
+      }
+      query = query.startAfter(cursorSnap);
+    }
+
+    const snapshot = await query.get();
+    const submissions = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        quizId: data.quizId || null,
+        quizTitle: data.quizTitle || "",
+        categoryId: data.categoryId || null,
+        studentUid: data.studentUid || null,
+        studentName: data.studentName || "",
+        username: data.username || "",
+        score: typeof data.score === "number" ? data.score : null,
+        correctCount: Number(data.correctCount || 0),
+        wrongCount: Number(data.wrongCount || 0),
+        totalQuestions: Number(data.totalQuestions || 0),
+        timeTakenSec: Number(data.timeTakenSec || 0),
+        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
+        review: Array.isArray(data.review) ? data.review : []
+      };
+    });
+    return send(res, 200, {
+      ok: true,
+      submissions,
+      nextCursor: snapshot.size === limit ? snapshot.docs[snapshot.docs.length - 1].id : null
+    });
+  } catch (error) {
+    console.error("teacherSubmissions failed", error);
+    return send(res, 500, { error: "Could not list submissions" });
+  }
+});
