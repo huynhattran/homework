@@ -176,3 +176,10 @@ test("server attempt endpoint exports are present in the Functions module", asyn
   assert.equal(typeof mod.startStudentQuiz, "function");
   assert.equal(typeof mod.submitStudentQuiz, "function");
 });
+
+
+test("teacher listing endpoints are exported", async () => {
+  const mod = await import("./index.js");
+  assert.equal(typeof mod.teacherStudents, "function");
+  assert.equal(typeof mod.teacherQuizzes, "function");
+});
