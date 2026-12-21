@@ -119,7 +119,7 @@ test("browser Firestore access is limited to own profile reads and teacher-owned
   const collectionNames = [...html.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1]);
   assert.ok(collectionNames.length > 0, "expected explicit Firestore paths");
-  assert.deepEqual([...new Set(collectionNames)], ["users", "categories"]);
+  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "quizzes", "submissions", "users"]);
   assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)(?!\s*\.(?:doc|where)\s*\()/);
   assert.match(html, /\.collection\(['"]categories['"]\)\s*\n\s*\.where\(['"]ownerUid['"],\s*['"]==['"],\s*authUser\.uid\)/);
 });
