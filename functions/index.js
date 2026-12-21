@@ -67,7 +67,7 @@ async function enforceRequestProtection(req, uid) {
     await getAppCheck().verifyToken(appCheckToken);
   }
 
-  const endpoint = String(req.path || "api").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "api";
+  const endpoint = String(process.env.K_SERVICE || req.get("host") || req.path || "api").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80) || "api";
   const windowKey = Math.floor(Date.now() / 60000);
   const limits = {
     createManagedUser: 8,
@@ -112,7 +112,7 @@ async function requireActor(req, allowedRoles) {
     if (error.message === "RATE_LIMITED") return { error: "Too many requests. Please try again shortly.", status: 429 };
     if (error.message === "APP_CHECK_REQUIRED") return { error: "App Check verification is required", status: 403 };
     if (error.code && String(error.code).startsWith("app-check/")) return { error: "App Check verification failed", status: 403 };
-    if (error.code && String(error.code).startsWith("firestore/")) {
+    if (typeof error.code === "number" || (error.code && String(error.code).startsWith("firestore/"))) {
       console.error("Request protection failed", error);
       return { error: "Could not authorize request", status: 503 };
     }
