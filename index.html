@@ -1590,6 +1590,18 @@
             return callQuizFunction('studentClass', { method: 'GET' });
         }
 
+        async function getTeacherMaterialsViaFunction({ classId = null } = {}) {
+            return callQuizFunction('teacherMaterials', { method: 'GET', query: { classId } });
+        }
+
+        async function manageTeacherMaterialViaFunction(action, details = {}) {
+            return callQuizFunction('teacherMaterials', { body: { action, ...details } });
+        }
+
+        async function getStudentMaterialsViaFunction() {
+            return callQuizFunction('studentMaterials', { method: 'GET' });
+        }
+
         async function changeOwnPasswordViaFunction(newPassword) {
             return callQuizFunction('changeOwnPassword', {
                 body: { newPassword },
@@ -2004,10 +2016,11 @@
             if (!classId) return;
 
             if (USE_SERVER_DATA_FLOW) {
-                const [classResult, quizRows, submissionRows] = await Promise.all([
+                const [classResult, quizRows, submissionRows, materialResult] = await Promise.all([
                     getStudentClassViaFunction(),
                     getAllFunctionPages((opts) => getStudentQuizzesViaFunction(opts), 'quizzes'),
-                    getAllFunctionPages((opts) => getStudentSubmissionsViaFunction(opts), 'submissions')
+                    getAllFunctionPages((opts) => getStudentSubmissionsViaFunction(opts), 'submissions'),
+                    getStudentMaterialsViaFunction()
                 ]);
                 state.categories = (state.categories || []).filter(c => c.id !== classId);
                 if (classResult.class) state.categories.push(classResult.class);
@@ -2032,13 +2045,15 @@
                     };
                 });
                 state.submissions = cloudSubmissions;
-                saveCategories(); saveQuizzes(); saveSubmissions();
+                state.classMaterials = materialResult.materials || [];
+                saveCategories(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
                 return;
             }
 
             state.quizzes = (state.quizzes || []).filter(q => q.categoryId !== classId);
             state.submissions = (state.submissions || []).filter(row => row.studentUid !== profile.uid);
-            saveQuizzes(); saveSubmissions();
+            state.classMaterials = [];
+            saveQuizzes(); saveSubmissions(); saveClassMaterials();
             showToast('Dữ liệu lớp và kết quả chưa khả dụng vì backend bảo mật chưa được triển khai.', 'info');
         }
 
@@ -2098,11 +2113,12 @@
             const uid = state.currentUser.uid;
 
             if (USE_SERVER_DATA_FLOW) {
-                const [classRows, studentRows, quizRows, submissionRows] = await Promise.all([
+                const [classRows, studentRows, quizRows, submissionRows, materialResult] = await Promise.all([
                     getTeacherClassesViaFunction().then(result => result.classes || []),
                     getAllFunctionPages((opts) => getTeacherStudentsViaFunction(opts), 'students'),
                     getAllFunctionPages((opts) => getTeacherQuizzesViaFunction(opts), 'quizzes'),
-                    getAllFunctionPages((opts) => getTeacherSubmissionsViaFunction(opts), 'submissions')
+                    getAllFunctionPages((opts) => getTeacherSubmissionsViaFunction(opts), 'submissions'),
+                    getTeacherMaterialsViaFunction()
                 ]);
                 state.categories = classRows.map(c => ({ ...c, ownerUid: uid }));
                 state.users = studentRows.map(u => ({
@@ -2124,7 +2140,8 @@
                             }))
                         };
                     });
-                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
+                state.classMaterials = materialResult.materials || [];
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
                 return;
             }
 
@@ -2132,7 +2149,8 @@
             state.users = [];
             state.quizzes = [];
             state.submissions = [];
-            saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
+            state.classMaterials = [];
+            saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
             showToast('Dữ liệu quản lý chưa khả dụng vì backend bảo mật chưa được triển khai.', 'info');
         }
 
