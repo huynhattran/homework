@@ -1759,6 +1759,20 @@
             return callQuizFunction('getStudentQuiz', { method: 'GET', query: { quizId } });
         }
 
+        async function getTeacherStudentsViaFunction({ classId = null, limit = 50, cursor = null } = {}) {
+            return callQuizFunction('teacherStudents', {
+                method: 'GET',
+                query: { classId, limit, cursor }
+            });
+        }
+
+        async function getTeacherQuizzesViaFunction({ classId = null, limit = 50, cursor = null } = {}) {
+            return callQuizFunction('teacherQuizzes', {
+                method: 'GET',
+                query: { classId, limit, cursor }
+            });
+        }
+
         async function startStudentQuizViaFunction(quizId) {
             return callQuizFunction('startStudentQuiz', { body: { quizId } });
         }
