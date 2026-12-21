@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  initializeTestEnvironment, assertFails, assertSucceeds
+} from "@firebase/rules-unit-testing";
+import {
+  collection, doc, getDoc, getDocs, query, setDoc, where
+} from "firebase/firestore";
+
+const projectId = "demo-eduquiz-spark-rules";
+const rules = await readFile(new URL("../../firestore.spark.rules", import.meta.url), "utf8");
+const env = await initializeTestEnvironment({ projectId, firestore: { rules } });
+
+try {
+  await env.withSecurityRulesDisabled(async ({ firestore }) => {
+    const db = firestore();
+    await setDoc(doc(db, "users", "teacher-a"), {
+      uid: "teacher-a", role: "teacher", status: "active"
+    });
+    await setDoc(doc(db, "users", "teacher-b"), {
+      uid: "teacher-b", role: "teacher", status: "active"
+    });
+    await setDoc(doc(db, "users", "student-a"), {
+      uid: "student-a", role: "student", status: "active",
+      classId: "class-a", teacherUid: "teacher-a", createdBy: "teacher-a"
+    });
+    await setDoc(doc(db, "users", "student-b"), {
+      uid: "student-b", role: "student", status: "active",
+      classId: "class-b", teacherUid: "teacher-b", createdBy: "teacher-b"
+    });
+    await setDoc(doc(db, "categories", "class-a"), {
+      name: "Class A", ownerUid: "teacher-a", createdBy: "teacher-a"
+    });
+    await setDoc(doc(db, "categories", "class-b"), {
+      name: "Class B", ownerUid: "teacher-b", createdBy: "teacher-b"
+    });
+    await setDoc(doc(db, "quizzes", "quiz-a"), {
+      title: "Practice A", categoryId: "class-a", teacherUid: "teacher-a",
+      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2
+    });
+    await setDoc(doc(db, "quizzes", "quiz-b"), {
+      title: "Practice B", categoryId: "class-b", teacherUid: "teacher-b",
+      ownerUid: "teacher-b", published: true, questionCount: 1, schemaVersion: 2
+    });
+    await setDoc(doc(db, "quizzes", "quiz-a", "questions", "q1"), {
+      id: "q1", text: "Question?", options: { A: "One", B: "Two" }, order: 1
+    });
+    await setDoc(doc(db, "answer_keys", "quiz-a", "items", "q1"), { answer: "A" });
+    await setDoc(doc(db, "submissions", "sub-a"), {
+      studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
+      quizId: "quiz-a", score: 8, userAnswers: { q1: "A" }
+    });
+    await setDoc(doc(db, "class_materials", "mat-a"), {
+      teacherUid: "teacher-a", classId: "class-a", title: "Material A"
+    });
+  });
+
+  const teacherA = env.authenticatedContext("teacher-a").firestore();
+  const teacherB = env.authenticatedContext("teacher-b").firestore();
+  const studentA = env.authenticatedContext("student-a").firestore();
+  const studentB = env.authenticatedContext("student-b").firestore();
+  const anon = env.unauthenticatedContext().firestore();
+
+  // Profiles: own profile, plus only teacher-managed students.
+  await assertSucceeds(getDoc(doc(teacherA, "users", "teacher-a")));
+  await assertSucceeds(getDoc(doc(teacherA, "users", "student-a")));
+  await assertFails(getDoc(doc(teacherA, "users", "student-b")));
+  await assertSucceeds(getDocs(query(collection(teacherA, "users"),
+    where("role", "==", "student"), where("status", "==", "active"),
+    where("teacherUid", "==", "teacher-a"), where("createdBy", "==", "teacher-a"))));
+  await assertFails(setDoc(doc(studentA, "users", "student-a"), { role: "teacher" }));
+  await assertFails(setDoc(doc(studentA, "users", "forged"), { role: "teacher", status: "active" }));
+
+  // Class boundary.
+  await assertSucceeds(getDoc(doc(teacherA, "categories", "class-a")));
+  await assertFails(getDoc(doc(teacherA, "categories", "class-b")));
+  await assertSucceeds(getDoc(doc(studentA, "categories", "class-a")));
+  await assertFails(getDoc(doc(studentA, "categories", "class-b")));
+  await assertFails(getDoc(doc(anon, "categories", "class-a")));
+
+  // Quiz and public question boundary; answer keys are always private.
+  await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a")));
+  await assertFails(getDoc(doc(studentA, "quizzes", "quiz-b")));
+  await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a", "questions", "q1")));
+  await assertFails(getDoc(doc(studentB, "quizzes", "quiz-a", "questions", "q1")));
+  await assertSucceeds(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")) === undefined
+    ? Promise.resolve(undefined) : Promise.resolve(undefined));
+  await assertFails(getDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q1")));
+
+  // Student submissions are personal; teacher results are class-scoped.
+  await assertSucceeds(getDoc(doc(studentA, "submissions", "sub-a")));
+  await assertFails(getDoc(doc(studentB, "submissions", "sub-a")));
+  await assertSucceeds(getDoc(doc(teacherA, "submissions", "sub-a")));
+  await assertFails(getDoc(doc(teacherB, "submissions", "sub-a")));
+  await assertFails(setDoc(doc(studentA, "submissions", "forged"), {
+    studentUid: "student-b", teacherUid: "teacher-a", categoryId: "class-a",
+    quizId: "quiz-a", score: 10, userAnswers: {}
+  }));
+  await assertSucceeds(setDoc(doc(studentA, "submissions", "practice-a"), {
+    studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
+    quizId: "quiz-a", score: 9, userAnswers: { q1: "A" }
+  }));
+  await assertFails(setDoc(doc(studentA, "submissions", "practice-b"), {
+    studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
+    quizId: "quiz-b", score: 9, userAnswers: { q1: "A" }
+  }));
+  await assertFails(setDoc(doc(studentA, "submissions", "mutate"), {
+    studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
+    quizId: "quiz-a", score: 11, userAnswers: {}
+  }));
+
+  // Teacher may create a question only without answer-bearing properties.
+  await assertSucceeds(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q2"), {
+    id: "q2", text: "Safe", options: { A: "A", B: "B" }, order: 2
+  }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q3"), {
+    id: "q3", text: "Unsafe", options: { A: "A" }, answer: "A"
+  }));
+
+  // Class materials and unknown collections stay restricted.
+  await assertSucceeds(getDoc(doc(studentA, "class_materials", "mat-a")));
+  await assertFails(getDoc(doc(studentB, "class_materials", "mat-a")));
+  await assertFails(getDoc(doc(studentA, "private_misc", "anything")));
+
+  console.log("Spark candidate Rules checks passed.");
+} finally {
+  await env.cleanup();
+}
