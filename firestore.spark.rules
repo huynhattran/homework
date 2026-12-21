@@ -134,6 +134,28 @@ service cloud.firestore {
 
       allow update: if isTeacher()
         && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "title", "categoryId", "teacherUid", "ownerUid", "duration", "published",
+          "questionCount", "subject", "schemaVersion", "sparkReady",
+          "shuffleQuestions", "shuffleOptions", "hasAttempts", "createdAt", "updatedAt"
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.duration is int
+        && request.resource.data.duration >= 1
+        && request.resource.data.duration <= 300
+        && request.resource.data.published is bool
+        && request.resource.data.questionCount is int
+        && request.resource.data.questionCount >= 1
+        && request.resource.data.questionCount <= 100
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() <= 80
+        && request.resource.data.shuffleQuestions is bool
+        && request.resource.data.shuffleOptions is bool
+        && request.resource.data.hasAttempts == false
+        && request.resource.data.schemaVersion == 2
+        && request.resource.data.sparkReady == true
         && request.resource.data.teacherUid == resource.data.teacherUid
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.categoryId == resource.data.categoryId
