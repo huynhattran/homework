@@ -992,6 +992,10 @@ export const getStudentQuiz = onRequest(async (req, res) => {
         quiz.teacherUid !== actor.profile.teacherUid) {
       return send(res, 404, { error: "Quiz not found" });
     }
+    const assignedClass = await db.collection("categories").doc(String(actor.profile.classId || "")).get();
+    if (!assignedClass.exists || assignedClass.data()?.ownerUid !== actor.profile.teacherUid) {
+      return send(res, 404, { error: "Quiz not found" });
+    }
     if (quiz.published !== true) {
       const activeAttempt = await db.collection("quiz_attempts").doc(`${quizId}__${actor.uid}`).get();
       const attempt = activeAttempt.exists ? activeAttempt.data() : null;
@@ -1626,6 +1630,10 @@ export const studentQuizzes = onRequest(async (req, res) => {
   const classId = actor.profile.classId;
   const teacherUid = actor.profile.teacherUid;
   if (!classId || !teacherUid) return send(res, 200, { ok: true, quizzes: [], nextCursor: null });
+  const assignedClass = await db.collection("categories").doc(String(classId)).get();
+  if (!assignedClass.exists || assignedClass.data()?.ownerUid !== teacherUid) {
+    return send(res, 200, { ok: true, quizzes: [], nextCursor: null });
+  }
   const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
   if (!/^\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
   const limit = Number(rawLimit);
