@@ -29,7 +29,7 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 2. Chuyển cấp tài khoản, quản lý lớp, lưu đề, nộp bài và chấm điểm sang Firebase Cloud Functions.
 3. Đổi frontend sang gọi API; bỏ luồng tạo tài khoản và ghi dữ liệu đặc quyền trực tiếp từ trình duyệt.
 4. Viết Firestore Rules theo từng collection và kiểm thử bằng Firebase Emulator Suite với vai trò admin/teacher/student; không mở quyền công khai.
-5. Tiếp tục loại bỏ hoặc cô lập dữ liệu bài kiểm tra/bài nộp mẫu khỏi môi trường production; kiểm tra khả năng lộ đáp án và thử nghiệm bằng project/test accounts riêng.
+5. Kiểm tra dữ liệu legacy còn trên từng thiết bị và chạy migration quiz có phê duyệt; không dùng localStorage làm nguồn dữ liệu production.
 6. Khi kiểm thử đạt, cấu hình domain GitHub Pages trong Firebase Authentication và mới bật public deployment.
 
 
