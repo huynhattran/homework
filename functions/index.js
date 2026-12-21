@@ -78,7 +78,7 @@ export function isAppCheckEnforced(value = process.env.ENFORCE_APP_CHECK) {
   return value === "true";
 }
 
-async function enforceRequestProtection(req, uid) {
+async function enforceRequestProtection(req, uid, endpointName) {
   if (isAppCheckEnforced()) {
     const appCheckToken = req.get("X-Firebase-AppCheck") || "";
     if (!appCheckToken) throw new Error("APP_CHECK_REQUIRED");
@@ -86,7 +86,7 @@ async function enforceRequestProtection(req, uid) {
   }
 
   // Cloud Run service names may be normalized to lowercase.
-  const endpoint = normalizeRateLimitEndpoint(process.env.K_SERVICE || req.get("host") || req.path || "api");
+  const endpoint = normalizeRateLimitEndpoint(endpointName || process.env.K_SERVICE || req.get("host") || req.path || "api");
   const windowKey = Math.floor(Date.now() / 60000);
   const maximum = getEndpointRateLimit(endpoint);
   const bucketId = encodeURIComponent(uid) + "__" + endpoint;
@@ -105,7 +105,7 @@ async function enforceRequestProtection(req, uid) {
   });
 }
 
-async function requireActor(req, allowedRoles) {
+async function requireActor(req, allowedRoles, endpointName) {
   const header = req.get("authorization") || "";
   const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) return { error: "Missing bearer token", status: 401 };
@@ -120,7 +120,7 @@ async function requireActor(req, allowedRoles) {
     if (!allowedRoles.includes(profile.role)) {
       return { error: "Insufficient role", status: 403 };
     }
-    await enforceRequestProtection(req, decoded.uid);
+    await enforceRequestProtection(req, decoded.uid, endpointName);
     return { uid: decoded.uid, profile, authTime: decoded.auth_time };
   } catch (error) {
     if (error.message === "RATE_LIMITED") return { error: "Too many requests. Please try again shortly.", status: 429 };
@@ -173,7 +173,7 @@ export const createManagedUser = onRequest(async (req, res) => {
   const input = parseJson(req, res);
   if (!input) return;
 
-  const actor = await requireActor(req, ["admin", "teacher"]);
+  const actor = await requireActor(req, ["admin", "teacher"], "createManagedUser");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const validated = validateManagedUser(input);
@@ -310,7 +310,7 @@ export function validateClassInput(input) {
 
 async function handleTeacherClasses(req, res) {
   if (cors(req, res)) return;
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "teacherClasses");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   if (req.method === "GET") {
@@ -400,7 +400,7 @@ export const changeOwnPassword = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["admin", "teacher", "student"]);
+  const actor = await requireActor(req, ["admin", "teacher", "student"], "changeOwnPassword");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const newPassword = String(input.newPassword ?? "");
@@ -432,7 +432,7 @@ export const moveStudentToClass = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "moveStudentToClass");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const studentUid = String(input.studentUid ?? "").trim();
@@ -494,7 +494,7 @@ export const teacherStudents = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
 
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "teacherStudents");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
@@ -629,7 +629,7 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "createTeacherQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const validated = validateQuizInput(input);
@@ -692,7 +692,7 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
 export const teacherQuizzes = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "teacherQuizzes");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
@@ -778,7 +778,7 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "manageTeacherQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const quizId = String(input.quizId ?? "").trim();
@@ -839,7 +839,7 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
 export const getTeacherQuiz = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "getTeacherQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const quizId = String(req.query.quizId ?? "").trim();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
@@ -907,7 +907,7 @@ export const updateTeacherQuiz = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "updateTeacherQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const quizId = String(input.quizId ?? "").trim();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
@@ -983,7 +983,7 @@ export const updateTeacherQuiz = onRequest(async (req, res) => {
 export const getStudentQuiz = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "getStudentQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const quizId = String(req.query.quizId ?? "").trim();
@@ -1046,7 +1046,7 @@ export const startStudentQuiz = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "startStudentQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const quizId = String(input.quizId ?? "").trim();
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
@@ -1151,7 +1151,7 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "submitStudentQuiz");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const quizId = String(input.quizId ?? "").trim();
@@ -1318,7 +1318,7 @@ export function isServerVerifiedSubmission(data) {
 export const teacherSubmissions = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "teacherSubmissions");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
@@ -1456,7 +1456,7 @@ export const teacherSubmissions = onRequest(async (req, res) => {
 // Student-facing list APIs expose only assigned quiz metadata and the signed-in student's own results.
 export const teacherMaterials = onRequest(async (req, res) => {
   if (cors(req, res)) return;
-  const actor = await requireActor(req, ["teacher"]);
+  const actor = await requireActor(req, ["teacher"], "teacherMaterials");
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   if (req.method === "GET") {
@@ -1570,7 +1570,7 @@ export const teacherMaterials = onRequest(async (req, res) => {
 export const studentMaterials = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "studentMaterials");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const classId = String(actor.profile.classId ?? "").trim();
   const teacherUid = String(actor.profile.teacherUid ?? "").trim();
@@ -1606,7 +1606,7 @@ export const studentMaterials = onRequest(async (req, res) => {
 export const studentClass = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "studentClass");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const classId = String(actor.profile.classId ?? "").trim();
   const teacherUid = String(actor.profile.teacherUid ?? "").trim();
@@ -1630,7 +1630,7 @@ export const studentClass = onRequest(async (req, res) => {
 export const studentQuizzes = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "studentQuizzes");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const classId = actor.profile.classId;
   const teacherUid = actor.profile.teacherUid;
@@ -1687,7 +1687,7 @@ export const studentQuizzes = onRequest(async (req, res) => {
 export const studentSubmissions = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
-  const actor = await requireActor(req, ["student"]);
+  const actor = await requireActor(req, ["student"], "studentSubmissions");
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
   if (!/^\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
