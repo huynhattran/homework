@@ -44,6 +44,13 @@ test("teacher listing transports include submissions without enabling the migrat
 });
 
 
+test("class material UI uses protected APIs and does not store local attachments", () => {
+  assert.match(html, /function getTeacherMaterialsViaFunction/);
+  assert.match(html, /function getStudentMaterialsViaFunction/);
+  assert.match(html, /function manageTeacherMaterialViaFunction/);
+  assert.doesNotMatch(html, /id="class-material-file"/);
+});
+
 test("new managed accounts have a Firebase password-change flow", () => {
   assert.match(html, /function renderPasswordChangeRequiredView/);
   assert.match(html, /changeOwnPasswordViaFunction/);
