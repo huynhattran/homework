@@ -1268,6 +1268,24 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
       return send(res, 409, { error: "Quiz attempt has already been submitted" });
     }
     if (error.message === "ATTEMPT_EXPIRED") {
+      // Persist expiry after the grading transaction aborts; throwing inside a
+      // Firestore transaction would roll back any status update made there.
+      try {
+        await db.runTransaction(async (tx) => {
+          const freshAttempt = await tx.get(attemptRef);
+          if (!freshAttempt.exists) return;
+          const freshData = freshAttempt.data();
+          if (freshData.status === "in_progress" &&
+              freshData.studentUid === actor.uid &&
+              freshData.quizId === quizId &&
+              freshData.expiresAt &&
+              Timestamp.now().toMillis() > freshData.expiresAt.toMillis()) {
+            tx.update(attemptRef, { status: "expired", expiredAt: FieldValue.serverTimestamp() });
+          }
+        });
+      } catch (expiryUpdateError) {
+        console.error("Could not persist expired quiz attempt", expiryUpdateError);
+      }
       return send(res, 409, { error: "Quiz attempt has expired" });
     }
     console.error("submitStudentQuiz failed", error);
