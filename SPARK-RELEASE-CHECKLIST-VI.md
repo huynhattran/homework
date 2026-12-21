@@ -17,10 +17,13 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 
 - Candidate Rules tách riêng tại `firestore.spark.rules`; chưa thay `firestore.rules`.
 - Emulator tests cho hồ sơ, lớp, đề, câu hỏi, answer key luyện tập, bài nộp, tài liệu và truy cập chéo lớp.
-- Helper Spark cho đọc lớp/học sinh/đề/câu hỏi/answer key/bài nộp/tài liệu.
-- Tạo/sửa lớp và nộp bài luyện tập đã có helper client.
-- Kiểm tra cấu trúc câu hỏi, giới hạn payload bài nộp và cấm ghi tài liệu từ client.
-- Holding mode vẫn bật; các helper chưa được nối đầy đủ vào giao diện.
+- Đã nối UI Spark cho đăng nhập, tải lớp/học sinh/đề/bài nộp/tài liệu; học sinh mở đề đúng lớp, làm bài luyện tập, lưu kết quả và xem lại chi tiết.
+- Đã nối luồng giáo viên tạo đề Spark mới theo ba giai đoạn: metadata chưa xuất bản, câu hỏi không chứa đáp án + answer key luyện tập, rồi mới xuất bản.
+- Đã thêm tải dữ liệu bài nộp theo lớp cho giáo viên; điểm hiển thị rõ là dữ liệu luyện tập do client chấm, không phải kết quả thi chính thức.
+- Đã thêm tải nội dung đề khi xuất PDF; đề Spark đã xuất bản không cho sửa/xóa từ giao diện.
+- Tài liệu lớp hiện chỉ đọc metadata; giao diện ẩn thao tác tạo/xóa và không sử dụng Firebase Storage.
+- Cấp tài khoản học sinh vẫn là thao tác thủ công của chủ dự án trong Firebase Console; giao diện không tự cấp role/hồ sơ.
+- Holding mode vẫn bật cho tới khi kiểm thử trình duyệt trên Firebase Emulator/project thử nghiệm đạt.
 
 ## Cổng bắt buộc trước khi mở website
 
