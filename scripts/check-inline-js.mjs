@@ -32,14 +32,14 @@ for (const fragment of requiredPublicModeFragments) {
     throw new Error("Spark-only public holding mode is missing required safety behavior: " + fragment);
   }
 }
-process.stdout.write("Spark-only public holding mode guard: OK\\n");
+process.stdout.write("Spark-only public holding mode guard: OK\n");
 if (source.includes("studentName: 'Nguyễn Văn An'") || source.includes("id: 'sub_demo'")) {
   throw new Error("Hard-coded sample student submission must not be shipped in the public HTML.");
 }
-if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(source) || /client_secret\\s*[:=]/i.test(source)) {
+if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(source) || /client_secret\s*[:=]/i.test(source)) {
   throw new Error("Potential private credential found in public HTML.");
 }
-process.stdout.write("Public HTML sample-data and private-key checks: OK\\n");
+process.stdout.write("Public HTML sample-data and private-key checks: OK\n");
 
 
 const serverFlags = [
