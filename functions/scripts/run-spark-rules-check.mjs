@@ -42,6 +42,19 @@ try {
       title: "Practice B", categoryId: "class-b", teacherUid: "teacher-b",
       ownerUid: "teacher-b", published: true, questionCount: 1, schemaVersion: 2
     });
+    await setDoc(doc(db, "quizzes", "quiz-unpublished"), {
+      title: "Draft", categoryId: "class-a", teacherUid: "teacher-a",
+      ownerUid: "teacher-a", published: false, questionCount: 1, schemaVersion: 2
+    });
+    await setDoc(doc(db, "quizzes", "quiz-legacy"), {
+      title: "Legacy", categoryId: "class-a", teacherUid: "teacher-a",
+      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 1
+    });
+    await setDoc(doc(db, "quizzes", "quiz-leaky"), {
+      title: "Leaky", categoryId: "class-a", teacherUid: "teacher-a",
+      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2,
+      correctAnswer: "A"
+    });
     await setDoc(doc(db, "quizzes", "quiz-a", "questions", "q1"), {
       id: "q1", text: "Question?", options: { A: "One", B: "Two" }, order: 1
     });
@@ -113,6 +126,17 @@ try {
   // Quiz and public question boundary; answer keys are practice-only and class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a")));
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-b")));
+  await assertFails(getDoc(doc(studentA, "quizzes", "quiz-unpublished")));
+  await assertFails(getDoc(doc(studentA, "quizzes", "quiz-legacy")));
+  await assertFails(getDoc(doc(studentA, "quizzes", "quiz-leaky")));
+  await assertFails(setDoc(doc(studentA, "quizzes", "quiz-a"), {
+    title: "Student takeover", categoryId: "class-a", teacherUid: "student-a",
+    ownerUid: "student-a", published: true, questionCount: 1, schemaVersion: 2
+  }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a"), {
+    title: "Teacher moves quiz", categoryId: "class-b", teacherUid: "teacher-a",
+    ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2
+  }));
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a", "questions", "q1")));
   await assertFails(getDoc(doc(studentB, "quizzes", "quiz-a", "questions", "q1")));
   await assertSucceeds(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")));
@@ -145,6 +169,10 @@ try {
   await assertFails(setDoc(doc(studentA, "submissions", "mutate"), {
     studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
     quizId: "quiz-a", score: 11, userAnswers: {}
+  }));
+  await assertFails(setDoc(doc(studentA, "submissions", "sub-a"), {
+    studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
+    quizId: "quiz-a", score: 10, userAnswers: {}
   }));
 
   // Teacher may create a question only without answer-bearing properties.
