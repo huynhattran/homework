@@ -26,12 +26,12 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
    firebase deploy --only functions
    ```
 4. Không tạo hoặc commit service-account JSON. Firebase CLI sử dụng thông tin xác thực của người triển khai; runtime Functions dùng service identity của Google.
-5. Sau deploy, kiểm tra URL Functions hiển thị trong Firebase Console/CLI. Chỉ sau khi xác nhận endpoint hoạt động mới nối form trong frontend sang API.
+5. Sau deploy, kiểm tra URL Functions hiển thị trong Firebase Console/CLI. Frontend đã có adapter gọi `createManagedUser`; đặt `FIREBASE_FUNCTIONS_REGION` trong `index.html` trùng region triển khai. Chỉ bật `USE_SERVER_ACCOUNT_PROVISIONING = true` sau khi endpoint được kiểm tra bằng tài khoản Admin và giáo viên thử nghiệm. Mặc định hiện tại vẫn là `false` để không làm hỏng luồng tạo tài khoản đang dùng trước khi backend sẵn sàng.
 
 ## Bảo mật và giới hạn hiện tại
 
 - Firestore Rules vẫn deny-by-default; Admin SDK bypass Rules, do đó mọi endpoint bắt buộc tự kiểm tra ID token, trạng thái tài khoản, vai trò và quyền sở hữu lớp.
 - Endpoint tạo tài khoản hiện kiểm tra role, lớp và username reservation; chưa có rate limiting theo người dùng/IP, Firebase App Check, luồng đổi mật khẩu bắt buộc, hoặc kiểm thử tích hợp Emulator.
 - Chỉ cho phép origin GitHub Pages của repository và localhost phục vụ kiểm thử; nếu dùng domain riêng, thêm origin chính xác vào allowlist.
-- Chức năng tạo tài khoản trên frontend hiện tại CHƯA được nối sang các endpoint này. Không gỡ các luồng cũ hoặc bật tính năng mới trước khi deploy backend và hoàn tất tích hợp frontend.
+- Frontend đã chuẩn bị adapter cho cả hai luồng cấp tài khoản (Admin tạo giáo viên; giáo viên tạo học sinh), đồng bộ mức mật khẩu tối thiểu 8 ký tự và kiểm tra cú pháp JavaScript trong CI. Cờ `USE_SERVER_ACCOUNT_PROVISIONING` đang tắt; khi tắt, frontend vẫn dùng luồng Firebase Auth cũ để duy trì tương thích. Không bật cờ hoặc gỡ luồng cũ trước khi deploy và smoke-test backend.
 - Đây chưa phải backend hoàn chỉnh cho quản lý lớp, đề thi, đáp án, nộp bài, chấm điểm và tài liệu. Không mở quyền Firestore công khai để làm giao diện hoạt động.
