@@ -239,7 +239,7 @@ test("teacher quiz content APIs are exported", async () => {
 });
 
 
-test("password change completion endpoint is exported", async () => {
+test("server-managed password change endpoint is exported", async () => {
   const mod = await import("./index.js");
-  assert.equal(typeof mod.completePasswordChange, "function");
+  assert.equal(typeof mod.changeOwnPassword, "function");
 });
