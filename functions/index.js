@@ -570,38 +570,39 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
   const validated = validateQuizInput(input);
   if (validated.error) return send(res, 400, { error: validated.error });
 
-  const classSnap = await db.collection("categories").doc(validated.categoryId).get();
-  if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
-    return send(res, 404, { error: "Class not found" });
-  }
-
+  const classRef = db.collection("categories").doc(validated.categoryId);
   const quizRef = db.collection("quizzes").doc();
-  const batch = db.batch();
-  batch.create(quizRef, {
-    id: quizRef.id,
-    title: validated.title,
-    categoryId: validated.categoryId,
-    duration: validated.duration,
-    teacherUid: actor.uid,
-    ownerUid: actor.uid,
-    published: true,
-    questionCount: validated.questions.length,
-    subject: String(input.subject ?? "").trim().slice(0, 80),
-    shuffleQuestions: input.shuffleQuestions !== false,
-    shuffleOptions: input.shuffleOptions !== false,
-    schemaVersion: 2,
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp()
-  });
-  for (const q of validated.questions) {
-    batch.create(quizRef.collection("questions").doc(q.id), q.publicData);
-    batch.create(db.collection("answer_keys").doc(quizRef.id).collection("items").doc(q.id), {
-      answer: q.answer,
-      explanation: q.explanation
-    });
-  }
   try {
-    await batch.commit();
+    await db.runTransaction(async (tx) => {
+      const classSnap = await tx.get(classRef);
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+        throw new Error("CLASS_NOT_OWNED");
+      }
+      tx.create(quizRef, {
+        id: quizRef.id,
+        title: validated.title,
+        categoryId: validated.categoryId,
+        duration: validated.duration,
+        teacherUid: actor.uid,
+        ownerUid: actor.uid,
+        published: true,
+        questionCount: validated.questions.length,
+        subject: String(input.subject ?? "").trim().slice(0, 80),
+        shuffleQuestions: input.shuffleQuestions !== false,
+        shuffleOptions: input.shuffleOptions !== false,
+        schemaVersion: 2,
+        hasAttempts: false,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      for (const q of validated.questions) {
+        tx.create(quizRef.collection("questions").doc(q.id), q.publicData);
+        tx.create(db.collection("answer_keys").doc(quizRef.id).collection("items").doc(q.id), {
+          answer: q.answer,
+          explanation: q.explanation
+        });
+      }
+    });
     return send(res, 201, {
       ok: true,
       quiz: {
@@ -615,6 +616,7 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
       }
     });
   } catch (error) {
+    if (error.message === "CLASS_NOT_OWNED") return send(res, 404, { error: "Class not found" });
     console.error("createTeacherQuiz failed", error);
     return send(res, 500, { error: "Could not create quiz" });
   }
