@@ -11,7 +11,7 @@ Ngày rà soát: 21/12/2026
 
 ## Trạng thái triển khai
 
-Kiến trúc Spark client đã được triển khai trên nhánh thử nghiệm `work/spark-client-architecture`, PR #6:
+Kiến trúc Spark client đã được hợp nhất vào `main` qua PR #6 và đang được phục vụ trên GitHub Pages:
 - Firebase Auth khôi phục phiên; đọc `users/{uid}`; chỉ chấp nhận hồ sơ active có role admin/teacher/student.
 - Sai role, thiếu hồ sơ hoặc hồ sơ không active dẫn tới đăng xuất Firebase Auth.
 - Firestore candidate Rules nằm ở `firestore.spark.rules`; client không thể ghi hồ sơ hoặc tự cấp role.
@@ -38,11 +38,12 @@ Học sinh chỉ tạo bài nộp cho UID/lớp của chính mình; bài nộp i
 
 ## Kiểm thử
 
-CI run #604 thành công trên commit 003645b801b43c1aa0d77244572d8158982f7393, gồm unit tests, audit, Firestore Rules Emulator, Spark candidate Rules Emulator, Functions integration, JavaScript guard, Playwright smoke và browser E2E Auth/Firestore Emulator. E2E hiện kiểm tra Admin active login và từ chối tài khoản student ở màn hình Admin.
+CI run #604 và CI run #607 đều thành công trên nhánh phát triển trước khi merge; sau merge, GitHub Pages deploy workflow #2 cũng thành công và xác minh HTML production. CI #604 gồm unit tests, audit, Firestore Rules Emulator, Spark candidate Rules Emulator, Functions integration, JavaScript guard, Playwright smoke và browser E2E Auth/Firestore Emulator. E2E hiện kiểm tra Admin active login và từ chối tài khoản student ở màn hình Admin.
 
 ## Giới hạn trước phát hành
 
-- PR #6 còn draft, chưa merge; production firestore.rules chưa bị thay.
-- Chưa có xác minh độc lập Firebase Console; chủ dự án cần xác nhận Pages source là GitHub Actions.
-- Cần kiểm thử thao tác teacher/student trên project Firebase thật hoặc project thử nghiệm trước khi thay production Rules/phát hành.
-- Không dùng Spark-only cho kỳ thi cần bảo mật đáp án hoặc điểm chính thức.
+- Website đã được phát hành: https://huynhattran.github.io/homework/.
+- Theo xác nhận trước đây của chủ dự án, Email/Password đã bật và `huynhattran.github.io` đã được thêm vào Firebase Authentication Authorized domains; trợ lý chưa có quyền Firebase Console để xác minh độc lập.
+- `firebase.json` trỏ `firestore.spark.rules`; chưa có xác minh độc lập rằng nội dung này đang được publish trên Firebase project thật.
+- Cần chạy thử đăng nhập và các thao tác teacher/student với tài khoản thử nghiệm trên Firebase project thật; Emulator không thay thế bước này.
+- Không dùng Spark-only cho kỳ thi cần bảo mật đáp án hoặc điểm chính thức. Xem `PART-4-FIREBASE-PRODUCTION-CHECKLIST-VI.md`.
