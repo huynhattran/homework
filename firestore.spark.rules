@@ -1,0 +1,189 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasActiveProfile() {
+      return signedIn()
+        && exists(profilePath(request.auth.uid))
+        && get(profilePath(request.auth.uid)).data.status == "active";
+    }
+
+    function profile() {
+      return get(profilePath(request.auth.uid)).data;
+    }
+
+    function isTeacher() {
+      return hasActiveProfile() && profile().role == "teacher";
+    }
+
+    function isStudent() {
+      return hasActiveProfile() && profile().role == "student";
+    }
+
+    function ownsClass(classId) {
+      return isTeacher()
+        && exists(/databases/$(database)/documents/categories/$(classId))
+        && get(/databases/$(database)/documents/categories/$(classId)).data.ownerUid == request.auth.uid;
+    }
+
+    function assignedToClass(classId) {
+      return isStudent()
+        && profile().classId == classId
+        && profile().teacherUid is string
+        && exists(/databases/$(database)/documents/categories/$(classId))
+        && get(/databases/$(database)/documents/categories/$(classId)).data.ownerUid == profile().teacherUid;
+    }
+
+    function quizForStudent(quizId) {
+      return isStudent()
+        && exists(/databases/$(database)/documents/quizzes/$(quizId))
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.published == true
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.categoryId == profile().classId
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == profile().teacherUid
+        && assignedToClass(profile().classId);
+    }
+
+    match /users/{uid} {
+      // Users may read their own profile. Teachers may read only student
+      // profiles explicitly assigned to and created by that teacher.
+      allow get: if hasActiveProfile() && (
+        request.auth.uid == uid ||
+        (isTeacher()
+          && resource.data.role == "student"
+          && resource.data.status == "active"
+          && resource.data.teacherUid == request.auth.uid
+          && resource.data.createdBy == request.auth.uid)
+      );
+
+      allow list: if isTeacher()
+        && resource.data.role == "student"
+        && resource.data.status == "active"
+        && resource.data.teacherUid == request.auth.uid
+        && resource.data.createdBy == request.auth.uid;
+
+      // Role, status, class membership and account identity are provisioned
+      // by the trusted project owner, never by a browser client.
+      allow create, update, delete: if false;
+    }
+
+    match /categories/{classId} {
+      allow get: if ownsClass(classId) || assignedToClass(classId);
+      allow list: if isTeacher() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isTeacher()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120;
+      allow update: if ownsClass(classId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["name", "icon", "updatedAt"]);
+      allow delete: if false;
+    }
+
+    match /quizzes/{quizId} {
+      allow get, list: if (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (resource.data.published == true
+          && isStudent()
+          && resource.data.categoryId == profile().classId
+          && resource.data.teacherUid == profile().teacherUid
+          && assignedToClass(profile().classId));
+
+      allow create: if isTeacher()
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && ownsClass(request.resource.data.categoryId)
+        && request.resource.data.published is bool
+        && request.resource.data.questionCount is int
+        && request.resource.data.questionCount > 0
+        && request.resource.data.questionCount <= 100
+        && request.resource.data.schemaVersion == 2
+        && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]);
+
+      allow update: if isTeacher()
+        && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.categoryId == resource.data.categoryId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(["teacherUid", "ownerUid", "categoryId", "questions", "answer", "correctAnswer", "explanation"]);
+
+      allow delete: if false;
+
+      match /questions/{questionId} {
+        allow get, list: if (isTeacher()
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid)
+          || quizForStudent(quizId);
+
+        // Public question documents must never contain answer-bearing fields.
+        allow create, update: if isTeacher()
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid
+          && !request.resource.data.keys().hasAny(["answer", "correctAnswer", "explanation"]);
+        allow delete: if false;
+      }
+    }
+
+    match /answer_keys/{quizId}/items/{questionId} {
+      allow read, write: if false;
+    }
+
+    match /submissions/{submissionId} {
+      allow get, list: if (isStudent() && resource.data.studentUid == request.auth.uid)
+        || (isTeacher()
+          && resource.data.teacherUid == request.auth.uid
+          && ownsClass(resource.data.categoryId));
+
+      // Client-computed scores are accepted only as practice data. Students
+      // can create their own immutable submissions, never write for others.
+      allow create: if isStudent()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.teacherUid == profile().teacherUid
+        && request.resource.data.categoryId == profile().classId
+        && quizForStudent(request.resource.data.quizId)
+        && request.resource.data.userAnswers is map
+        && request.resource.data.score is number
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 10;
+      allow update, delete: if false;
+    }
+
+    match /class_materials/{materialId} {
+      allow get, list: if (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isStudent()
+          && resource.data.classId == profile().classId
+          && resource.data.teacherUid == profile().teacherUid
+          && assignedToClass(profile().classId));
+      allow create: if isTeacher()
+        && request.resource.data.teacherUid == request.auth.uid
+        && ownsClass(request.resource.data.classId);
+      allow update: if isTeacher()
+        && resource.data.teacherUid == request.auth.uid
+        && ownsClass(resource.data.classId)
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.classId == resource.data.classId;
+      allow delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow read, write: if false;
+    }
+
+    // Explicitly private data and all unspecified collections remain denied.
+    match /quiz_attempts/{attemptId} {
+      allow read, write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
