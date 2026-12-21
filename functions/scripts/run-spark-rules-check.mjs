@@ -56,7 +56,7 @@ try {
       correctAnswer: "A"
     });
     await setDoc(doc(db, "quizzes", "quiz-a", "questions", "q1"), {
-      id: "q1", text: "Question?", options: { A: "One", B: "Two" }, order: 1
+      id: "q1", text: "Question?", options: { A: "One", B: "Two", C: "Three", D: "Four" }, order: 1
     });
     await setDoc(doc(db, "answer_keys", "quiz-a", "items", "q1"), { answer: "A" });
     await setDoc(doc(db, "answer_keys", "quiz-b", "items", "q1"), { answer: "B" });
@@ -133,6 +133,9 @@ try {
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-unpublished")));
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-legacy")));
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-leaky")));
+  // Subcollection reads must also reject legacy schemas and quiz-level answer leakage.
+  await assertFails(getDoc(doc(studentA, "quizzes", "quiz-legacy", "questions", "q1")));
+  await assertFails(getDoc(doc(studentA, "quizzes", "quiz-leaky", "questions", "q1")));
   await assertFails(setDoc(doc(studentA, "quizzes", "quiz-a"), {
     title: "Student takeover", categoryId: "class-a", teacherUid: "student-a",
     ownerUid: "student-a", published: true, questionCount: 1, schemaVersion: 2
@@ -208,6 +211,9 @@ try {
   await assertSucceeds(getDoc(doc(studentA, "class_materials", "mat-a")));
   await assertFails(getDoc(doc(studentB, "class_materials", "mat-a")));
   await assertFails(getDoc(doc(studentA, "private_misc", "anything")));
+  await assertFails(setDoc(doc(teacherA, "class_materials", "mat-new"), {
+    teacherUid: "teacher-a", classId: "class-a", title: "No client writes"
+  }));
 
   console.log("Spark candidate Rules checks passed.");
 } finally {
