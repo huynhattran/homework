@@ -2926,11 +2926,9 @@
 
             if (USE_SERVER_QUIZ_FLOW) {
                 try {
-                    const [quizResult, attemptResult] = await Promise.all([
-                        getStudentQuizViaFunction(quiz.id),
-                        startStudentQuizViaFunction(quiz.id)
-                    ]);
+                    const quizResult = await getStudentQuizViaFunction(quiz.id);
                     const serverQuiz = quizResult.quiz;
+                    const attemptResult = await startStudentQuizViaFunction(quiz.id);
                     quiz = {
                         ...quiz, ...serverQuiz,
                         teacherUid: state.currentUser?.teacherUid || quiz.teacherUid,
@@ -2946,7 +2944,7 @@
                     state.userAnswers = canResumeLocal ? { ...(saved.answers || {}) } : {};
                     state.flaggedQuestions = canResumeLocal ? { ...(saved.flagged || {}) } : {};
                     state.activeQuizVariant = canResumeLocal && Array.isArray(saved.variant) && saved.variant.length
-                        ? saved.variant : createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
+                        ? saved.variant : createQuizVariant(quiz, false, false);
                     state.quizEndAt = Date.parse(attemptResult.attempt.expiresAt);
                     state.secondsLeft = Math.max(0, Math.ceil((state.quizEndAt - Date.now()) / 1000));
                 } catch (error) {
