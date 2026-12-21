@@ -1908,29 +1908,10 @@
             let secondaryApp = null;
             let secondaryUser = null;
             try {
-                if (USE_SERVER_ACCOUNT_PROVISIONING) {
-                    await createManagedUserViaFunction({ username, name, password, role });
-                } else {
-                    // Temporary compatibility path. Remove after the Functions endpoint is deployed and verified.
-                    const adminUid = firebaseAuth.currentUser.uid;
-                    const adminProfileSnap = await firestoreDb.collection('users').doc(adminUid).get();
-                    const adminProfile = adminProfileSnap.exists ? adminProfileSnap.data() : null;
-                    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'active') throw new Error('Không xác minh được quyền Admin.');
-                    const duplicate = await firestoreDb.collection('users').where('username', '==', username).limit(1).get();
-                    if (!duplicate.empty) throw new Error('Tên đăng nhập đã tồn tại. Hãy chọn tên khác.');
-                    const email = eduQuizInternalEmail(username);
-                    secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
-                    const secondaryAuth = secondaryApp.auth();
-                    const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
-                    secondaryUser = credential.user;
-                    const uid = secondaryUser.uid;
-                    await firestoreDb.collection('users').doc(uid).set({
-                        uid, username, name, role, status: 'active',
-                        authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                        createdBy: adminUid
-                    });
-                    await secondaryAuth.signOut();
+                if (!USE_SERVER_ACCOUNT_PROVISIONING) {
+                    throw new Error('Backend cấp tài khoản chưa được triển khai. Không thể tạo tài khoản an toàn từ trình duyệt.');
                 }
+                await createManagedUserViaFunction({ username, name, password, role });
                 if (status) status.textContent = `Đã tạo tài khoản ${username} (Giáo viên). Có thể đăng nhập trên thiết bị khác.`;
                 document.getElementById('admin-create-account-form')?.reset();
                 showToast('Đã tạo tài khoản Firebase thành công.', 'success');
@@ -2337,30 +2318,16 @@
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
             let secondaryUser = null;
             try {
-                if (USE_SERVER_ACCOUNT_PROVISIONING) {
-                    const created = await createManagedUserViaFunction({
-                        username, name: username, password, role: 'student', classId
-                    });
-                    state.users.push({
-                        uid: created.uid, username: created.username, name: created.name || username,
-                        classId: created.classId || classId, createdBy: state.currentUser.uid
-                    });
-                } else {
-                    // Temporary compatibility path. Remove after the Functions endpoint is deployed and verified.
-                    const secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
-                    const secondaryAuth = secondaryApp.auth();
-                    const email = eduQuizInternalEmail(username);
-                    const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
-                    secondaryUser = credential.user;
-                    const profile = {
-                        uid: credential.user.uid, username, name: username, role: 'student', status: 'active',
-                        classId, teacherUid: state.currentUser.uid, createdBy: state.currentUser.uid,
-                        authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                    };
-                    await firestoreDb.collection('users').doc(credential.user.uid).set(profile);
-                    await secondaryAuth.signOut();
-                    state.users.push({ uid: credential.user.uid, username, name: username, classId, createdBy: state.currentUser.uid });
+                if (!USE_SERVER_ACCOUNT_PROVISIONING) {
+                    throw new Error('Backend cấp tài khoản chưa được triển khai. Không thể tạo tài khoản an toàn từ trình duyệt.');
                 }
+                const created = await createManagedUserViaFunction({
+                    username, name: username, password, role: 'student', classId
+                });
+                state.users.push({
+                    uid: created.uid, username: created.username, name: created.name || username,
+                    classId: created.classId || classId, createdBy: state.currentUser.uid
+                });
                 saveUsers();
                 document.getElementById('new-student-password').value = '';
                 showToast('Đã tạo tài khoản học sinh trên Firebase và xếp vào lớp.', 'success');
