@@ -853,6 +853,11 @@ export const startStudentQuiz = onRequest(async (req, res) => {
         };
       }
       if (quiz.published !== true) throw new Error("QUIZ_NOT_AVAILABLE");
+      const priorSubmissions = await tx.get(db.collection("submissions")
+        .where("studentUid", "==", actor.uid)
+        .where("quizId", "==", quizId)
+        .limit(1));
+      if (!priorSubmissions.empty) throw new Error("ATTEMPT_ALREADY_SUBMITTED");
       const expiresAt = Timestamp.fromMillis(startedAt.toMillis() + quiz.duration * 60000);
       tx.create(attemptRef, {
         id: attemptRef.id, quizId, studentUid: actor.uid,
