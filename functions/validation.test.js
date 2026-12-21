@@ -97,7 +97,7 @@ const validQuiz = {
   duration: 45,
   questions: [{
     id: "q1",
-    question: "2 + 2 = ?",
+    text: "2 + 2 = ?",
     options: { A: "3", B: "4", C: "5", D: "6" },
     answer: "B",
     explanation: "Phép cộng cơ bản."
