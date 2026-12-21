@@ -1597,8 +1597,9 @@
         // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
         // The endpoint URL is derived from Firebase config; region must match functions/index.js.
         const FIREBASE_FUNCTIONS_REGION = 'us-central1';
-        // Public GitHub Pages release stays in a safe holding screen until a trusted backend exists.
-        const SPARK_ONLY_PUBLIC_MODE = true;
+        // Spark-only release: enable Firebase Auth + Firestore client flows.
+        // Before publishing, deploy firestore.spark.rules and the indexes; keep account provisioning manual.
+        const SPARK_ONLY_PUBLIC_MODE = false;
         const USE_SERVER_ACCOUNT_PROVISIONING = false;
 
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
