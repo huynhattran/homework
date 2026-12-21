@@ -121,7 +121,8 @@ try {
     where("teacherUid", "==", "teacher-a"))));
   await assertSucceeds(getDocs(query(collection(studentA, "quizzes"),
     where("published", "==", true), where("schemaVersion", "==", 2),
-    where("categoryId", "==", "class-a"), where("teacherUid", "==", "teacher-a"))));
+    where("sparkReady", "==", true), where("categoryId", "==", "class-a"),
+    where("teacherUid", "==", "teacher-a"))));
   await assertSucceeds(getDocs(query(collection(studentA, "submissions"),
     where("studentUid", "==", "student-a"), where("categoryId", "==", "class-a"))));
   await assertSucceeds(getDocs(query(collection(teacherA, "submissions"),
