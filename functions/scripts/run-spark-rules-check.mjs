@@ -200,7 +200,8 @@ try {
     quizId: "quiz-a", score: 10, userAnswers: {}
   }));
 
-  // Teacher may create a question only without answer-bearing properties.
+  // Teacher may create a question only with the exact public question schema.
+  // This also rejects extra top-level metadata and incomplete option maps.
   await assertSucceeds(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q2"), {
     text: "Safe", options: { A: "A", B: "B", C: "C", D: "D" }, order: 2
   }));
