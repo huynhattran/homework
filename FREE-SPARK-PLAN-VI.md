@@ -59,3 +59,14 @@ Vì vậy, trong phiên bản không Cloud Billing:
 ## Kết luận
 
 Spark-only phù hợp với website tĩnh và nội dung luyện tập công khai. Nó không đủ để cung cấp an toàn các luồng quản lý học sinh và thi/chấm điểm chính thức hiện có. Nếu không chấp nhận giới hạn này thì yêu cầu “miễn phí hoàn toàn” và yêu cầu giữ bí mật đáp án/dữ liệu học sinh đang xung đột; cần chọn backend khác có chi phí/điều khoản rõ ràng hoặc thu hẹp chức năng.
+
+## Rà soát phát hành GitHub Pages
+
+- Workflow `.github/workflows/deploy-pages.yml` chỉ chạy khi có push lên nhánh `main` hoặc được chạy thủ công; thay đổi trên nhánh PR không tự xuất bản website.
+- Workflow chỉ sao chép `index.html` vào artifact tĩnh `_site`; không triển khai Firebase Functions và không thay đổi Firestore Rules.
+- `firebase.json` còn khai báo thư mục Functions để phục vụ cấu hình/emulator và kiểm thử. Đây không phải bằng chứng Functions đã được triển khai.
+- Firestore Rules trên nhánh này vẫn chỉ cho phép người dùng đăng nhập đọc đúng hồ sơ `users/{uid}`; mọi collection nghiệp vụ khác bị từ chối.
+- Chưa xác minh được cấu hình Pages trong phần Settings của repository, tên miền thực tế hoặc trạng thái triển khai production. Không được tuyên bố website đã public chỉ dựa vào việc có workflow.
+- Trước khi phát hành, cần một lượt kiểm thử trình duyệt thực tế trên artifact Pages và kiểm tra nội dung tĩnh để xác nhận không có dữ liệu học sinh, answer key riêng tư hoặc thông tin bí mật.
+- PR #5 hiện chỉ là nhánh kế hoạch và kiểm tra bảo vệ; CI #494 đã thành công. PR chưa được merge và workflow Pages chưa được kích hoạt từ nhánh này.
+
