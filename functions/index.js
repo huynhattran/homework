@@ -72,7 +72,8 @@ async function enforceRequestProtection(req, uid) {
   const limits = {
     createManagedUser: 8,
     startStudentQuiz: 8,
-    submitStudentQuiz: 8
+    submitStudentQuiz: 8,
+    completePasswordChange: 5
   };
   const maximum = limits[endpoint] || 90;
   const bucketId = encodeURIComponent(uid) + "__" + endpoint;
@@ -377,6 +378,26 @@ async function handleTeacherClasses(req, res) {
     return send(res, 500, { error: "Could not update class" });
   }
 }
+
+export const completePasswordChange = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  if (input.confirmed !== true) return send(res, 400, { error: "Password change confirmation is required" });
+  const actor = await requireActor(req, ["admin", "teacher", "student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  try {
+    await db.collection("users").doc(actor.uid).update({
+      mustChangePassword: false,
+      passwordChangedAt: FieldValue.serverTimestamp()
+    });
+    return send(res, 200, { ok: true, mustChangePassword: false });
+  } catch (error) {
+    console.error("completePasswordChange failed", error);
+    return send(res, 500, { error: "Could not update password status" });
+  }
+});
 
 export const teacherClasses = onRequest(handleTeacherClasses);
 
