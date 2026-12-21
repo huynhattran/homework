@@ -67,13 +67,17 @@ async function enforceRequestProtection(req, uid) {
     await getAppCheck().verifyToken(appCheckToken);
   }
 
-  const endpoint = String(process.env.K_SERVICE || req.get("host") || req.path || "api").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80) || "api";
+  // Cloud Run service names may be normalized to lowercase.
+  const endpoint = String(process.env.K_SERVICE || req.get("host") || req.path || "api")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toLowerCase()
+    .slice(0, 80) || "api";
   const windowKey = Math.floor(Date.now() / 60000);
   const limits = {
-    createManagedUser: 8,
-    startStudentQuiz: 8,
-    submitStudentQuiz: 8,
-    changeOwnPassword: 5
+    createmanageduser: 8,
+    startstudentquiz: 8,
+    submitstudentquiz: 8,
+    changeownpassword: 5
   };
   const maximum = limits[endpoint] || 90;
   const bucketId = encodeURIComponent(uid) + "__" + endpoint;
