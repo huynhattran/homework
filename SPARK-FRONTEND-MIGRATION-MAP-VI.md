@@ -101,3 +101,10 @@ Rules ứng viên bổ sung allowlist trường cho document lớp và Emulator 
 - Không lấy mật khẩu, email hay thông tin xác thực từ hồ sơ.
 - Loader tải lớp và học sinh song song; các chức năng tạo tài khoản, chuyển lớp và chỉnh sửa hồ sơ vẫn bị khóa vì client không được ghi `users`.
 - Không bật giao diện công khai; không thay Rules production. CI cần xác nhận các thay đổi mới.
+
+
+### Lát 2b: giao diện chỉ xem khi chưa có backend tin cậy
+
+- Trong chế độ Spark-only, cột thao tác của danh sách học sinh hiển thị trạng thái "Chỉ xem" thay vì dropdown chuyển lớp.
+- Khi luồng backend được bật ở một bản triển khai có kiểm thử riêng, dropdown cũ mới xuất hiện.
+- Việc chuyển lớp vẫn cần cập nhật hồ sơ `users` bằng quyền quản trị tin cậy; Firestore Rules tiếp tục từ chối client ghi hồ sơ.
