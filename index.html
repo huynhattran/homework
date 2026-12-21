@@ -1604,6 +1604,8 @@
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
         const USE_SERVER_QUIZ_FLOW = false;
         const USE_SERVER_DATA_FLOW = false;
+        // First Spark client slice: teacher-owned class list and metadata only.
+        const USE_SPARK_CLIENT_CLASS_FLOW = true;
 
         async function callQuizFunction(functionName, { method = 'POST', query = null, body = null, forceRefresh = false } = {}) {
             const currentUser = firebaseAuth.currentUser;
@@ -2155,6 +2157,52 @@
             throw new Error('Chức năng xóa đề từ trình duyệt đã bị khóa để bảo vệ lịch sử bài làm.');
         }
 
+        async function getTeacherClassesFromFirestore() {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('categories')
+                .where('ownerUid', '==', authUser.uid)
+                .get();
+            return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        }
+
+        async function createTeacherClassInFirestore({ name, icon = 'fa-folder' }) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const cleanName = String(name || '').trim();
+            if (!cleanName || cleanName.length > 120) throw new Error('Tên lớp phải có từ 1 đến 120 ký tự.');
+            const ref = firestoreDb.collection('categories').doc();
+            const data = {
+                name: cleanName,
+                icon: String(icon || 'fa-folder'),
+                ownerUid: authUser.uid,
+                createdBy: authUser.uid,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            await ref.set(data);
+            return { id: ref.id, ...data, createdAt: new Date().toISOString() };
+        }
+
+        async function updateTeacherClassInFirestore({ id, name, icon = 'fa-folder' }) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const cleanName = String(name || '').trim();
+            if (!id || !cleanName || cleanName.length > 120) throw new Error('Thông tin lớp không hợp lệ.');
+            const ref = firestoreDb.collection('categories').doc(String(id));
+            await ref.update({
+                name: cleanName,
+                icon: String(icon || 'fa-folder'),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            return { id: String(id), name: cleanName, icon: String(icon || 'fa-folder'), ownerUid: authUser.uid, createdBy: authUser.uid };
+        }
+
         async function loadTeacherCloudData() {
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) return;
             const uid = state.currentUser.uid;
@@ -2189,6 +2237,17 @@
                     });
                 state.classMaterials = materialResult.materials || [];
                 saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
+
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                state.categories = await getTeacherClassesFromFirestore();
+                state.users = [];
+                state.quizzes = [];
+                state.submissions = [];
+                state.classMaterials = [];
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                showToast('Đã tải danh sách lớp từ Firebase Spark. Các mục học sinh, đề và bài nộp đang được chuyển đổi.', 'info');
                 return;
             }
 
@@ -6720,11 +6779,16 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) { showToast('Chỉ giáo viên đã đăng nhập mới tạo lớp được.', 'error'); return; }
             const newCat = { id: 'cat_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name, icon: 'fa-folder', ownerUid: state.currentUser.uid, createdBy: state.currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
             try {
-                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
-                const result = await manageTeacherClassViaFunction('create', { id: newCat.id, name, icon: newCat.icon });
-                Object.assign(newCat, result.class || {});
-                newCat.createdAt = new Date().toISOString();
-                state.categories.push(newCat); saveCategories(); closeModal();
+                let savedClass;
+                if (USE_SERVER_DATA_FLOW) {
+                    const result = await manageTeacherClassViaFunction('create', { id: newCat.id, name, icon: newCat.icon });
+                    savedClass = { ...newCat, ...(result.class || {}), createdAt: new Date().toISOString() };
+                } else if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                    savedClass = await createTeacherClassInFirestore({ name, icon: newCat.icon });
+                } else {
+                    throw new Error('Chức năng tạo lớp chưa được bật.');
+                }
+                state.categories.push(savedClass); saveCategories(); closeModal();
                 showToast(`Đã tạo lớp "${name}" và lưu lên Firebase!`, 'success');
                 renderCurrentView();
             } catch (err) { console.error(err); showToast('Không thể tạo lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
@@ -6737,9 +6801,14 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             const cat = state.categories.find(c => c.id === catId);
             if (!cat || cat.ownerUid !== state.currentUser?.uid) { showToast('Mày chỉ được sửa lớp do mình tạo.', 'error'); return; }
             try {
-                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
-                await manageTeacherClassViaFunction('update', { id: catId, name, icon: cat.icon || 'fa-folder' });
-                cat.name = name; saveCategories(); closeModal(); showToast('Đã cập nhật lớp trên Firebase!', 'success');
+                if (USE_SERVER_DATA_FLOW) {
+                    await manageTeacherClassViaFunction('update', { id: catId, name, icon: cat.icon || 'fa-folder' });
+                } else if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                    await updateTeacherClassInFirestore({ id: catId, name, icon: cat.icon || 'fa-folder' });
+                } else {
+                    throw new Error('Chức năng sửa lớp chưa được bật.');
+                }
+                cat.name = name; cat.updatedAt = new Date().toISOString(); saveCategories(); closeModal(); showToast('Đã cập nhật lớp trên Firebase!', 'success');
                 renderCurrentView();
             } catch (err) { console.error(err); showToast('Không thể sửa lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
         }
