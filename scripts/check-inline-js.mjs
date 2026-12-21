@@ -44,7 +44,7 @@ for (const fragment of requiredRuleFragments) {
   }
 }
 const allowStatements = rules.match(/\ballow\s+(?:[a-z, ]+)\s*:/g) || [];
-if (allowStatements.length !== 3) {
+if (allowStatements.length !== 4) {
   throw new Error("Unexpected Firestore allow statement detected; review rules before release.");
 }
 process.stdout.write("Firestore browser access policy: deny-by-default guard OK\n");
