@@ -92,9 +92,9 @@ if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]stu
 if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]teacherUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
   throw new Error("Teacher submission reads must be scoped to the authenticated teacher UID.");
 }
-if (!/firestoreDb\\.collection\\(\\s*['"]class_materials['"]\\s*\\)[\\s\\S]*?where\\(\\s*['"]teacherUid['"]/.test(source) ||
-    !/firestoreDb\\.collection\\(\\s*['"]class_materials['"]\\s*\\)[\\s\\S]*?where\\(\\s*['"]classId['"]/.test(source)) {
-  throw new Error("Class material reads must be scoped by teacher UID and assigned class.");
+if (!/firestoreDb\.collection\(\s*['"]class_materials['"]\s*\)[\s\S]*?where\(\s*['"]teacherUid['"]/.test(source) ||
+    !/firestoreDb\.collection\(\s*['"]class_materials['"]\s*\)[\s\S]*?where\(\s*['"]classId['"]/.test(source)) {
+  throw new Error("Class material reads must be scoped by teacherUid and classId.");
 }
 if (!/practiceOnly:\\s*true/.test(source) || !/client-practice-estimate/.test(source)) {
   throw new Error("Client-scored submissions must be explicitly marked practice-only.");
