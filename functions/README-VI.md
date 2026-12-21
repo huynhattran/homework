@@ -34,7 +34,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Endpoint tạo tài khoản hiện kiểm tra role, lớp và username reservation; chưa có rate limiting theo người dùng/IP, Firebase App Check, luồng đổi mật khẩu bắt buộc, hoặc kiểm thử tích hợp Emulator.
 - Chỉ cho phép origin GitHub Pages của repository và localhost phục vụ kiểm thử; nếu dùng domain riêng, thêm origin chính xác vào allowlist.
 - Frontend đã chuẩn bị adapter cho cả hai luồng cấp tài khoản (Admin tạo giáo viên; giáo viên tạo học sinh), đồng bộ mức mật khẩu tối thiểu 8 ký tự và kiểm tra cú pháp JavaScript trong CI. Cờ `USE_SERVER_ACCOUNT_PROVISIONING` đang tắt; khi tắt, frontend vẫn dùng luồng Firebase Auth cũ để duy trì tương thích. Không bật cờ hoặc gỡ luồng cũ trước khi deploy và smoke-test backend.
-- Backend đã có API nền tảng cho quản lý lớp, danh sách học sinh, tạo đề, phân phối câu hỏi, phiên thi và chấm điểm. Tuy nhiên các API quản lý lớp/học sinh/đề thi vẫn chưa được nối vào giao diện thực tế; frontend chỉ mới có transport adapter cho API thi và adapter này đang tắt. Không mở quyền Firestore công khai để làm giao diện hoạt động.
+- Backend đã có API nền tảng cho quản lý lớp, danh sách học sinh, danh sách đề, tạo đề, phân phối câu hỏi, phiên thi và chấm điểm. Frontend đã có transport adapters cho danh sách học sinh/đề và API thi; các adapter chỉ là lớp gọi API, chưa được nối vào màn hình người dùng và feature flag vẫn tắt. Không mở quyền Firestore công khai để làm giao diện hoạt động.
 
 
 
