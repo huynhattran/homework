@@ -18,21 +18,25 @@ test("server-backed frontend flows remain fail-closed until backend deployment",
   assert.match(html, /const USE_SERVER_DATA_FLOW = false;/);
 });
 
-test("student quiz start is blocked instead of falling back to client-side timing and grading", () => {
-  const startFlow = sectionBetween("function startStudentQuizFlow(", "// VIEW 3: QUIZ TAKING");
-  assert.match(startFlow, /!USE_SERVER_QUIZ_FLOW/);
-  assert.match(startFlow, /luồng thi an toàn phía máy chủ/i);
-  const launch = sectionBetween("function launchQuizTaking()", "// VIEW 3: QUIZ TAKING");
+test("student quiz start uses the explicitly practice-only Spark reader instead of a secure-exam fallback", () => {
+  const startFlow = sectionBetween("async function startStudentQuizFlow(", "// VIEW 2: QUIZ PREVIEW SCREEN");
+  assert.match(startFlow, /USE_SPARK_CLIENT_CLASS_FLOW/);
+  assert.match(startFlow, /getQuizQuestionsFromFirestore/);
+  assert.match(startFlow, /canStudentAccessQuiz/);
+  const launch = sectionBetween("async function launchQuizTaking()", "// VIEW 3: QUIZ TAKING");
+  assert.match(launch, /includePracticeAnswers: true/);
+  assert.match(launch, /practiceData.practiceOnly/);
   assert.match(launch, /startStudentQuizViaFunction/);
   assert.match(launch, /catch \(error\)/);
 });
 
-test("student submission is blocked when server grading is unavailable", () => {
-  const submit = sectionBetween("function processQuizSubmit()", "// VIEW 4:");
-  assert.match(submit, /!USE_SERVER_QUIZ_FLOW/);
-  assert.match(submit, /backend chấm điểm an toàn/i);
+test("student submission is practice-only on Spark and cannot be presented as server-verified grading", () => {
+  const submit = sectionBetween("async function processQuizSubmit()", "// VIEW 4:");
+  assert.match(submit, /!USE_SERVER_QUIZ_FLOW && !USE_SPARK_CLIENT_CLASS_FLOW/);
+  assert.match(submit, /submitPracticeSubmissionToFirestore/);
+  assert.match(submit, /practiceOnly: true/);
+  assert.match(submit, /verifiedByServer: false/);
   assert.match(submit, /submitStudentQuizViaFunction/);
-  assert.match(submit, /verifiedByServer: true/);
 });
 
 test("teacher and student data loaders use server adapters and fail closed when disabled", () => {
