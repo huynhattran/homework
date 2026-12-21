@@ -22,6 +22,10 @@ on:
       - "firestore.indexes.json"
       - ".github/workflows/functions-tests.yml"
 
+concurrency:
+  group: functions-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -42,6 +46,8 @@ jobs:
           java-version: "21"
       - name: Install dependencies
         run: npm install --prefix functions
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high --prefix functions
       - name: Run unit tests
         run: npm test --prefix functions
       - name: Run Firestore Rules Emulator tests
