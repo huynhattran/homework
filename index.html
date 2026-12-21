@@ -2547,7 +2547,7 @@
                                 ${escapeHtml(quiz.title)}
                             </h3>
                             <div class="flex items-center gap-3 text-xs text-slate-500 pt-0.5">
-                                <span class="inline-flex items-center gap-1"><i class="fa-regular fa-circle-question text-slate-400"></i>${quiz.questions ? quiz.questions.length : 0} câu</span>
+                                <span class="inline-flex items-center gap-1"><i class="fa-regular fa-circle-question text-slate-400"></i>${quiz.questionCount || quiz.questions?.length || 0} câu</span>
                                 <span class="text-slate-300">•</span>
                                 <span class="inline-flex items-center gap-1"><i class="fa-regular fa-clock text-slate-400"></i>${quiz.duration} phút</span>
                                 ${quizAttempts.length > 0 ? `<span class="text-slate-300">•</span><span>${quizAttempts.length} lần làm</span>` : ''}
@@ -2760,7 +2760,7 @@
 
                             <button type="button" onclick="launchQuizTaking()" class="shrink-0 px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-play text-xs"></i>
-                                <span>${attempts.length > 0 ? 'Làm lại bài thi' : 'Bắt đầu làm bài'}</span>
+                                <span>${USE_SERVER_QUIZ_FLOW ? 'Bắt đầu / tiếp tục' : (attempts.length > 0 ? 'Làm lại bài thi' : 'Bắt đầu làm bài')}</span>
                             </button>
                         </div>
 
@@ -4455,6 +4455,10 @@
             };
             if (quizId) {
                 const q = state.quizzes.find(item => item.id === quizId);
+                if (USE_SERVER_QUIZ_FLOW && q?.schemaVersion === 2 && (!Array.isArray(q.questions) || q.questions.length === 0)) {
+                    showToast('Đề đã lưu trên máy chủ không thể mở sửa câu hỏi ở phiên bản này. Hãy tạo đề mới để giữ nguyên lịch sử.', 'error');
+                    return;
+                }
                 state.editorQuiz = JSON.parse(JSON.stringify(q));
                 (state.editorQuiz.questions || []).forEach((item, idx) => {
                     if (!item.questionNumber) item.questionNumber = idx + 1;
