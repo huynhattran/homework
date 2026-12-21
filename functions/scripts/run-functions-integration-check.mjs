@@ -446,17 +446,16 @@ async function main() {
   assert.equal(updatedProfile.data().mustChangePassword, false);
 
   // The student has made four startStudentQuiz requests above. Four more
-  // authenticated requests with valid JSON should reach the per-endpoint
-  // threshold; their empty payload is rejected by handler validation only
-  // after the authenticated request has been counted.
+  // valid authenticated requests reach the per-endpoint threshold; the
+  // existing submitted attempt is rejected by the handler with HTTP 409.
   for (let index = 0; index < 4; index++) {
     const limitedRequest = await requestApi("startStudentQuiz", student.token, {
-      method: "POST", body: {}
+      method: "POST", body: { quizId }
     });
-    assert.equal(limitedRequest.status, 400, JSON.stringify(limitedRequest.data));
+    assert.equal(limitedRequest.status, 409, JSON.stringify(limitedRequest.data));
   }
   const rateLimitedRequest = await requestApi("startStudentQuiz", student.token, {
-    method: "POST", body: {}
+    method: "POST", body: { quizId }
   });
   assert.equal(rateLimitedRequest.status, 429, JSON.stringify(rateLimitedRequest.data));
 
