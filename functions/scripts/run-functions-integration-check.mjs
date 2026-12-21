@@ -182,7 +182,7 @@ async function main() {
       timeTakenSec: 999999
     }
   });
-  assert.equal(submitted.status, 200, JSON.stringify(submitted.data));
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.data));
   assert.equal(submitted.data.submission.score, 10);
   assert.equal(submitted.data.submission.timeTakenSec < 60, true);
   assert.equal(submitted.data.submission.review[0].correctAnswer, "B");
@@ -234,7 +234,7 @@ async function main() {
     requestApi("submitStudentQuiz", student.token, { method: "POST", body: duplicateSubmissionBody }),
     requestApi("submitStudentQuiz", student.token, { method: "POST", body: duplicateSubmissionBody })
   ]);
-  assert.deepEqual(duplicateSubmissions.map(item => item.status).sort(), [200, 409]);
+  assert.deepEqual(duplicateSubmissions.map(item => item.status).sort(), [201, 409]);
 
   const managedAuth = createClientAuth("eduquiz-it-managed-student");
   const managedCredential = await signInWithEmailAndPassword(
