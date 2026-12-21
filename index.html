@@ -1629,93 +1629,7 @@
         }
 
         async function initializeEduQuizDatabase() {
-            const status = document.getElementById('admin-db-status');
-            const button = document.getElementById('admin-db-init-btn');
-            if (!state.currentUser || state.role !== 'admin' || !firebaseAuth.currentUser) {
-                if (status) status.textContent = 'Phiên Admin không hợp lệ. Hãy đăng xuất và đăng nhập lại.';
-                return;
-            }
-            if (!confirm('Tiến hành tạo cấu trúc Firestore và chuyển danh mục, đề thi, bài nộp từ trình duyệt này lên cloud? Dữ liệu đã có trên cloud sẽ không bị ghi đè.')) return;
-            if (button) { button.disabled = true; button.textContent = 'Đang khởi tạo…'; }
-            if (status) status.textContent = 'Đang kiểm tra quyền Admin và dữ liệu hiện có…';
-            try {
-                const uid = firebaseAuth.currentUser.uid;
-                const profileSnap = await firestoreDb.collection('users').doc(uid).get();
-                const profile = profileSnap.exists ? profileSnap.data() : null;
-                if (!profile || profile.role !== 'admin' || profile.status !== 'active') throw new Error('Không xác minh được quyền Admin.');
-
-                const schemaRef = firestoreDb.collection('_system').doc('schema');
-                const schemaSnap = await schemaRef.get();
-                const now = firebase.firestore.FieldValue.serverTimestamp();
-                const collections = [
-                    { name: 'categories', items: state.categories || [] },
-                    { name: 'quizzes', items: state.quizzes || [] },
-                    { name: 'submissions', items: state.submissions || [] }
-                ];
-                let created = 0, skipped = 0, questionCount = 0, answerCount = 0;
-                let batch = firestoreDb.batch();
-                let ops = 0;
-                const commitIfNeeded = async (force=false) => {
-                    if (ops >= 400 || (force && ops > 0)) { await batch.commit(); batch = firestoreDb.batch(); ops = 0; }
-                };
-                const queueCreate = async (ref, data) => {
-                    const existing = await ref.get();
-                    if (existing.exists) { skipped++; return false; }
-                    const clean = removeSensitiveFields(data);
-                    const bytes = new Blob([JSON.stringify(clean)]).size;
-                    if (bytes > 850000) throw new Error('Một tài liệu quá lớn để lưu an toàn trong Firestore: ' + ref.path);
-                    batch.set(ref, { ...clean, _migratedAt: now, _migratedBy: uid });
-                    ops++; created++;
-                    if (ops >= 400) await commitIfNeeded();
-                    return true;
-                };
-
-                for (const category of collections[0].items) {
-                    const id = dbSafeId(category.id, 'category_' + created);
-                    await queueCreate(firestoreDb.collection('categories').doc(id), category);
-                }
-                for (const quiz of collections[1].items) {
-                    const quizId = dbSafeId(quiz.id, 'quiz_' + created);
-                    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
-                    const quizMeta = { ...quiz };
-                    delete quizMeta.questions;
-                    await queueCreate(firestoreDb.collection('quizzes').doc(quizId), quizMeta);
-                    for (let i = 0; i < questions.length; i++) {
-                        const q = questions[i] || {};
-                        const qId = dbSafeId(q.id, 'q_' + (i + 1));
-                        const publicQuestion = { ...q };
-                        delete publicQuestion.answer;
-                        delete publicQuestion.correctAnswer;
-                        delete publicQuestion.explanation;
-                        await queueCreate(firestoreDb.collection('quizzes').doc(quizId).collection('questions').doc(qId), { ...publicQuestion, order: i + 1 });
-                        const key = {};
-                        if (q.answer !== undefined) key.answer = q.answer;
-                        if (q.correctAnswer !== undefined) key.correctAnswer = q.correctAnswer;
-                        if (q.explanation !== undefined) key.explanation = q.explanation;
-                        if (Object.keys(key).length) {
-                            await queueCreate(firestoreDb.collection('answer_keys').doc(quizId).collection('items').doc(qId), key);
-                            answerCount++;
-                        }
-                        questionCount++;
-                    }
-                }
-                for (const submission of collections[2].items) {
-                    const id = dbSafeId(submission.id, 'submission_' + created);
-                    await queueCreate(firestoreDb.collection('submissions').doc(id), submission);
-                }
-                await commitIfNeeded(true);
-                if (!schemaSnap.exists) {
-                    await schemaRef.set({ app: 'EduQuiz Pro', schemaVersion: 1, initializedAt: now, initializedBy: uid, collections: ['users', 'categories', 'classes', 'quizzes', 'answer_keys', 'submissions', 'classMaterials'] }, { merge: false });
-                }
-                if (status) status.textContent = `Hoàn tất. Đã tạo ${created} tài liệu; bỏ qua ${skipped} tài liệu đã tồn tại; xử lý ${questionCount} câu hỏi và tách ${answerCount} mục đáp án. Tài khoản và tài liệu đính kèm chưa được chuyển.`;
-                showToast('Đã khởi tạo cấu trúc và đồng bộ dữ liệu an toàn lên Firestore.', 'success');
-            } catch (err) {
-                console.error('Database initialization failed:', err);
-                if (status) status.textContent = 'Chưa hoàn tất: ' + (err.message || 'Lỗi không xác định') + '. Dữ liệu cũ trên thiết bị vẫn được giữ nguyên.';
-                showToast('Khởi tạo database chưa hoàn tất.', 'error');
-            } finally {
-                if (button) { button.disabled = false; button.textContent = 'Khởi tạo / đồng bộ dữ liệu lên Firestore'; }
-            }
+            showToast('Migration trên trình duyệt đã bị vô hiệu hóa. Hãy dùng công cụ CLI có dry-run và xác nhận project.', 'info');
         }
 
         // Firebase account provisioning: use a secondary Auth instance so creating a user never signs out the Admin.
@@ -1977,7 +1891,7 @@
                         <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">Admin cấp tài khoản giáo viên; giáo viên sẽ tự cấp tài khoản học sinh trong lớp mình.</p></div>
                     </form>
                 </div>
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"><div><h2 class="font-bold text-slate-800">Khởi tạo database EduQuiz Pro</h2><p class="text-sm text-slate-600 mt-1">Tạo cấu trúc Firestore và chuyển danh mục, đề thi, bài nộp đang có trên thiết bị này lên cloud. Dữ liệu đã tồn tại trên cloud sẽ được giữ nguyên.</p></div><div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">An toàn dữ liệu: không chuyển mật khẩu học sinh/giáo viên; đáp án được tách riêng; tài liệu có dataUrl và hồ sơ tài khoản cũ được giữ nguyên trên thiết bị để tránh lộ thông tin hoặc vượt giới hạn Firestore.</div><button id="admin-db-init-btn" onclick="initializeEduQuizDatabase()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Khởi tạo / đồng bộ dữ liệu lên Firestore</button><p id="admin-db-status" class="text-sm text-slate-600" aria-live="polite">Chưa chạy khởi tạo trong phiên này.</p></div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"><div><h2 class="font-bold text-slate-800">Di chuyển dữ liệu lên máy chủ</h2><p class="text-sm text-slate-600 mt-1">Đã khóa thao tác migration từ trình duyệt. Việc chuyển đề cũ phải dùng công cụ CLI có chế độ dry-run, xác nhận đúng Firebase project và sao lưu trước khi áp dụng.</p></div><div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">Không chạy migration từ trình duyệt hoặc mở Firestore Rules để cấp quyền ghi. Xem functions/README-VI.md và FIRESTORE-DATA-MIGRATION-PLAN-VI.md. Chưa chạy apply trên dữ liệu thật.</div></div>
                 <button onclick="handleLogout()" class="px-5 py-3 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm">Đăng xuất Admin</button>
             </div>`;
         }
