@@ -98,4 +98,11 @@ if (/firestoreDb\.collection\(\s*['"]usernames['"]\s*\)/.test(source)) {
 if (!/practiceOnly:\s*true/.test(source)) {
   throw new Error("Client-scored submissions must be explicitly marked practice-only.");
 }
+for (const role of ["Student", "Teacher", "Admin"]) {
+  if (!source.includes(role + " sign-out after failed login:")) {
+    throw new Error(role + " login must clear Firebase Auth when role/profile validation fails.");
+  }
+}
+process.stdout.write("Rejected-role login session cleanup: OK\\n");
+
 process.stdout.write("Public HTML sample-data, credential and practice-only checks: OK\n");
