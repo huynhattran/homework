@@ -642,7 +642,7 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     }
 
     const totalQuestions = questionsSnap.size;
-    const score = Math.round((correctCount / totalQuestions) * 1000) / 100;
+    const score = Math.round((correctCount / totalQuestions) * 1000) / 1000 * 10;
     const submissionRef = db.collection("submissions").doc(randomUUID());
     await submissionRef.create({
       id: submissionRef.id,
