@@ -183,6 +183,16 @@ try {
     id: "q3", text: "Unsafe", options: { A: "A" }, answer: "A"
   }));
 
+  // Student/teacher collection list queries must be class- and owner-scoped.
+  await assertSucceeds(getDocs(query(collection(studentA, "class_materials"),
+    where("classId", "==", "class-a"), where("teacherUid", "==", "teacher-a"))));
+  await assertFails(getDocs(collection(studentA, "class_materials")));
+  await assertSucceeds(getDocs(query(collection(studentA, "answer_keys", "quiz-a", "items"))));
+  await assertFails(getDocs(query(collection(studentB, "answer_keys", "quiz-a", "items"))));
+  await assertSucceeds(getDocs(query(collection(teacherA, "users"),
+    where("role", "==", "student"), where("status", "==", "active"),
+    where("teacherUid", "==", "teacher-a"), where("createdBy", "==", "teacher-a"))));
+
   // Class materials and unknown collections stay restricted.
   await assertSucceeds(getDoc(doc(studentA, "class_materials", "mat-a")));
   await assertFails(getDoc(doc(studentB, "class_materials", "mat-a")));
