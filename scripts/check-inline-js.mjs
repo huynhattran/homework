@@ -72,16 +72,18 @@ if (allowStatements.length !== 4) {
 }
 process.stdout.write("Firestore browser access policy: deny-by-default guard OK\n");
 
-const firestoreLines = source.split("\n").filter(line => line.includes("firestoreDb.collection("));
-if (firestoreLines.length === 0) {
-  throw new Error("Expected the authenticated user's profile read to remain available.");
+const collectionNames = [...source.matchAll(/\\.collection\\s*\\(\\s*['"]([^'"]+)['"]\\s*\\)/g)]
+  .map(match => match[1]);
+if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories"].includes(name))) {
+  throw new Error("Spark-only frontend may access only own users/{uid} profile and scoped teacher categories.");
 }
-for (const line of firestoreLines) {
-  if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\([^)]*\)\.get\(\)/.test(line)) {
-    throw new Error("Spark-only frontend may only read the signed-in user's own users/{uid} profile; review Firestore access.");
-  }
+if (!/firestoreDb\\.collection\\(\\s*['"]users['"]\\s*\\)\\.doc\\(credential\\.user\\.uid\\)\\.get\\(\\)/.test(source)) {
+  throw new Error("Expected the signed-in user's own users/{uid} profile read.");
 }
-if (/firestoreDb\.[\s\S]{0,160}?\.(?:add|set|update|delete)\s*\(/.test(source)) {
-  throw new Error("Direct Firestore writes are not allowed in the Spark-only frontend.");
+if (!/firestoreDb\\.collection\\(\\s*['"]categories['"]\\s*\\)\\s*\\n\\s*\\.where\\(\\s*['"]ownerUid['"]\\s*,\\s*['"]==['"]\\s*,\\s*authUser\\.uid\\s*\\)/.test(source)) {
+  throw new Error("Teacher categories must be queried by the authenticated ownerUid.");
 }
-process.stdout.write("Spark-only Firestore frontend access: own-profile reads only; no direct writes\n");
+if (/firestoreDb\\.collection\\(\\s*['"](?:quizzes|submissions|answer_keys|usernames)['"]\\s*\\)/.test(source)) {
+  throw new Error("Direct Firestore access to protected business collections is not allowed yet.");
+}
+process.stdout.write("Spark-only Firestore frontend access: own-profile reads and owner-scoped class operations only\n");
