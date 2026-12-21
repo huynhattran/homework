@@ -50,3 +50,7 @@ Workflow trong PR này chỉ đóng gói `index.html` ở thư mục gốc. Nó 
 - Đã xóa tài khoản và mật khẩu demo được nhúng trong frontend; form đăng nhập giáo viên không còn hiển thị thông tin đăng nhập mẫu.
 - Đã thêm `functions/frontend-security.test.js` để CI phát hiện việc vô tình đưa tài khoản demo trở lại và bảo đảm hai feature flag migration vẫn tắt cho tới khi tích hợp hoàn chỉnh.
 - CI chạy unit tests và kiểm tra cú pháp JavaScript frontend thành công sau thay đổi này.
+
+## API danh sách kết quả (backend, chưa triển khai)
+
+Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo viên đăng nhập, xác minh quyền sở hữu đối với đề/lớp/học sinh trước khi lọc và chỉ trả kết quả thuộc giáo viên đó. Response gồm thông tin học sinh, điểm, thời gian và trạng thái đúng/sai từng câu; không trả answer key hoặc lời giải. API hỗ trợ cursor phân trang. Truy vấn nhiều bộ lọc có thể cần composite index Firestore. Chưa deploy, chưa nối giao diện và cần Emulator tests cho truy cập chéo trước production.
