@@ -240,6 +240,7 @@ export const createManagedUser = onRequest(async (req, res) => {
         if (!currentClass.exists || currentClass.data()?.ownerUid !== actor.uid) {
           throw new Error("CLASS_NOT_OWNED");
         }
+        tx.update(currentClass.ref, { studentProvisioningVersion: FieldValue.increment(1) });
       }
       tx.create(db.collection("users").doc(uid), profile);
       tx.update(usernameRef, {
@@ -403,6 +404,14 @@ export const moveStudentToClass = onRequest(async (req, res) => {
         throw new Error("STUDENT_NOT_MANAGED");
       }
       if (!targetClass || targetClass.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
+      if (student.classId && student.classId !== classId) {
+        const oldClassRef = db.collection("categories").doc(String(student.classId));
+        const oldClassSnap = await tx.get(oldClassRef);
+        if (oldClassSnap.exists && oldClassSnap.data()?.ownerUid === actor.uid) {
+          tx.update(oldClassRef, { studentProvisioningVersion: FieldValue.increment(1) });
+        }
+      }
+      tx.update(classRef, { studentProvisioningVersion: FieldValue.increment(1) });
       tx.update(studentRef, {
         classId,
         teacherUid: actor.uid,
@@ -585,6 +594,7 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
       if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
         throw new Error("CLASS_NOT_OWNED");
       }
+      tx.update(classRef, { quizProvisioningVersion: FieldValue.increment(1) });
       tx.create(quizRef, {
         id: quizRef.id,
         title: validated.title,
