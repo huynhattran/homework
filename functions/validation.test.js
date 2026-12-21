@@ -250,3 +250,19 @@ test("class materials endpoints are exported", async () => {
   assert.equal(typeof mod.teacherMaterials, "function");
   assert.equal(typeof mod.studentMaterials, "function");
 });
+
+import { normalizeRateLimitEndpoint, getEndpointRateLimit } from "./index.js";
+
+test("normalizes Cloud Run endpoint names before rate-limit lookup", () => {
+  assert.equal(normalizeRateLimitEndpoint("createManagedUser"), "createmanageduser");
+  assert.equal(normalizeRateLimitEndpoint("Create-Managed-User"), "createmanageduser");
+  assert.equal(normalizeRateLimitEndpoint(""), "api");
+});
+
+test("applies stricter per-endpoint rate limits after normalization", () => {
+  assert.equal(getEndpointRateLimit("createManagedUser"), 8);
+  assert.equal(getEndpointRateLimit("START-STUDENT-QUIZ"), 8);
+  assert.equal(getEndpointRateLimit("submitStudentQuiz"), 8);
+  assert.equal(getEndpointRateLimit("changeOwnPassword"), 5);
+  assert.equal(getEndpointRateLimit("teacherClasses"), 90);
+});
