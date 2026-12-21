@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { pathToFileURL } from "node:url";
 
 const OPTION_KEYS = ["A", "B", "C", "D"];
@@ -71,7 +71,7 @@ async function runMigration({ apply, project }) {
   const skipped = {};
 
   while (true) {
-    let query = db.collection("quizzes").orderBy("__name__").limit(100);
+    let query = db.collection("quizzes").orderBy(FieldPath.documentId()).limit(100);
     if (cursor) query = query.startAfter(cursor);
     const page = await query.get();
     if (page.empty) break;
