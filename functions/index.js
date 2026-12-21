@@ -782,6 +782,132 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
   }
 });
 
+export const getTeacherQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const quizId = String(req.query.quizId ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
+  try {
+    const quizRef = db.collection("quizzes").doc(quizId);
+    const quizSnap = await quizRef.get();
+    if (!quizSnap.exists || quizSnap.data()?.teacherUid !== actor.uid) {
+      return send(res, 404, { error: "Quiz not found" });
+    }
+    const quiz = quizSnap.data();
+    if (quiz.schemaVersion !== 2) return send(res, 409, { error: "Legacy quiz must be migrated first" });
+    const questionsSnap = await quizRef.collection("questions").orderBy("order").limit(100).get();
+    const keyRefs = questionsSnap.docs.map(doc =>
+      db.collection("answer_keys").doc(quizId).collection("items").doc(doc.id)
+    );
+    const keys = keyRefs.length ? await db.getAll(...keyRefs) : [];
+    const questions = questionsSnap.docs.map((doc, index) => {
+      const question = doc.data();
+      const key = keys[index];
+      if (!key?.exists) throw new Error("ANSWER_KEY_INCOMPLETE");
+      return {
+        id: doc.id,
+        text: question.text || "",
+        options: question.options || {},
+        image: question.image || null,
+        answer: key.data().answer || "",
+        explanation: key.data().explanation || "",
+        questionNumber: question.order || index + 1
+      };
+    });
+    return send(res, 200, {
+      ok: true,
+      quiz: {
+        id: quizId,
+        title: quiz.title || "",
+        categoryId: quiz.categoryId || "",
+        duration: quiz.duration || 15,
+        subject: quiz.subject || "",
+        shuffleQuestions: quiz.shuffleQuestions !== false,
+        shuffleOptions: quiz.shuffleOptions !== false,
+        published: quiz.published === true,
+        hasAttempts: quiz.hasAttempts === true,
+        schemaVersion: 2,
+        questions
+      }
+    });
+  } catch (error) {
+    if (error.message === "ANSWER_KEY_INCOMPLETE") return send(res, 409, { error: "Quiz answer key is incomplete" });
+    console.error("getTeacherQuiz failed", error);
+    return send(res, 500, { error: "Could not load teacher quiz" });
+  }
+});
+
+export const updateTeacherQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const quizId = String(input.quizId ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
+  const validated = validateQuizInput(input);
+  if (validated.error) return send(res, 400, { error: validated.error });
+
+  const quizRef = db.collection("quizzes").doc(quizId);
+  const classRef = db.collection("categories").doc(validated.categoryId);
+  try {
+    await db.runTransaction(async (tx) => {
+      const [quizSnap, classSnap, oldQuestions, oldKeys, attempts, submissions] = await Promise.all([
+        tx.get(quizRef),
+        tx.get(classRef),
+        tx.get(quizRef.collection("questions").limit(100)),
+        tx.get(db.collection("answer_keys").doc(quizId).collection("items").limit(100)),
+        tx.get(db.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
+        tx.get(db.collection("submissions").where("quizId", "==", quizId).limit(1))
+      ]);
+      if (!quizSnap.exists || quizSnap.data()?.teacherUid !== actor.uid) throw new Error("QUIZ_NOT_OWNED");
+      if (quizSnap.data()?.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
+      if (quizSnap.data()?.hasAttempts === true || !attempts.empty || !submissions.empty) {
+        throw new Error("QUIZ_HAS_HISTORY");
+      }
+
+      for (const doc of oldQuestions.docs) tx.delete(doc.ref);
+      for (const doc of oldKeys.docs) tx.delete(doc.ref);
+      for (const question of validated.questions) {
+        tx.create(quizRef.collection("questions").doc(question.id), question.publicData);
+        tx.create(db.collection("answer_keys").doc(quizId).collection("items").doc(question.id), question.privateData || {
+          answer: question.answer,
+          explanation: question.explanation
+        });
+      }
+      tx.update(quizRef, {
+        title: validated.title,
+        categoryId: validated.categoryId,
+        duration: validated.duration,
+        questionCount: validated.questions.length,
+        subject: String(input.subject ?? "").trim().slice(0, 80),
+        shuffleQuestions: input.shuffleQuestions !== false,
+        shuffleOptions: input.shuffleOptions !== false,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    });
+    return send(res, 200, {
+      ok: true,
+      quiz: {
+        id: quizId, title: validated.title, categoryId: validated.categoryId,
+        duration: validated.duration, questionCount: validated.questions.length,
+        subject: String(input.subject ?? "").trim().slice(0, 80), schemaVersion: 2
+      }
+    });
+  } catch (error) {
+    if (error.message === "QUIZ_NOT_OWNED") return send(res, 404, { error: "Quiz not found" });
+    if (error.message === "LEGACY_QUIZ_UNSUPPORTED") return send(res, 409, { error: "Legacy quiz must be migrated first" });
+    if (error.message === "CLASS_NOT_OWNED") return send(res, 404, { error: "Class not found" });
+    if (error.message === "QUIZ_HAS_HISTORY") return send(res, 409, { error: "Quiz content cannot change after attempts or submissions exist" });
+    console.error("updateTeacherQuiz failed", error);
+    return send(res, 500, { error: "Could not update quiz" });
+  }
+});
+
 export const getStudentQuiz = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
