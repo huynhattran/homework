@@ -71,7 +71,7 @@ Backend có `GET /teacherSubmissions` với ownership checks, bộ lọc và cur
 
 1. Kiểm tra end-to-end trên môi trường thử nghiệm; upload tệp đính kèm vẫn bị tắt cho tới khi cấu hình Firebase Storage và Rules. Hướng dẫn dạng văn bản đã có API server.
 2. API sửa đề chỉ cho phép khi chưa có attempt/submission; không xóa đề; chính sách hiện tại là một attempt/học sinh/đề và không thi lại.
-3. Viết Emulator integration tests cho Functions authorization, truy cập chéo lớp, tạo tài khoản, concurrency của attempt và kết quả.
+3. CI đã có Functions/Auth/Firestore Emulator integration tests cho ownership, phân tách đáp án, server grading, attempt lifecycle, concurrent submission, tài liệu lớp và đổi mật khẩu; cần tiếp tục mở rộng ma trận và smoke-test sau deploy.
 4. Rate limiting đã có; cấu hình Firebase App Check provider ở frontend rồi mới bật `ENFORCE_APP_CHECK`.
 5. Chạy migration dry-run trên project thật, kiểm tra báo cáo và backup; chỉ chủ dự án được phép quyết định chạy apply.
 6. Xác minh Firestore region, thiết lập billing an toàn bởi chủ dự án/người lớn có trách nhiệm, deploy Functions và smoke-test.
@@ -90,7 +90,7 @@ Backend có `GET /teacherSubmissions` với ownership checks, bộ lọc và cur
 - Frontend có nhánh tích hợp server-backed data cho dashboard giáo viên/học sinh, CRUD lớp, chuyển học sinh, tạo đề, attempt server-clock, nộp bài và xem kết quả. Các feature flag vẫn tắt; chưa được coi là migration hoàn chỉnh.
 - Bài thi server giữ nguyên nhãn lựa chọn A–D khi gửi lên backend để bảo đảm đáp án được chấm chính xác; không gửi điểm hoặc thời gian do client tự tính.
 - Backend đã thêm giới hạn tốc độ theo người dùng/endpoint; App Check có thể enforce qua biến môi trường nhưng chưa bật vì frontend chưa cấu hình provider.
-- Attempt được tạo cùng transaction kiểm tra trạng thái công khai của đề; học sinh đang làm vẫn được tiếp tục/nộp khi đề bị ẩn. Thời lượng bị khóa sau khi có attempt đầu tiên.
+- Attempt được tạo cùng transaction kiểm tra trạng thái công khai; API không cho ẩn đề khi còn attempt đang làm. Thời lượng bị khóa sau attempt đầu tiên.
 - Kết quả lưu snapshot câu hỏi và review chấm máy chủ, giúp xem lại trên thiết bị khác mà không phải công khai answer key trước khi nộp.
 
 - Frontend đã có màn hình yêu cầu đổi mật khẩu lần đầu cho tài khoản được cấp mới; đổi mật khẩu qua Firebase Authentication/Functions thay vì lưu mật khẩu trong localStorage. Cờ hồ sơ được cập nhật qua Functions.
