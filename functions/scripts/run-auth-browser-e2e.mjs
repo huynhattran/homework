@@ -6,7 +6,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
-const projectId = "demo-eduquiz";
+const projectId = "eduquiz-bef6d";
 const adminApp = initializeApp({ projectId }, "browser-auth-e2e");
 const adminAuth = getAuth(adminApp);
 const adminDb = getFirestore(adminApp);
