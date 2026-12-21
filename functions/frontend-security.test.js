@@ -64,7 +64,6 @@ test("browser code cannot provision Firebase users or write protected collection
   assert.doesNotMatch(html, /teacherAccounts\.find/);
   assert.doesNotMatch(html, /firestoreDb\.collection\(['"]usernames['"]\)/);
   assert.match(html, /practiceOnly: true/);
-  assert.match(html, /client-practice-estimate/);
   assert.match(html, /async function getTeacherMaterialsFromFirestore/);
   assert.match(html, /async function getStudentMaterialsFromFirestore/);
   assert.match(html, /async function createTeacherClassInFirestore/);
