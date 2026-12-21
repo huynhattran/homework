@@ -19,6 +19,7 @@ test("public frontend does not ship built-in demo credentials", () => {
 test("server-side quiz and account migrations remain opt-in until integration is complete", () => {
   assert.match(html, /USE_SERVER_ACCOUNT_PROVISIONING\s*=\s*false/);
   assert.match(html, /USE_SERVER_QUIZ_FLOW\s*=\s*false/);
+  assert.match(html, /USE_SERVER_DATA_FLOW\s*=\s*false/);
 });
 
 test("Firebase diagnostic uses the same internal username email domain", () => {
@@ -37,4 +38,11 @@ test("teacher listing transports include submissions without enabling the migrat
   assert.match(html, /callQuizFunction\('studentQuizzes'/);
   assert.match(html, /callQuizFunction\('studentSubmissions'/);
   assert.match(html, /USE_SERVER_QUIZ_FLOW\s*=\s*false/);
+});
+
+
+test("browser code cannot provision Firebase users or write protected collections directly", () => {
+  assert.doesNotMatch(html, /createUserWithEmailAndPassword/);
+  assert.doesNotMatch(html, /firestoreDb\\.collection\\(['"](?:categories|quizzes|submissions|answer_keys|usernames)['"]\\)[\\s\\S]{0,300}\\.(?:set|update|delete)\\(/);
+  assert.doesNotMatch(html, /firestoreDb\\.collection\\(['"]submissions['"]\\)/);
 });
