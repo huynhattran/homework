@@ -1878,6 +1878,9 @@
                 renderCurrentView();
                 pushAppHistory(false);
             } catch (err) {
+                if (firebaseAuth.currentUser) {
+                    try { await firebaseAuth.signOut(); } catch (signOutError) { console.warn('Admin sign-out after failed login:', signOutError); }
+                }
                 console.error('Admin login failed:', err);
                 state.authErrorMsg = err.code === 'auth/invalid-credential' ? 'Email hoặc mật khẩu không đúng.' : (err.message || 'Không thể đăng nhập Admin.');
                 renderCurrentView();
@@ -1941,6 +1944,9 @@
                 showToast(`Chào mừng ${state.currentUser.name} đã đăng nhập!`, 'success');
                 navigateView('student_home');
             } catch (err) {
+                if (firebaseAuth.currentUser) {
+                    try { await firebaseAuth.signOut(); } catch (signOutError) { console.warn('Student sign-out after failed login:', signOutError); }
+                }
                 console.warn('Firebase student login failed:', err);
                 state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
                     ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
@@ -1975,6 +1981,9 @@
                 showToast(`Đã đăng nhập Cổng Giáo Viên (${state.currentUser.name})!`, 'success');
                 navigateView('teacher_home');
             } catch (err) {
+                if (firebaseAuth.currentUser) {
+                    try { await firebaseAuth.signOut(); } catch (signOutError) { console.warn('Teacher sign-out after failed login:', signOutError); }
+                }
                 console.warn('Firebase teacher login failed:', err);
                 state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
                     ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
