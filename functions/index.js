@@ -809,21 +809,17 @@ export const startStudentQuiz = onRequest(async (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
   try {
     const quizRef = db.collection("quizzes").doc(quizId);
-    const quizSnap = await quizRef.get();
-    if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
-    const quiz = quizSnap.data();
-    if (quiz.published !== true || quiz.categoryId !== actor.profile.classId ||
-        quiz.teacherUid !== actor.profile.teacherUid ||
-        !Number.isInteger(quiz.duration) || quiz.duration < 1 || quiz.duration > 300) {
-      return send(res, 404, { error: "Quiz not found" });
-    }
-    // One attempt per student and quiz. A repeated start request resumes the same active attempt.
     const attemptId = `${quizId}__${actor.uid}`;
     const attemptRef = db.collection("quiz_attempts").doc(attemptId);
     const startedAt = Timestamp.now();
-    const expiresAt = Timestamp.fromMillis(startedAt.toMillis() + quiz.duration * 60000);
     const result = await db.runTransaction(async (tx) => {
-      const existing = await tx.get(attemptRef);
+      const [existing, quizSnap] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
+      if (!quizSnap.exists) throw new Error("QUIZ_NOT_AVAILABLE");
+      const quiz = quizSnap.data();
+      if (quiz.categoryId !== actor.profile.classId || quiz.teacherUid !== actor.profile.teacherUid ||
+          !Number.isInteger(quiz.duration) || quiz.duration < 1 || quiz.duration > 300) {
+        throw new Error("QUIZ_NOT_AVAILABLE");
+      }
       if (existing.exists) {
         const data = existing.data();
         if (data.studentUid !== actor.uid || data.quizId !== quizId) {
@@ -842,12 +838,15 @@ export const startStudentQuiz = onRequest(async (req, res) => {
           resumed: true
         };
       }
+      if (quiz.published !== true) throw new Error("QUIZ_NOT_AVAILABLE");
+      const expiresAt = Timestamp.fromMillis(startedAt.toMillis() + quiz.duration * 60000);
       tx.create(attemptRef, {
         id: attemptRef.id, quizId, studentUid: actor.uid,
         teacherUid: quiz.teacherUid, categoryId: quiz.categoryId,
         status: "in_progress", startedAt, expiresAt,
         durationMinutes: quiz.duration, createdAt: FieldValue.serverTimestamp()
       });
+      tx.update(quizRef, { hasAttempts: true });
       return {
         id: attemptRef.id, quizId,
         startedAt: startedAt.toDate().toISOString(),
@@ -862,6 +861,7 @@ export const startStudentQuiz = onRequest(async (req, res) => {
     if (error.message === "ATTEMPT_ALREADY_SUBMITTED") return send(res, 409, { error: "This quiz attempt has already been submitted" });
     if (error.message === "ATTEMPT_EXPIRED") return send(res, 409, { error: "This quiz attempt has expired" });
     if (error.message === "ATTEMPT_ID_CONFLICT") return send(res, 409, { error: "Quiz attempt conflict" });
+    if (error.message === "QUIZ_NOT_AVAILABLE") return send(res, 404, { error: "Quiz not found or is not available" });
     console.error("startStudentQuiz failed", error);
     return send(res, 500, { error: "Could not start quiz" });
   }
@@ -929,7 +929,7 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     const quizSnap = await quizRef.get();
     if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
     const quiz = quizSnap.data();
-    if (quiz.published !== true || quiz.categoryId !== actor.profile.classId ||
+    if (quiz.categoryId !== actor.profile.classId ||
         quiz.teacherUid !== actor.profile.teacherUid) {
       return send(res, 404, { error: "Quiz not found" });
     }
