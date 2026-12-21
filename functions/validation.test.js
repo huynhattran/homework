@@ -186,3 +186,17 @@ test("teacher listing endpoints are exported", async () => {
   assert.equal(typeof mod.studentQuizzes, "function");
   assert.equal(typeof mod.studentSubmissions, "function");
 });
+
+import { isServerVerifiedSubmission } from "./index.js";
+
+test("marks only backend attempt-clock grading as server verified", () => {
+  assert.equal(isServerVerifiedSubmission({
+    gradingVersion: 1,
+    timeTakenSource: "server-attempt-clock"
+  }), true);
+  assert.equal(isServerVerifiedSubmission({
+    gradingVersion: 0,
+    timeTakenSource: "client"
+  }), false);
+  assert.equal(isServerVerifiedSubmission({ score: 10 }), false);
+});
