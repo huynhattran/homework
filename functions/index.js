@@ -690,6 +690,7 @@ export const teacherQuizzes = onRequest(async (req, res) => {
         questionCount: data.questionCount || 0,
         subject: data.subject || "",
         published: data.published === true,
+        hasAttempts: data.hasAttempts === true,
         updatedAt: data.updatedAt?.toDate?.().toISOString?.() || null,
         schemaVersion: data.schemaVersion || 1
       };
