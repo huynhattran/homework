@@ -64,3 +64,15 @@ Với phương án Spark-only, chủ dự án phải cấp tài khoản và hồ
 - Không đưa đáp án vào document đề/câu hỏi công khai.
 - Không dùng dữ liệu localStorage làm nguồn xác thực hoặc kết quả chính thức.
 - Không deploy website hoặc Rules chỉ dựa trên kiểm thử tĩnh/Emulator.
+
+
+## Đối chiếu backend hiện tại với giới hạn Spark-only
+
+Rà soát thêm các endpoint hiện có trong `functions/index.js` xác nhận:
+
+- `createTeacherQuiz` tách câu hỏi công khai vào `quizzes/{quizId}/questions` và đáp án/giải thích vào `answer_keys/{quizId}/items`.
+- `getStudentQuiz` là luồng backend lấy đề cho học sinh; `submitStudentQuiz` đọc answer key và tự chấm trước khi ghi bài nộp.
+- `teacherSubmissions` và `studentSubmissions` là luồng đọc kết quả hiện có.
+- Đây là ranh giới bảo mật quan trọng: khi bỏ Functions, trình duyệt học sinh cần được cấp quyền đọc answer key để tự chấm; người dùng có thể xem đáp án và tự sửa điểm trước khi nộp. Vì vậy không được quảng bá điểm Spark-only là điểm thi chính thức hoặc cam kết giữ bí mật đáp án.
+- Chưa thể bật lại toàn bộ màn hình cũ bằng cách đổi một cờ. Cần viết lại luồng tải đề, làm bài, nộp bài, xem kết quả và giao diện thông báo rõ chế độ luyện tập.
+
