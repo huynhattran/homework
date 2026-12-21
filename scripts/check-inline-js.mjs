@@ -74,7 +74,7 @@ process.stdout.write("Firestore browser access policy: deny-by-default guard OK\
 
 const collectionNames = [...source.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
   .map(match => match[1]);
-if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories", "quizzes", "submissions", "answer_keys"].includes(name))) {
+if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories", "quizzes", "submissions", "answer_keys", "class_materials"].includes(name))) {
   throw new Error("Spark-only frontend may access only own users/{uid} profile and scoped teacher categories.");
 }
 if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\(credential\.user\.uid\)\.get\(\)/.test(source)) {
@@ -91,6 +91,10 @@ if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]stu
 }
 if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]teacherUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
   throw new Error("Teacher submission reads must be scoped to the authenticated teacher UID.");
+}
+if (!/firestoreDb\\.collection\\(\\s*['"]class_materials['"]\\s*\\)[\\s\\S]*?where\\(\\s*['"]teacherUid['"]/.test(source) ||
+    !/firestoreDb\\.collection\\(\\s*['"]class_materials['"]\\s*\\)[\\s\\S]*?where\\(\\s*['"]classId['"]/.test(source)) {
+  throw new Error("Class material reads must be scoped by teacher UID and assigned class.");
 }
 if (!/practiceOnly:\\s*true/.test(source) || !/client-practice-estimate/.test(source)) {
   throw new Error("Client-scored submissions must be explicitly marked practice-only.");
