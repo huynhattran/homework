@@ -1696,7 +1696,24 @@ export const studentSubmissions = onRequest(async (req, res) => {
       query = query.startAfter(cursorSnap);
     }
     const snapshot = await query.get();
-    const submissions = snapshot.docs.map((doc) => {
+    const rawSubmissionDocs = snapshot.docs;
+    const quizIds = [...new Set(rawSubmissionDocs.map(doc => String(doc.data().quizId || "")).filter(Boolean))];
+    const quizRefs = quizIds.map(id => db.collection("quizzes").doc(id));
+    const quizSnaps = quizRefs.length ? await db.getAll(...quizRefs) : [];
+    const quizById = new Map(quizSnaps.map(snap => [snap.id, snap]));
+    const classId = String(actor.profile.classId || "");
+    const teacherUid = String(actor.profile.teacherUid || "");
+    const classSnap = classId ? await db.collection("categories").doc(classId).get() : null;
+    const classIsOwned = Boolean(classSnap?.exists && classSnap.data()?.ownerUid === teacherUid);
+    const submissions = rawSubmissionDocs.filter(doc => {
+      const data = doc.data();
+      const quiz = quizById.get(String(data.quizId || ""));
+      return classIsOwned && quiz?.exists &&
+        quiz.data()?.teacherUid === teacherUid &&
+        quiz.data()?.categoryId === classId &&
+        data.categoryId === classId &&
+        data.teacherUid === teacherUid;
+    }).map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
