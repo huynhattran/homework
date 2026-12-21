@@ -4103,9 +4103,10 @@
                         </div>
 
                         <div class="py-4 px-6 bg-slate-50 rounded-2xl max-w-xs mx-auto border border-slate-200/80">
-                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Điểm đạt được</span>
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">${sub.practiceOnly ? 'Điểm luyện tập (tham khảo)' : 'Điểm đạt được'}</span>
                             <div class="text-4xl sm:text-5xl font-black text-brand-600 mt-1 tabular-nums">${sub.score.toFixed(1)}<span class="text-base font-bold text-slate-400"> / 10</span></div>
                         </div>
+                        ${sub.practiceOnly ? '<p class="max-w-xl mx-auto rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Đây là kết quả luyện tập do trình duyệt tự chấm. Học sinh có thể xem đáp án trong trình duyệt và dữ liệu gửi lên có thể bị thay đổi; không dùng làm điểm thi hoặc đánh giá chính thức.</p>' : ''}
 
                         <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
                             <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
