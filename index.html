@@ -1838,20 +1838,33 @@
             let secondaryApp = null;
             let secondaryUser = null;
             try {
-                if (!USE_SERVER_ACCOUNT_PROVISIONING) {
-                    throw new Error('Backend cấp tài khoản chưa được triển khai. Không thể tạo tài khoản an toàn từ trình duyệt.');
-                }
-                await createManagedUserViaFunction({ username, name, password, role });
-                if (status) status.textContent = `Đã tạo tài khoản ${username} (Giáo viên). Có thể đăng nhập trên thiết bị khác.`;
+                if (role !== 'teacher') throw new Error('Hiện chỉ Admin được tạo tài khoản giáo viên.');
+                if (!firebase.firestore || !firestoreDb) throw new Error('Firestore chưa sẵn sàng.');
+                secondaryApp = firebase.initializeApp(firebaseConfig, `eduquiz-account-create-${Date.now()}`);
+                const secondaryAuth = secondaryApp.auth();
+                await secondaryAuth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+                const credential = await secondaryAuth.createUserWithEmailAndPassword(eduQuizInternalEmail(username), password);
+                secondaryUser = credential.user;
+                if (status) status.textContent = 'Đã tạo thông tin đăng nhập. Đang cấp hồ sơ giáo viên…';
+                await firestoreDb.collection('users').doc(secondaryUser.uid).set({
+                    username, name, role: 'teacher', status: 'active',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                if (status) status.textContent = `Đã tạo tài khoản giáo viên “${username}”. Có thể đăng nhập ngay.`;
                 document.getElementById('admin-create-account-form')?.reset();
-                showToast('Đã tạo tài khoản Firebase thành công.', 'success');
+                showToast('Đã tạo tài khoản giáo viên thành công.', 'success');
+                secondaryUser = null;
             } catch (err) {
                 console.error('Create managed account failed:', err);
-                if (secondaryUser) { try { await secondaryUser.delete(); } catch (cleanupErr) { console.warn('Không thể dọn tài khoản Auth chưa hoàn tất:', cleanupErr); } }
-                const message = err.code === 'auth/email-already-in-use' ? 'Tên đăng nhập đã được sử dụng trong Firebase.' : (err.message || 'Không thể tạo tài khoản.');
+                if (secondaryUser) {
+                    try { await secondaryUser.delete(); } catch (cleanupErr) { console.warn('Không thể dọn tài khoản Auth chưa hoàn tất:', cleanupErr); }
+                }
+                const message = err.code === 'auth/email-already-in-use' ? 'Tên đăng nhập đã được sử dụng.' :
+                    (err.code === 'permission-denied' ? 'Firestore Rules chưa được cập nhật để Admin cấp hồ sơ giáo viên. Hãy Publish Rules mới rồi thử lại.' : (err.message || 'Không thể tạo tài khoản.'));
                 if (status) status.textContent = message;
                 showToast(message, 'error');
             } finally {
+                if (secondaryApp) { try { await secondaryApp.delete(); } catch (cleanupErr) { console.warn('Không thể đóng phiên tạo tài khoản phụ:', cleanupErr); } }
                 if (button) { button.disabled = false; button.textContent = 'Tạo tài khoản trên Firebase'; }
             }
         }
@@ -1901,27 +1914,13 @@
                 <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900"><strong>Chế độ an toàn:</strong> Admin đã xác thực bằng Firebase. Backend Functions chưa được triển khai nên nút cấp tài khoản đang khóa; không ghi hồ sơ hoặc dữ liệu đặc quyền trực tiếp từ trình duyệt.</div>
                 <div class="bg-white border border-slate-200 rounded-2xl p-5"><h2 class="font-bold text-slate-800">Thông tin tài khoản</h2><p class="text-sm text-slate-600 mt-2">Email: ${escapeHtml(state.currentUser?.email || '')}</p><p class="text-xs text-slate-500 mt-1 break-all">UID: ${escapeHtml(state.currentUser?.uid || '')}</p></div>
                 <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-                    <div><h2 class="font-bold text-slate-800">Cấp tài khoản giáo viên</h2><p class="text-sm text-slate-600 mt-1">Bản Firebase Spark hiện cấp tài khoản thủ công trong Firebase Console. Website không gửi mật khẩu hoặc tự ghi quyền người dùng từ trình duyệt.</p></div>
-                    <div class="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3 text-sm text-blue-950">
-                        <p class="font-bold">Thực hiện trong Firebase Console</p>
-                        <ol class="list-decimal pl-5 space-y-2">
-                            <li>Mở <strong>Authentication → Users → Add user</strong>.</li>
-                            <li>Tạo tài khoản với email nội bộ theo mẫu <code>tentaikhoan@accounts.eduquiz.local</code> (ví dụ <code>nhattuyen@accounts.eduquiz.local</code>) và mật khẩu do Admin đặt. Không cần email thật.</li>
-                            <li>Sao chép <strong>User UID</strong> vừa được Firebase tạo.</li>
-                            <li>Mở <strong>Firestore Database → Data → users → Add document</strong>. Đặt Document ID chính xác bằng User UID vừa sao chép.</li>
-                            <li>Thêm các trường bên dưới, sau đó lưu tài liệu.</li>
-                        </ol>
-                        <div class="rounded-lg bg-white border border-blue-200 p-3">
-                            <p class="text-xs font-bold text-slate-600 mb-2">Các trường bắt buộc trong users/{'{UID}'}</p>
-                            <pre class="text-xs whitespace-pre-wrap break-words text-slate-800">username: "nhattuyen"  (string)
-name: "Nhật Tuyến"     (string)
-role: "teacher"        (string)
-status: "active"       (string)</pre>
-                        </div>
-                        <p class="text-xs text-blue-900">Thay username và name bằng thông tin thật. Không tự thêm teacherUid cho giáo viên mới; trường này dùng để gắn học sinh với giáo viên.</p>
-                        <p class="text-xs text-blue-900">Sau khi lưu, giáo viên đăng nhập ở cổng Giáo viên bằng tên tài khoản (không nhập email nội bộ) và mật khẩu vừa tạo.</p>
-                    </div>
-                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900"><strong>Lưu ý:</strong> Tài khoản Authentication không có hồ sơ Firestore đúng UID, hoặc hồ sơ thiếu role/status chính xác, sẽ không đăng nhập được. Không chia sẻ mật khẩu qua trang web hoặc gửi trong cuộc trò chuyện.</div>
+                    <div><h2 class="font-bold text-slate-800">Cấp tài khoản giáo viên</h2><p class="text-sm text-slate-600 mt-1">Tạo tài khoản ngay trên website bằng tên đăng nhập và mật khẩu. Không cần email thật; Admin vẫn giữ nguyên phiên đăng nhập.</p></div>
+                    <form id="admin-create-account-form" onsubmit="createFirebaseManagedAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="text-xs font-bold text-slate-700">Vai trò<select id="managed-account-role" required class="mt-1 w-full border rounded-xl px-3 py-3 text-sm"><option value="teacher">Giáo viên</option></select></label>
+                        <label class="text-xs font-bold text-slate-700">Tên tài khoản (dùng để đăng nhập và hiển thị)<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
+                        <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 8 ký tự)<input id="managed-account-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
+                        <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">Chỉ Admin đang đăng nhập mới được tạo tài khoản giáo viên. Quyền được ghi bằng Firestore Rules giới hạn.</p></div>
+                    </form>
                 </div>
                 <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"><div><h2 class="font-bold text-slate-800">Di chuyển dữ liệu lên máy chủ</h2><p class="text-sm text-slate-600 mt-1">Đã khóa thao tác migration từ trình duyệt. Việc chuyển đề cũ phải dùng công cụ CLI có chế độ dry-run, xác nhận đúng Firebase project và sao lưu trước khi áp dụng.</p></div><div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">Không chạy migration từ trình duyệt hoặc mở Firestore Rules để cấp quyền ghi. Xem functions/README-VI.md và FIRESTORE-DATA-MIGRATION-PLAN-VI.md. Chưa chạy apply trên dữ liệu thật.</div></div>
                 <button onclick="handleLogout()" class="px-5 py-3 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm">Đăng xuất Admin</button>
