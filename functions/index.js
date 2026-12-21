@@ -629,11 +629,9 @@ export const startStudentQuiz = onRequest(async (req, res) => {
 export function validateSubmissionInput(input, questionIds) {
   const quizId = String(input.quizId ?? "").trim();
   const answers = input.answers;
-  const timeTakenSec = Number(input.timeTakenSec);
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) ||
       !answers || typeof answers !== "object" || Array.isArray(answers) ||
-      Object.keys(answers).length > 100 ||
-      !Number.isInteger(timeTakenSec) || timeTakenSec < 0 || timeTakenSec > 24 * 60 * 60) {
+      Object.keys(answers).length > 100) {
     return { error: "Invalid submission" };
   }
 
@@ -654,7 +652,7 @@ export function validateSubmissionInput(input, questionIds) {
     safeAnswers[id] = selected;
   }
 
-  return { quizId, safeAnswers, timeTakenSec };
+  return { quizId, safeAnswers };
 }
 
 export const submitStudentQuiz = onRequest(async (req, res) => {
@@ -700,7 +698,7 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     }
     const validatedSubmission = validateSubmissionInput(input, questionsSnap.docs.map((doc) => doc.id));
     if (validatedSubmission.error) return send(res, 400, { error: validatedSubmission.error });
-    const { safeAnswers: submittedAnswers, timeTakenSec } = validatedSubmission;
+    const { safeAnswers: submittedAnswers } = validatedSubmission;
 
     const keyRefs = questionsSnap.docs.map((doc) =>
       db.collection("answer_keys").doc(quizId).collection("items").doc(doc.id)
