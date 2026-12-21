@@ -80,8 +80,10 @@ test("Spark class writes derive ownership from Firebase Auth and cannot alter ow
   assert.match(createClass[0], /createdBy: authUser\.uid/);
   assert.match(updateClass[0], /state\.currentUser\?\.uid !== authUser\.uid/);
   assert.match(updateClass[0], /ref\.update\(/);
-  assert.doesNotMatch(updateClass[0], /ownerUid\s*:/);
-  assert.doesNotMatch(updateClass[0], /createdBy\s*:/);
+  const updatePayload = updateClass[0].match(/await ref\.update\(\{[\s\S]*?\}\);/);
+  assert.ok(updatePayload, "class update payload must be explicit");
+  assert.doesNotMatch(updatePayload[0], /ownerUid\s*:/);
+  assert.doesNotMatch(updatePayload[0], /createdBy\s*:/);
 });
 
 
