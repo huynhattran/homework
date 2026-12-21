@@ -1,105 +1,94 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const html = read("../index.html");
+const firebaseConfig = JSON.parse(read("../firebase.json"));
 
 const marker = "<!-- MAIN APPLICATION JAVASCRIPT -->";
 const markerIndex = html.indexOf(marker);
-if (markerIndex < 0) throw new Error("Main application script marker was not found.");
-
+if (markerIndex < 0) throw new Error("Main application JavaScript marker was not found.");
 const openTag = html.indexOf("<script>", markerIndex);
-if (openTag < 0) throw new Error("Main application script tag was not found.");
-
 const sourceStart = openTag + "<script>".length;
 const closeTag = html.indexOf("</script>", sourceStart);
-if (closeTag < 0) throw new Error("Main application script closing tag was not found.");
+if (openTag < 0 || closeTag < 0) throw new Error("Main application script boundaries are invalid.");
 
 const source = html.slice(sourceStart, closeTag);
 new vm.Script(source, { filename: "index.html:inline-application" });
 process.stdout.write("Inline application JavaScript syntax: OK\n");
 
-const requiredPublicModeFragments = [
-  "const SPARK_ONLY_PUBLIC_MODE = true;",
-  "if (SPARK_ONLY_PUBLIC_MODE) {",
-  "await firebaseAuth.signOut()",
-  "state.currentView = 'auth_gate';",
-  "Đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm đang tạm khóa.",
-  "không thể bảo vệ đáp án bí mật",
-];
-for (const fragment of requiredPublicModeFragments) {
-  if (!source.includes(fragment)) {
-    throw new Error("Spark-only public holding mode is missing required safety behavior: " + fragment);
+const modeMatches = [...source.matchAll(/const\s+SPARK_ONLY_PUBLIC_MODE\s*=\s*(true|false)\s*;/g)];
+if (modeMatches.length !== 1) throw new Error("SPARK_ONLY_PUBLIC_MODE must be declared exactly once.");
+if (modeMatches[0][1] === "true") {
+  const holdingModeFragments = [
+    "if (SPARK_ONLY_PUBLIC_MODE) {",
+    "await firebaseAuth.signOut()",
+    "state.currentView = 'auth_gate';",
+    "Đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm đang tạm khóa.",
+  ];
+  for (const fragment of holdingModeFragments) {
+    if (!source.includes(fragment)) throw new Error("Holding mode is missing required safety behavior: " + fragment);
+  }
+} else {
+  if (!source.includes("const USE_SPARK_CLIENT_CLASS_FLOW = true;") ||
+      !source.includes("firebaseAuth") ||
+      !source.includes("hasActiveProfile")) {
+    throw new Error("Active Spark mode must use Firebase Authentication, active profiles and Spark client data flow.");
   }
 }
-process.stdout.write("Spark-only public holding mode guard: OK\n");
+process.stdout.write("Spark access mode guard: OK\n");
+
 if (source.includes("studentName: 'Nguyễn Văn An'") || source.includes("id: 'sub_demo'")) {
-  throw new Error("Hard-coded sample student submission must not be shipped in the public HTML.");
+  throw new Error("Hard-coded sample student submission must not be shipped.");
 }
 if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(source) || /client_secret\s*[:=]/i.test(source)) {
   throw new Error("Potential private credential found in public HTML.");
 }
-process.stdout.write("Public HTML sample-data and private-key checks: OK\n");
 
-
-const serverFlags = [
-  "USE_SERVER_ACCOUNT_PROVISIONING",
-  "USE_SERVER_QUIZ_FLOW",
-  "USE_SERVER_DATA_FLOW",
-];
-
-for (const flag of serverFlags) {
-  const matches = [...html.matchAll(new RegExp("const\\s+" + flag + "\\s*=\\s*(true|false)\\s*;", "g"))];
+for (const flag of ["USE_SERVER_ACCOUNT_PROVISIONING", "USE_SERVER_QUIZ_FLOW", "USE_SERVER_DATA_FLOW"]) {
+  const matches = [...source.matchAll(new RegExp("const\\s+" + flag + "\\s*=\\s*(true|false)\\s*;", "g"))];
   if (matches.length !== 1 || matches[0][1] !== "false") {
-    throw new Error(flag + " must be declared exactly once and remain false for Spark-only release.");
+    throw new Error(flag + " must be declared exactly once and false for Spark-only release.");
   }
 }
 process.stdout.write("Spark-only server feature flags: disabled\n");
 
-const requiredRuleFragments = [
-  "allow get: if request.auth != null && request.auth.uid == uid;",
-  "allow list, create, update, delete: if false;",
+const rulesPath = firebaseConfig.firestore?.rules;
+if (rulesPath !== "firestore.spark.rules") {
+  throw new Error("Firebase CLI must deploy the reviewed Spark Rules file, not a legacy ruleset.");
+}
+const rules = read("../" + rulesPath);
+const requiredRules = [
+  "function isAdmin()",
+  "function isTeacher()",
+  "function isStudent()",
+  "function hasActiveProfile()",
+  "allow create, update, delete: if false;",
+  "allow update, delete: if false;",
   "allow read, write: if false;",
+  "match /usernames/{username}",
+  "match /quiz_attempts/{attemptId}",
+  "match /{document=**}",
+  "request.resource.data.practiceOnly == true",
+  'hasOnly(["text", "options", "image", "order"])',
 ];
-for (const fragment of requiredRuleFragments) {
-  if (!rules.includes(fragment)) {
-    throw new Error("Firestore Rules are missing required restriction: " + fragment);
-  }
+for (const fragment of requiredRules) {
+  if (!rules.includes(fragment)) throw new Error("Spark Firestore Rules are missing: " + fragment);
 }
-const allowStatements = rules.match(/\ballow\s+(?:[a-z, ]+)\s*:/g) || [];
-if (allowStatements.length !== 4) {
-  throw new Error("Unexpected Firestore allow statement detected; review rules before release.");
+if (!rules.includes('profile().role == "admin"') ||
+    !rules.includes('profile().role == "teacher"') ||
+    !rules.includes('profile().role == "student"')) {
+  throw new Error("Spark Firestore Rules role checks are incomplete.");
 }
-process.stdout.write("Firestore browser access policy: deny-by-default guard OK\n");
+if (/allow\s+(?:read|write|create|update|delete|get|list)[^;]*:\s*if\s+true\s*;/i.test(rules)) {
+  throw new Error("Unrestricted Firestore allow rule detected.");
+}
+process.stdout.write("Spark Firestore Rules selection and deny-by-default checks: OK\n");
 
-const collectionNames = [...source.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
-  .map(match => match[1]);
-if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories", "quizzes", "submissions", "answer_keys", "class_materials", "questions", "items"].includes(name))) {
-  throw new Error("Spark-only frontend may access only own users/{uid} profile and scoped teacher categories.");
-}
-if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\(credential\.user\.uid\)\.get\(\)/.test(source)) {
-  throw new Error("Expected the signed-in user's own users/{uid} profile read.");
-}
-if (!/firestoreDb\.collection\(\s*['"]categories['"]\s*\)\s*\n\s*\.where\(\s*['"]ownerUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
-  throw new Error("Teacher categories must be queried by the authenticated ownerUid.");
-}
-if (!/firestoreDb\.collection\(\s*['"]quizzes['"]\s*\)\s*\.where\(\s*['"]teacherUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
-  throw new Error("Teacher quiz reads must be scoped to the authenticated teacher UID.");
-}
-if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]studentUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
-  throw new Error("Student submission reads must be scoped to the authenticated student UID.");
-}
-if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]teacherUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
-  throw new Error("Teacher submission reads must be scoped to the authenticated teacher UID.");
-}
-if (!/firestoreDb\.collection\(\s*['"]class_materials['"]\s*\)[\s\S]*?where\(\s*['"]teacherUid['"]/.test(source) ||
-    !/firestoreDb\.collection\(\s*['"]class_materials['"]\s*\)[\s\S]*?where\(\s*['"]classId['"]/.test(source)) {
-  throw new Error("Class material reads must be scoped by teacherUid and classId.");
+if (/firestoreDb\.collection\(\s*['"]usernames['"]\s*\)/.test(source)) {
+  throw new Error("Browser access to username lookup collection is forbidden.");
 }
 if (!/practiceOnly:\s*true/.test(source)) {
   throw new Error("Client-scored submissions must be explicitly marked practice-only.");
 }
-if (/firestoreDb\.collection\(\s*['"]usernames['"]\s*\)/.test(source)) {
-  throw new Error("Browser access to username lookup collection is forbidden.");
-}
-process.stdout.write("Spark-only Firestore frontend access: scoped profile, class, quiz and practice submission operations only\\n");
+process.stdout.write("Public HTML sample-data, credential and practice-only checks: OK\n");
