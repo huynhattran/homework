@@ -727,13 +727,19 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     const totalQuestions = questionsSnap.size;
     const score = Math.round((correctCount / totalQuestions) * 1000) / 1000 * 10;
     const submissionRef = db.collection("submissions").doc(randomUUID());
-    const serverElapsedSec = Math.max(0, Math.floor((now.toMillis() - attempt.startedAt.toMillis()) / 1000));
+    let serverElapsedSec = 0;
     await db.runTransaction(async (tx) => {
       const freshAttempt = await tx.get(attemptRef);
-      if (!freshAttempt.exists || freshAttempt.data()?.status !== "in_progress" ||
-          freshAttempt.data()?.studentUid !== actor.uid || freshAttempt.data()?.quizId !== quizId) {
+      const freshData = freshAttempt.exists ? freshAttempt.data() : null;
+      if (!freshData || freshData.status !== "in_progress" ||
+          freshData.studentUid !== actor.uid || freshData.quizId !== quizId) {
         throw new Error("ATTEMPT_ALREADY_USED");
       }
+      const commitCheckTime = Timestamp.now();
+      if (!freshData.expiresAt || commitCheckTime.toMillis() > freshData.expiresAt.toMillis()) {
+        throw new Error("ATTEMPT_EXPIRED");
+      }
+      serverElapsedSec = Math.max(0, Math.floor((commitCheckTime.toMillis() - freshData.startedAt.toMillis()) / 1000));
       tx.create(submissionRef, {
         id: submissionRef.id,
         quizId,
@@ -776,6 +782,9 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
   } catch (error) {
     if (error.message === "ATTEMPT_ALREADY_USED") {
       return send(res, 409, { error: "Quiz attempt has already been submitted" });
+    }
+    if (error.message === "ATTEMPT_EXPIRED") {
+      return send(res, 409, { error: "Quiz attempt has expired" });
     }
     console.error("submitStudentQuiz failed", error);
     return send(res, 500, { error: "Could not submit quiz" });
