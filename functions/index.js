@@ -906,7 +906,8 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
       review.push({
         questionId: questionDoc.id,
         selected: validSelected,
-        correct: validSelected !== "" && validSelected === keySnap.data().answer
+        correct: validSelected !== "" && validSelected === keySnap.data().answer,
+        correctAnswer: keySnap.data().answer
       });
     }
 
@@ -1081,6 +1082,30 @@ export const teacherSubmissions = onRequest(async (req, res) => {
 });
 
 // Student-facing list APIs expose only assigned quiz metadata and the signed-in student's own results.
+export const studentClass = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const classId = String(actor.profile.classId ?? "").trim();
+  const teacherUid = String(actor.profile.teacherUid ?? "").trim();
+  if (!classId || !teacherUid) return send(res, 200, { ok: true, class: null });
+  try {
+    const snap = await db.collection("categories").doc(classId).get();
+    if (!snap.exists || snap.data()?.ownerUid !== teacherUid) {
+      return send(res, 200, { ok: true, class: null });
+    }
+    const data = snap.data();
+    return send(res, 200, {
+      ok: true,
+      class: { id: snap.id, name: data.name || "", icon: data.icon || "fa-folder", ownerUid: data.ownerUid }
+    });
+  } catch (error) {
+    console.error("studentClass failed", error);
+    return send(res, 500, { error: "Could not load assigned class" });
+  }
+});
+
 export const studentQuizzes = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
@@ -1173,10 +1198,14 @@ export const studentSubmissions = onRequest(async (req, res) => {
         gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
         verifiedByServer: isServerVerifiedSubmission(data),
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || (typeof data.submittedAt === "string" ? data.submittedAt : null),
+        userAnswers: data.userAnswers && typeof data.userAnswers === "object" ? Object.fromEntries(
+          Object.entries(data.userAnswers).slice(0, 100).map(([id, selected]) => [id, OPTION_KEYS.includes(selected) ? selected : ""])
+        ) : {},
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
           selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
-          correct: item?.correct === true
+          correct: item?.correct === true,
+          correctAnswer: OPTION_KEYS.includes(item?.correctAnswer) ? item.correctAnswer : ""
         })) : []
       };
     });
