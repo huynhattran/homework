@@ -83,8 +83,7 @@ try {
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-b")));
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a", "questions", "q1")));
   await assertFails(getDoc(doc(studentB, "quizzes", "quiz-a", "questions", "q1")));
-  await assertSucceeds(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")) === undefined
-    ? Promise.resolve(undefined) : Promise.resolve(undefined));
+  await assertFails(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")));
   await assertFails(getDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q1")));
 
   // Student submissions are personal; teacher results are class-scoped.
