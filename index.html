@@ -1896,7 +1896,7 @@
                     <form id="admin-create-account-form" onsubmit="createFirebaseManagedAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="text-xs font-bold text-slate-700">Vai trò<select id="managed-account-role" required class="mt-1 w-full border rounded-xl px-3 py-3 text-sm"><option value="teacher">Giáo viên</option></select></label>
                         <label class="text-xs font-bold text-slate-700">Họ và tên<input id="managed-account-name" required maxlength="80" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Nguyễn Văn An"></label>
-                        <label class="text-xs font-bold text-slate-700">Tên đăng nhập<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
+                        <label class="text-xs font-bold text-slate-700">Tên đăng nhập (username)<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
                         <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 8 ký tự)<input id="managed-account-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
                         <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" ${USE_SERVER_ACCOUNT_PROVISIONING ? '' : 'disabled'} class="px-5 py-3 rounded-xl ${USE_SERVER_ACCOUNT_PROVISIONING ? 'bg-blue-700 hover:bg-blue-800' : 'bg-slate-300 cursor-not-allowed'} text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">${USE_SERVER_ACCOUNT_PROVISIONING ? 'Admin cấp tài khoản giáo viên; giáo viên sẽ tự cấp tài khoản học sinh trong lớp mình.' : 'Chờ triển khai và kiểm thử Cloud Functions trước khi cấp tài khoản.'}</p></div>
                     </form>
@@ -2715,7 +2715,7 @@
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
             if (!/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8 || !ownedClass) {
-                showToast('Username phải 3–30 ký tự, mật khẩu ít nhất 8 ký tự và phải chọn lớp do mày tạo.', 'error'); return;
+                showToast('Tên đăng nhập phải 3–30 ký tự (chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang), mật khẩu ít nhất 8 ký tự và phải chọn lớp do bạn tạo.', 'error'); return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
             let secondaryUser = null;
@@ -4577,7 +4577,7 @@
                         ${USE_SPARK_CLIENT_CLASS_FLOW
                             ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900">Trên Firebase Spark, tài khoản và hồ sơ học sinh phải được chủ dự án cấp thủ công trong Firebase Console. Giao diện không tự tạo tài khoản hoặc sửa vai trò/lớp để bảo vệ dữ liệu.</div>'
                             : `<form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                                <input id="new-student-username" required placeholder="Tên tài khoản học sinh" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                <input id="new-student-username" required placeholder="Tên đăng nhập học sinh (username)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
                                 <input id="new-student-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu cấp (ít nhất 8 ký tự)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
                                 <select id="new-student-class" required class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
                                     ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
