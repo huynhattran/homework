@@ -22,6 +22,6 @@ test("server-side quiz and account migrations remain opt-in until integration is
 });
 
 test("Firebase diagnostic uses the same internal username email domain", () => {
-  assert.match(diagnostic, /@accounts\\.eduquiz\\.local/);
-  assert.doesNotMatch(diagnostic, /@eduquiz\\.invalid/);
+  assert.match(diagnostic, /@accounts\.eduquiz\.local/);
+  assert.doesNotMatch(diagnostic, /@eduquiz\.invalid/);
 });
