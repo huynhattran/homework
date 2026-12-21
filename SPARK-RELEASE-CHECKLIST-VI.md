@@ -27,7 +27,7 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 
 ## Cổng bắt buộc trước khi mở website
 
-1. CI đầy đủ đã thành công trên commit `8c2d7df0f41d5b3b191b1cbf7d877312af677cf5`: [run 50795962628](https://github.com/huynhattran/homework/actions/runs/50795962628). Tất cả job và bước đều thành công: unit tests, audit dependency production, Firestore Rules Emulator, Spark candidate Rules Emulator, Firebase Functions integration, kiểm tra cú pháp JavaScript và Playwright holding-screen smoke.
+1. CI đầy đủ đã thành công trên commit mới nhất được kiểm tra `0f7a89c82fa398a5f3e1f475667e76f3da347bb6`: [run 50797888959](https://github.com/huynhattran/homework/actions/runs/50797888959). Job `unit-tests` và tất cả bước trong job đều thành công: cài dependencies, audit dependency production, unit tests, Firestore Rules Emulator, Spark candidate Rules Emulator, Firebase Functions integration, kiểm tra cú pháp JavaScript và Playwright holding-screen smoke.
 2. Rà soát diff cuối cùng của `index.html`, `firestore.spark.rules`, `firestore.indexes.json` và các test. Candidate Rules hiện khóa ghi câu hỏi/answer key sau khi đề được xuất bản.
 3. Hoàn thiện chuyển đổi giao diện: đăng nhập, lớp, danh sách học sinh, danh sách đề, làm bài luyện tập, nộp bài, lịch sử điểm luyện tập và tài liệu chỉ đọc.
 4. Thêm kiểm thử giao diện thực tế trên project thử nghiệm và tài khoản giả lập; không thử bằng hồ sơ học sinh thật.
@@ -64,4 +64,4 @@ Không gửi mật khẩu, mã xác thực, service-account key hoặc thông ti
 
 ## Trạng thái phát hành hiện tại
 
-**Chưa phát hành.** CI trên commit hiện tại đã đạt, nhưng kiểm thử trình duyệt mới chỉ xác nhận holding screen. Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi kiểm thử E2E với tài khoản giả và xác minh Rules/queries trên project thử nghiệm hoàn tất. Cấu hình Firebase Console và tài khoản thử nghiệm đã được chủ dự án xác nhận hoàn thành, nhưng chưa có xác minh độc lập.
+**Chưa phát hành.** CI trên commit `0f7a89c82fa398a5f3e1f475667e76f3da347bb6` đã đạt (run `50797888959`), nhưng kiểm thử trình duyệt mới chỉ xác nhận holding screen; repository hiện chưa có harness E2E đăng nhập giáo viên/học sinh chạy cùng Auth + Firestore Emulator. Candidate Rules đã được kiểm thử bằng Firestore Emulator, nhưng chưa được xác minh trên project Firebase thử nghiệm độc lập. Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi E2E và kiểm tra Rules/queries trên project thử nghiệm hoàn tất. Cấu hình Firebase Console và tài khoản thử nghiệm đã được chủ dự án xác nhận hoàn thành, nhưng chưa có xác minh độc lập.
