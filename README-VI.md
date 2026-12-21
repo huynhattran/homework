@@ -58,7 +58,7 @@ GitHub Actions tự chạy unit tests và kiểm tra cú pháp JavaScript fronte
 - Chính sách hiện tại: mỗi học sinh một attempt/đề, không thi lại; đáp án/review chỉ trả sau nộp; khóa nội dung/thời lượng khi đã có attempt.
 - Rate limiting đã có; cấu hình App Check provider ở frontend trước khi bật ENFORCE_APP_CHECK. Hoàn thiện backup/restore và monitoring.
 - Xác minh Firestore region và cấu hình đúng Functions region.
-- Tài liệu/đính kèm lớp hiện vẫn lưu cục bộ, chưa có Storage API; không coi đây là tính năng đồng bộ cloud.
+- Hướng dẫn văn bản lớp học đã dùng Functions; upload tệp đính kèm bị tắt cho tới khi cấu hình Firebase Storage và Rules.
 - Chỉ sau khi các kiểm thử đạt mới thiết kế/triển khai Firestore Rules tối thiểu và thực hiện smoke test trên dữ liệu thử nghiệm.
 
 Không nới Firestore Rules thành public read/write. Không commit service-account JSON, token, mật khẩu hoặc secrets.
