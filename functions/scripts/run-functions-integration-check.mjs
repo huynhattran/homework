@@ -184,6 +184,26 @@ async function main() {
     method: "POST", body: { action: "delete", id: createdMaterial.data.material.id }
   });
   assert.equal(otherTeacherMaterials.status, 404);
+  const studentCannotCreateMaterial = await requestApi("teacherMaterials", student.token, {
+    method: "POST",
+    body: { action: "create", classId: "class-it", title: "Student attempt" }
+  });
+  assert.equal(studentCannotCreateMaterial.status, 403);
+  const studentCannotDeleteMaterial = await requestApi("teacherMaterials", student.token, {
+    method: "POST",
+    body: { action: "delete", id: createdMaterial.data.material.id }
+  });
+  assert.equal(studentCannotDeleteMaterial.status, 403);
+  const deletedMaterial = await requestApi("teacherMaterials", teacher.token, {
+    method: "POST",
+    body: { action: "delete", id: createdMaterial.data.material.id }
+  });
+  assert.equal(deletedMaterial.status, 200);
+  const materialsAfterDelete = await requestApi("teacherMaterials", teacher.token, {
+    query: { classId: "class-it" }
+  });
+  assert.equal(materialsAfterDelete.status, 200);
+  assert.equal(materialsAfterDelete.data.materials.some(item => item.id === createdMaterial.data.material.id), false);
   const cannotDeleteClass = await requestApi("teacherClasses", teacher.token, {
     method: "POST", body: { action: "delete", id: "class-it" }
   });
