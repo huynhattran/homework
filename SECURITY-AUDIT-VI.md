@@ -42,7 +42,7 @@ Workflow thành công trên commit trước thay đổi regression test:
 ## Rủi ro và việc còn phải xử lý
 
 1. **App Check chưa enforce:** frontend đã sẵn sàng gửi token nhưng meta site key còn trống và `ENFORCE_APP_CHECK` mặc định không bật. Chủ dự án cần tạo/đăng ký reCAPTCHA Enterprise Web key cho domain GitHub Pages, điền site key vào meta `firebase-app-check-site-key`, kiểm tra App Check metrics, rồi mới bật `ENFORCE_APP_CHECK=true` cho Functions sau smoke-test.
-2. **Rate limit chưa phải chống lạm dụng toàn diện:** giới hạn hiện theo UID và endpoint trong cửa sổ phút; integration test mới kiểm tra ngưỡng 8 request/phút của endpoint bắt đầu bài thi. Đây không phải IP/global limit. Cần giám sát, xác định ngưỡng vận hành và đánh giá chi phí Firestore.
+2. **Rate limit chưa phải chống lạm dụng toàn diện:** giới hạn hiện theo UID và tên endpoint tường minh trong cửa sổ phút (không phụ thuộc tên service emulator/Cloud Run); integration test kiểm tra ngưỡng 8 request/phút của endpoint bắt đầu bài thi. Đây không phải IP/global limit. Cần giám sát, xác định ngưỡng vận hành và đánh giá chi phí Firestore.
 3. **TTL chưa được xác minh:** document rate-limit có `expiresAt`, nhưng chưa xác minh TTL policy trong Firebase Console. Cần chủ dự án kiểm tra trước khi vận hành lâu dài.
 4. **Backend chưa triển khai:** chưa có kiểm thử end-to-end trên endpoint production/staging.
 5. **Dữ liệu legacy chưa migration:** công cụ chỉ dry-run mặc định; chưa đọc/ghi dữ liệu Firebase thật. Cần dry-run, sao lưu và phê duyệt của chủ dự án.
