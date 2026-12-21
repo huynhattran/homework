@@ -73,3 +73,5 @@ Firebase Cloud Functions yêu cầu project đáp ứng điều kiện billing c
 - `FRONTEND-MIGRATION-AUDIT-VI.md`
 - `FIRESTORE-DATA-MIGRATION-PLAN-VI.md`
 - `functions/README-VI.md`
+
+- Bài tập/hướng dẫn văn bản của lớp đã dùng Functions; file đính kèm đang bị tắt cho tới khi cấu hình Firebase Storage và kiểm thử Rules.
