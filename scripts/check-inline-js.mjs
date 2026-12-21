@@ -30,10 +30,17 @@ if (modeMatches[0][1] === "true") {
     if (!source.includes(fragment)) throw new Error("Holding mode is missing required safety behavior: " + fragment);
   }
 } else {
-  if (!source.includes("const USE_SPARK_CLIENT_CLASS_FLOW = true;") ||
-      !source.includes("firebaseAuth") ||
-      !source.includes("hasActiveProfile")) {
-    throw new Error("Active Spark mode must use Firebase Authentication, active profiles and Spark client data flow.");
+  const sparkAuthProfileChecks = [
+    "const USE_SPARK_CLIENT_CLASS_FLOW = true;",
+    "firebaseAuth.onAuthStateChanged",
+    "firestoreDb.collection('users').doc(firebaseUser.uid).get()",
+    "profile.status === 'active'",
+    "['admin', 'teacher', 'student'].includes(profile.role)",
+  ];
+  for (const fragment of sparkAuthProfileChecks) {
+    if (!source.includes(fragment)) {
+      throw new Error("Active Spark mode is missing Firebase Auth or active-profile validation: " + fragment);
+    }
   }
 }
 process.stdout.write("Spark access mode guard: OK\n");
