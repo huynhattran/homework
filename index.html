@@ -2208,7 +2208,7 @@
             if (!ownedClass) throw new Error('Chỉ được giao bài trong lớp do chính giáo viên này tạo.');
 
             if (USE_SERVER_QUIZ_FLOW) {
-                const existing = (state.quizzes || []).find(q => q.id === quiz.id && q.teacherUid === state.currentUser.uid);
+                const existing = quiz.schemaVersion === 2 && quiz.teacherUid === state.currentUser.uid;
                 if (existing) {
                     throw new Error('Đề đã tạo trên máy chủ không thể thay đổi câu hỏi trong phiên bản này. Hãy tạo đề mới để bảo toàn lịch sử bài thi.');
                 }
@@ -2903,17 +2903,50 @@
             }
         }
 
-        function launchQuizTaking() {
-            state.userAnswers = {};
+        async function launchQuizTaking() {
             state.flaggedQuestions = {};
             state.navFilterMode = 'all';
             state.isMobileNavOpen = false;
-            const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
+            let quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (!quiz) return;
-            state.activeQuizVariant = createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
 
-            state.quizEndAt = Date.now() + quiz.duration * 60 * 1000;
-            state.secondsLeft = quiz.duration * 60;
+            if (USE_SERVER_QUIZ_FLOW) {
+                try {
+                    const [quizResult, attemptResult] = await Promise.all([
+                        getStudentQuizViaFunction(quiz.id),
+                        startStudentQuizViaFunction(quiz.id)
+                    ]);
+                    const serverQuiz = quizResult.quiz;
+                    quiz = {
+                        ...quiz, ...serverQuiz,
+                        teacherUid: state.currentUser?.teacherUid || quiz.teacherUid,
+                        schemaVersion: 2,
+                        questions: (serverQuiz.questions || []).map(q => ({ ...q, answer: '', explanation: '' }))
+                    };
+                    const quizIndex = state.quizzes.findIndex(q => q.id === quiz.id);
+                    if (quizIndex >= 0) state.quizzes[quizIndex] = quiz;
+                    state.activeQuizAttemptId = attemptResult.attempt.id;
+                    const saved = PersistStore.getItem(STORAGE_KEYS.INPROGRESS);
+                    const canResumeLocal = saved && saved.quizId === quiz.id &&
+                        saved.username === state.currentUser?.username;
+                    state.userAnswers = canResumeLocal ? { ...(saved.answers || {}) } : {};
+                    state.flaggedQuestions = canResumeLocal ? { ...(saved.flagged || {}) } : {};
+                    state.activeQuizVariant = canResumeLocal && Array.isArray(saved.variant) && saved.variant.length
+                        ? saved.variant : createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
+                    state.quizEndAt = Date.parse(attemptResult.attempt.expiresAt);
+                    state.secondsLeft = Math.max(0, Math.ceil((state.quizEndAt - Date.now()) / 1000));
+                } catch (error) {
+                    showToast(error.message || 'Không thể bắt đầu bài thi.', 'error');
+                    return;
+                }
+            } else {
+                state.userAnswers = {};
+                state.activeQuizVariant = createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
+                state.quizEndAt = Date.now() + quiz.duration * 60 * 1000;
+                state.secondsLeft = quiz.duration * 60;
+                state.activeQuizAttemptId = null;
+            }
+
             saveQuizProgress();
             navigateView('quiz_taking');
             startQuizTimer();
@@ -3439,50 +3472,91 @@
         }
 
         async function processQuizSubmit() {
-            if (state.currentView !== 'quiz_taking') return; // tránh nộp trùng
-            const remainingSec = getQuizRemainingSeconds();
-            stopQuizTimer();
-            clearQuizProgress();
-            closeModal();
-
+            if (state.currentView !== 'quiz_taking') return;
             const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (!quiz) return;
+            stopQuizTimer();
+            closeModal();
 
+            if (USE_SERVER_QUIZ_FLOW) {
+                try {
+                    const result = await submitStudentQuizViaFunction(
+                        quiz.id, state.activeQuizAttemptId, { ...state.userAnswers }
+                    );
+                    const serverSubmission = result.submission;
+                    const reviewById = new Map((serverSubmission.review || []).map(item => [item.questionId, item]));
+                    const variantQuestions = getActiveQuizQuestions(quiz);
+                    const questionsSnapshot = variantQuestions.map(q => ({
+                        ...q,
+                        answer: reviewById.get(q.id)?.correctAnswer || '',
+                        explanation: ''
+                    }));
+                    const submission = {
+                        id: serverSubmission.id,
+                        quizId: quiz.id,
+                        quizTitle: quiz.title,
+                        studentUid: state.currentUser?.uid || '',
+                        teacherUid: quiz.teacherUid || state.currentUser?.teacherUid || '',
+                        categoryId: quiz.categoryId,
+                        username: state.currentUser?.username || '',
+                        studentName: state.currentUser?.name || state.currentUser?.username || '',
+                        score: serverSubmission.score,
+                        correctCount: serverSubmission.correctCount,
+                        wrongCount: serverSubmission.wrongCount,
+                        totalQuestions: serverSubmission.totalQuestions,
+                        timeTakenSec: serverSubmission.timeTakenSec,
+                        submittedAt: new Date().toLocaleString('vi-VN'),
+                        userAnswers: { ...state.userAnswers },
+                        questionsSnapshot,
+                        review: serverSubmission.review || [],
+                        verifiedByServer: true
+                    };
+                    state.submissions = (state.submissions || []).filter(item => item.id !== submission.id);
+                    state.submissions.push(submission);
+                    state.activeSubmission = submission;
+                    saveSubmissions();
+                    clearQuizProgress();
+                    state.activeQuizAttemptId = null;
+                    showToast('Bài đã được máy chủ chấm điểm và lưu kết quả.', 'success');
+                    navigateView('quiz_result');
+                    return;
+                } catch (error) {
+                    state.quizEndAt = state.quizEndAt || Date.now() + 1000;
+                    state.secondsLeft = Math.max(0, Math.ceil((state.quizEndAt - Date.now()) / 1000));
+                    saveQuizProgress();
+                    if (state.secondsLeft > 0) startQuizTimer();
+                    showToast(error.message || 'Không thể nộp bài lên máy chủ. Bài làm vẫn được giữ trên thiết bị.', 'error');
+                    return;
+                }
+            }
+
+            const remainingSec = getQuizRemainingSeconds();
+            clearQuizProgress();
             const variantQuestions = getActiveQuizQuestions(quiz);
             let correctCount = 0;
             variantQuestions.forEach(q => {
-                if (state.userAnswers[q.id] && state.userAnswers[q.id].toUpperCase() === q.answer.toUpperCase()) {
-                    correctCount++;
-                }
+                if (state.userAnswers[q.id] && state.userAnswers[q.id].toUpperCase() === q.answer.toUpperCase()) correctCount++;
             });
-
             const total = variantQuestions.length;
             const wrongCount = total - correctCount;
             const score = total > 0 ? (correctCount / total) * 10 : 0;
             const timeTaken = Math.max(0, (quiz.duration * 60) - remainingSec);
-
             const submission = {
                 id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                quizId: quiz.id,
-                quizTitle: quiz.title,
+                quizId: quiz.id, quizTitle: quiz.title,
                 studentUid: state.currentUser?.uid || '',
                 teacherUid: quiz.teacherUid || state.currentUser?.teacherUid || '',
                 categoryId: quiz.categoryId,
-                username: state.currentUser?.username || 'hocsinh',
+                username: state.currentUser?.username || '',
                 studentName: state.currentUser?.username || state.currentUser?.name || 'Học sinh',
-                score: score,
-                correctCount: correctCount,
-                wrongCount: wrongCount,
-                totalQuestions: total,
+                score, correctCount, wrongCount, totalQuestions: total,
                 timeTakenSec: timeTaken,
                 submittedAt: new Date().toLocaleString('vi-VN'),
                 userAnswers: { ...state.userAnswers },
                 questionsSnapshot: JSON.parse(JSON.stringify(variantQuestions))
             };
-
             state.submissions.push(submission);
             saveSubmissions();
-
             state.activeSubmission = submission;
             if (firebaseAuth.currentUser && state.role === 'student' && submission.studentUid && submission.teacherUid) {
                 try {
