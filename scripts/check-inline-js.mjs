@@ -48,3 +48,17 @@ if (allowStatements.length !== 4) {
   throw new Error("Unexpected Firestore allow statement detected; review rules before release.");
 }
 process.stdout.write("Firestore browser access policy: deny-by-default guard OK\n");
+
+const firestoreLines = source.split("\n").filter(line => line.includes("firestoreDb.collection("));
+if (firestoreLines.length === 0) {
+  throw new Error("Expected the authenticated user's profile read to remain available.");
+}
+for (const line of firestoreLines) {
+  if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\([^)]*\)\.get\(\)/.test(line)) {
+    throw new Error("Spark-only frontend may only read the signed-in user's own users/{uid} profile; review Firestore access.");
+  }
+}
+if (/firestoreDb\.[\s\S]{0,160}?\.(?:add|set|update|delete)\s*\(/.test(source)) {
+  throw new Error("Direct Firestore writes are not allowed in the Spark-only frontend.");
+}
+process.stdout.write("Spark-only Firestore frontend access: own-profile reads only; no direct writes\n");
