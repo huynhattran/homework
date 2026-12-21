@@ -1,0 +1,37 @@
+# Báo cáo rà soát trước khi đưa EduQuiz Pro vào sử dụng thật
+
+Ngày rà soát: 2026-12-21  
+Repository: `huynhattran/homework`
+
+## Kết luận
+
+Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng hiện tại cho học sinh/giáo viên sử dụng dữ liệu thật**. Các luồng Firebase trên giao diện và cấu hình bảo mật Firestore hiện chưa khớp nhau. Việc chỉ bật hosting không giải quyết được backend.
+
+## Các điểm chặn đã xác minh
+
+1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Trong khi đó `index.html` đang đọc/ghi trực tiếp `categories`, `quizzes`, `submissions`, `answer_keys` và `users`. Nới rule thành public read/write sẽ làm lộ và cho phép sửa dữ liệu, không phải cách khắc phục.
+
+2. **Cấp tài khoản đang được thực hiện từ trình duyệt.** `createFirebaseManagedAccount` và `createManagedStudent` gọi Firebase Authentication tạo tài khoản ngay trên client; các thao tác ghi hồ sơ người dùng cũng xuất phát từ trình duyệt. Cần chuyển việc cấp tài khoản sang backend có xác thực vai trò và kiểm tra quyền lớp.
+
+3. **Tên email nội bộ không thống nhất.** Frontend tạo email `@accounts.eduquiz.local`, trong khi Netlify Function `admin-create-user.mjs` và `username-lookup.mjs` dùng `@eduquiz.invalid`. Hai cách này không đăng nhập cùng một tài khoản Firebase.
+
+4. **Schema hồ sơ không thống nhất.** Function backend lưu `fullName`; giao diện hiện đọc `name`. Backend cũng yêu cầu mật khẩu tối thiểu 8 ký tự, còn giao diện hiện chấp nhận từ 6 ký tự. Cần chốt một schema và một chính sách mật khẩu trước khi nối hai phía.
+
+5. **Dữ liệu mẫu và đáp án có trong mã frontend.** `index.html` chứa tài khoản mẫu local, dữ liệu bài kiểm tra mẫu có trường đáp án/giải thích và dữ liệu bài nộp mẫu. Không được coi dữ liệu này là dữ liệu riêng tư hoặc dùng làm kho đáp án thật.
+
+6. **Chấm điểm cần được tin cậy ở backend.** Việc gửi bài và dữ liệu kết quả hiện có thao tác từ client. Đáp án đúng phải nằm trong vùng chỉ backend đọc được; backend mới xác thực bài nộp và tính điểm.
+
+7. **Netlify Functions không chạy trên GitHub Pages.** Các file trong `netlify/functions/` không tự trở thành API khi chỉ đưa HTML lên GitHub Pages. Cần triển khai backend riêng, ví dụ Firebase Cloud Functions, rồi cấu hình frontend gọi endpoint đó.
+
+## Trình tự xử lý đề xuất
+
+1. Chốt schema `users`, `categories/classes`, `quizzes/questions`, `answer_keys`, `submissions` và quy tắc vai trò.
+2. Chuyển cấp tài khoản, quản lý lớp, lưu đề, nộp bài và chấm điểm sang Firebase Cloud Functions.
+3. Đổi frontend sang gọi API; bỏ luồng tạo tài khoản và ghi dữ liệu đặc quyền trực tiếp từ trình duyệt.
+4. Viết Firestore Rules theo từng collection và kiểm thử bằng Firebase Emulator Suite với vai trò admin/teacher/student; không mở quyền công khai.
+5. Xử lý dữ liệu mẫu/tài khoản mẫu, kiểm tra khả năng lộ đáp án và thử nghiệm bằng project/test accounts riêng.
+6. Khi kiểm thử đạt, cấu hình domain GitHub Pages trong Firebase Authentication và mới bật public deployment.
+
+## Hosting tĩnh
+
+Workflow trong PR này chỉ đóng gói `index.html` ở thư mục gốc. Nó không triển khai Netlify Functions, không thay Firestore Rules và không thay đổi dữ liệu Firebase. Vì các điểm chặn trên, PR được để ở trạng thái draft cho tới khi hoàn tất rà soát bảo mật và backend.
