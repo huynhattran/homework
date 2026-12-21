@@ -264,7 +264,12 @@ async function handleTeacherClasses(req, res) {
   const input = parseJson(req, res);
   if (!input) return;
   const action = String(input.action ?? "");
-  const validated = validateClassInput(input);
+  if (action === "delete") {
+    const deleteId = String(input.id ?? "").trim();
+    if (!CLASS_ID_PATTERN.test(deleteId)) return send(res, 400, { error: "Invalid class id" });
+    input.id = deleteId;
+  }
+  const validated = action === "delete" ? { id: String(input.id) } : validateClassInput(input);
   if (validated.error) return send(res, 400, { error: validated.error });
 
   if (action === "create") {
@@ -541,6 +546,9 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
     ownerUid: actor.uid,
     published: true,
     questionCount: validated.questions.length,
+    subject: String(input.subject ?? "").trim().slice(0, 80),
+    shuffleQuestions: input.shuffleQuestions !== false,
+    shuffleOptions: input.shuffleOptions !== false,
     schemaVersion: 2,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()
@@ -561,7 +569,9 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
         title: validated.title,
         categoryId: validated.categoryId,
         duration: validated.duration,
-        questionCount: validated.questions.length
+        questionCount: validated.questions.length,
+        subject: String(input.subject ?? "").trim().slice(0, 80),
+        schemaVersion: 2
       }
     });
   } catch (error) {
@@ -617,6 +627,7 @@ export const teacherQuizzes = onRequest(async (req, res) => {
         categoryId: data.categoryId || null,
         duration: data.duration || null,
         questionCount: data.questionCount || 0,
+        subject: data.subject || "",
         published: data.published === true,
         updatedAt: data.updatedAt?.toDate?.().toISOString?.() || null,
         schemaVersion: data.schemaVersion || 1
@@ -735,6 +746,9 @@ export const getStudentQuiz = onRequest(async (req, res) => {
         categoryId: quiz.categoryId,
         duration: quiz.duration,
         questionCount: questions.length,
+        subject: quiz.subject || "",
+        shuffleQuestions: quiz.shuffleQuestions !== false,
+        shuffleOptions: quiz.shuffleOptions !== false,
         questions
       }
     });
@@ -1206,6 +1220,13 @@ export const studentSubmissions = onRequest(async (req, res) => {
           selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
           correct: item?.correct === true,
           correctAnswer: OPTION_KEYS.includes(item?.correctAnswer) ? item.correctAnswer : ""
+        })) : [],
+        questionsSnapshot: Array.isArray(data.questionsSnapshot) ? data.questionsSnapshot.slice(0, 100).map((q) => ({
+          id: typeof q?.id === "string" ? q.id : "",
+          text: typeof q?.text === "string" ? q.text.slice(0, 5000) : "",
+          options: q?.options && typeof q.options === "object" ? Object.fromEntries(
+            OPTION_KEYS.map((key) => [key, typeof q.options[key] === "string" ? q.options[key].slice(0, 2000) : ""])
+          ) : {}
         })) : []
       };
     });
