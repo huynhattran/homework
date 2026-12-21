@@ -79,7 +79,7 @@ async function enforceRequestProtection(req, uid) {
   const bucketRef = db.collection("_rate_limits").doc(bucketId);
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(bucketRef);
-    const count = snapshot.exists ? Number(snapshot.data()?.count || 0) : 0;
+    const count = snapshot.exists && snapshot.data()?.windowKey === windowKey ? Number(snapshot.data()?.count || 0) : 0;
     if (count >= maximum) throw new Error("RATE_LIMITED");
     tx.set(bucketRef, {
       uid,
