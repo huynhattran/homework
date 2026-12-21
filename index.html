@@ -3958,7 +3958,7 @@
             const action = quiz.published === true ? 'unpublish' : 'publish';
             try {
                 const result = await manageTeacherQuizViaFunction(quizId, action);
-                quiz.published = result.quiz?.published === true;
+                quiz.published = result.published === true;
                 saveQuizzes();
                 showToast(action === 'publish' ? 'Đã công khai đề.' : 'Đã ẩn đề.', 'success');
                 renderTeacherClassQuizzesView(document.getElementById('app-container'));
