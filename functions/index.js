@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 
@@ -400,12 +400,24 @@ export const teacherStudents = onRequest(async (req, res) => {
     }
   }
 
+  const cursor = req.query.cursor == null ? null : String(req.query.cursor).trim();
+  if (cursor !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(cursor)) {
+    return send(res, 400, { error: "Invalid cursor" });
+  }
+
   try {
-    // Query by teacher ownership, then apply role/status/creator checks before returning data.
-    const snapshot = await db.collection("users")
+    let query = db.collection("users")
       .where("teacherUid", "==", actor.uid)
-      .limit(200)
-      .get();
+      .orderBy(FieldPath.documentId())
+      .limit(200);
+    if (cursor) {
+      const cursorSnap = await db.collection("users").doc(cursor).get();
+      if (!cursorSnap.exists || cursorSnap.data()?.teacherUid !== actor.uid) {
+        return send(res, 400, { error: "Invalid cursor" });
+      }
+      query = query.startAfter(cursorSnap);
+    }
+    const snapshot = await query.get();
     const students = snapshot.docs
       .map((doc) => ({ uid: doc.id, ...doc.data() }))
       .filter((student) =>
@@ -428,7 +440,7 @@ export const teacherStudents = onRequest(async (req, res) => {
       students,
       limit,
       scanned: snapshot.size,
-      scanCap: 200
+      nextCursor: snapshot.size === 200 ? snapshot.docs[snapshot.docs.length - 1].id : null
     });
   } catch (error) {
     console.error("teacherStudents failed", error);
@@ -537,6 +549,69 @@ export const createTeacherQuiz = onRequest(async (req, res) => {
   } catch (error) {
     console.error("createTeacherQuiz failed", error);
     return send(res, 500, { error: "Could not create quiz" });
+  }
+});
+
+// Returns only quiz metadata owned by the signed-in teacher; answer keys are never queried.
+export const teacherQuizzes = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
+  if (!/^\\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
+  const limit = Number(rawLimit);
+  if (limit < 1 || limit > 100) return send(res, 400, { error: "Limit must be between 1 and 100" });
+  const cursor = req.query.cursor == null ? null : String(req.query.cursor).trim();
+  if (cursor !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(cursor)) {
+    return send(res, 400, { error: "Invalid cursor" });
+  }
+  const classId = req.query.classId == null ? null : String(req.query.classId).trim();
+
+  try {
+    if (classId) {
+      const classSnap = await db.collection("categories").doc(classId).get();
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+        return send(res, 404, { error: "Class not found" });
+      }
+    }
+    let query = db.collection("quizzes")
+      .where("teacherUid", "==", actor.uid)
+      .orderBy("updatedAt", "desc")
+      .orderBy(FieldPath.documentId(), "desc")
+      .limit(limit);
+    if (classId) query = query.where("categoryId", "==", classId);
+    if (cursor) {
+      const cursorSnap = await db.collection("quizzes").doc(cursor).get();
+      if (!cursorSnap.exists || cursorSnap.data()?.teacherUid !== actor.uid ||
+          (classId && cursorSnap.data()?.categoryId !== classId)) {
+        return send(res, 400, { error: "Invalid cursor" });
+      }
+      query = query.startAfter(cursorSnap);
+    }
+    const snapshot = await query.get();
+    const quizzes = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        title: data.title || "",
+        categoryId: data.categoryId || null,
+        duration: data.duration || null,
+        questionCount: data.questionCount || 0,
+        published: data.published === true,
+        updatedAt: data.updatedAt?.toDate?.().toISOString?.() || null,
+        schemaVersion: data.schemaVersion || 1
+      };
+    });
+    return send(res, 200, {
+      ok: true,
+      quizzes,
+      nextCursor: snapshot.size === limit ? snapshot.docs[snapshot.docs.length - 1].id : null
+    });
+  } catch (error) {
+    console.error("teacherQuizzes failed", error);
+    return send(res, 500, { error: "Could not list quizzes" });
   }
 });
 
