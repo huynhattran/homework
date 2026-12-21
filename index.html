@@ -449,6 +449,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
 
     <!-- MAIN APPLICATION JAVASCRIPT -->
     <script>
@@ -461,6 +462,17 @@
             appId: "1:444512611127:web:59c094c1278f88fe08c8b2"
         };
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const FIREBASE_APPCHECK_SITE_KEY = document.querySelector('meta[name="firebase-app-check-site-key"]')?.content?.trim() || '';
+        let firebaseAppCheck = null;
+        if (FIREBASE_APPCHECK_SITE_KEY && firebase.appCheck) {
+            firebaseAppCheck = firebase.appCheck();
+            firebaseAppCheck.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(FIREBASE_APPCHECK_SITE_KEY), true);
+        }
+        async function getFirebaseAppCheckToken() {
+            if (!firebaseAppCheck) return '';
+            const result = await firebaseAppCheck.getToken(false);
+            return result.token || '';
+        }
         const firebaseAuth = firebase.auth();
         const firestoreDb = firebase.firestore();
         // ================= 1. INITIAL DEFAULT DATA =================
@@ -1566,6 +1578,7 @@
             const currentUser = firebaseAuth.currentUser;
             if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
             const token = await currentUser.getIdToken(forceRefresh);
+            const appCheckToken = await getFirebaseAppCheckToken();
             const endpoint = new URL(`https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/${functionName}`);
             if (query && typeof query === 'object') {
                 Object.entries(query).forEach(([key, value]) => {
@@ -1576,6 +1589,7 @@
                 method,
                 headers: {
                     'Authorization': `Bearer ${token}`,
+                    ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}),
                     ...(body ? { 'Content-Type': 'application/json' } : {})
                 },
                 ...(body ? { body: JSON.stringify(body) } : {})
@@ -1732,6 +1746,7 @@
             const currentUser = firebaseAuth.currentUser;
             if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
             const token = await currentUser.getIdToken();
+            const appCheckToken = await getFirebaseAppCheckToken();
             const endpoint = `https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/createManagedUser`;
             let response;
             try {
@@ -1739,6 +1754,7 @@
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${token}`,
+                        ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}),
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(input)
