@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getAppCheck } from "firebase-admin/app-check";
 import { FieldPath, FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
@@ -33,7 +34,7 @@ function cors(req, res) {
     res.set("Vary", "Origin");
   }
   res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Firebase-AppCheck");
   res.set("Access-Control-Max-Age", "3600");
   if (req.method === "OPTIONS") {
     res.status(204).send("");
@@ -59,6 +60,37 @@ function parseJson(req, res) {
   return input;
 }
 
+async function enforceRequestProtection(req, uid) {
+  if (process.env.ENFORCE_APP_CHECK === "true") {
+    const appCheckToken = req.get("X-Firebase-AppCheck") || "";
+    if (!appCheckToken) throw new Error("APP_CHECK_REQUIRED");
+    await getAppCheck().verifyToken(appCheckToken);
+  }
+
+  const endpoint = String(req.path || "api").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "api";
+  const windowKey = Math.floor(Date.now() / 60000);
+  const limits = {
+    createManagedUser: 8,
+    startStudentQuiz: 8,
+    submitStudentQuiz: 8
+  };
+  const maximum = limits[endpoint] || 90;
+  const bucketId = encodeURIComponent(uid) + "__" + endpoint + "__" + windowKey;
+  const bucketRef = db.collection("_rate_limits").doc(bucketId);
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(bucketRef);
+    const count = snapshot.exists ? Number(snapshot.data()?.count || 0) : 0;
+    if (count >= maximum) throw new Error("RATE_LIMITED");
+    tx.set(bucketRef, {
+      uid,
+      endpoint,
+      windowKey,
+      count: count + 1,
+      expiresAt: Timestamp.fromMillis((windowKey + 2) * 60000)
+    });
+  });
+}
+
 async function requireActor(req, allowedRoles) {
   const header = req.get("authorization") || "";
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -74,8 +106,16 @@ async function requireActor(req, allowedRoles) {
     if (!allowedRoles.includes(profile.role)) {
       return { error: "Insufficient role", status: 403 };
     }
+    await enforceRequestProtection(req, decoded.uid);
     return { uid: decoded.uid, profile };
-  } catch {
+  } catch (error) {
+    if (error.message === "RATE_LIMITED") return { error: "Too many requests. Please try again shortly.", status: 429 };
+    if (error.message === "APP_CHECK_REQUIRED") return { error: "App Check verification is required", status: 403 };
+    if (error.code && String(error.code).startsWith("app-check/")) return { error: "App Check verification failed", status: 403 };
+    if (error.code && String(error.code).startsWith("firestore/")) {
+      console.error("Request protection failed", error);
+      return { error: "Could not authorize request", status: 503 };
+    }
     return { error: "Invalid or expired token", status: 401 };
   }
 }
