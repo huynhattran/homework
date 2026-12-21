@@ -150,8 +150,14 @@ export const createManagedUser = onRequest(async (req, res) => {
 
   try {
     await db.runTransaction(async (tx) => {
-      const existing = await tx.get(usernameRef);
-      if (existing.exists) throw new Error("USERNAME_TAKEN");
+      const existingProfilesQuery = db.collection("users")
+        .where("username", "==", username)
+        .limit(1);
+      const [existing, existingProfiles] = await Promise.all([
+        tx.get(usernameRef),
+        tx.get(existingProfilesQuery)
+      ]);
+      if (existing.exists || !existingProfiles.empty) throw new Error("USERNAME_TAKEN");
       tx.create(usernameRef, {
         status: "creating",
         requestId,
