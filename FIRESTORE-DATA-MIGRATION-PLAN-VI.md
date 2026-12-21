@@ -36,8 +36,8 @@ Vì vậy, chỉ chuyển hai luồng cấp tài khoản sang Functions vẫn ch
 ## 4. API backend cần hoàn thiện
 
 1. **Lớp học:** tạo, sửa, xóa, liệt kê lớp của giáo viên; xác minh `ownerUid` ở server; không xóa lớp còn học sinh/bài nộp.
-2. **Học sinh:** liệt kê học sinh của giáo viên, chuyển lớp có kiểm tra quyền sở hữu cả lớp nguồn và lớp đích.
-3. **Đề thi:** tạo/sửa/xóa metadata và câu hỏi; tách trường đáp án khỏi dữ liệu học sinh đọc được; chỉ giáo viên sở hữu bài mới được sửa.
+2. **Học sinh:** API liệt kê học sinh theo giáo viên đã có phân trang cursor; API chuyển lớp kiểm tra học sinh do giáo viên quản lý và lớp đích thuộc giáo viên. Cần kiểm thử Emulator và nối UI.
+3. **Đề thi:** API tạo đề và liệt kê metadata đề của giáo viên đã có; câu hỏi công khai và answer key được tách riêng. API sửa/xóa chưa có; cần bổ sung sau khi chốt quy tắc xử lý bài đã có lượt thi.
 4. **Bài được giao:** trả về bài đã xuất bản trong đúng lớp của học sinh, chỉ kèm câu hỏi/lựa chọn công khai.
 5. **Nộp bài và chấm:** nhận `quizId` cùng câu trả lời; xác minh học sinh thuộc lớp được giao; tự lấy answer key và tự tính điểm ở server; không tin `score`, `correctCount` hoặc `questionsSnapshot` từ client.
 6. **Kết quả:** giáo viên chỉ xem kết quả thuộc lớp/bài mình quản lý; học sinh chỉ xem bài nộp của chính mình. Việc trả đáp án/giải thích phải theo chính sách thời điểm công bố do chủ ứng dụng quyết định.
@@ -47,7 +47,8 @@ Vì vậy, chỉ chuyển hai luồng cấp tài khoản sang Functions vẫn ch
 - [ ] Chốt schema và chính sách thời điểm công bố đáp án.
 - [ ] Tạo test Firebase Emulator cho ma trận Admin/Teacher/Student và kiểm tra truy cập chéo lớp. (Chưa có Emulator integration tests.)
 - [x] Xây dựng API nền cho tạo/liệt kê/sửa/xóa lớp và chuyển học sinh giữa các lớp cùng giáo viên quản lý. Các API này chưa deploy và chưa nối frontend.
-- [ ] Xây dựng API học sinh, đề thi, giao bài, nộp bài, chấm điểm và kết quả.
+- [x] Xây dựng API nền cho danh sách học sinh, tạo/liệt kê đề, phân phối câu hỏi, phiên thi và chấm điểm; các API chưa deploy/chưa nối UI.
+- [ ] Hoàn thiện API sửa/xóa đề với khóa an toàn khi đã có lượt thi, API kết quả theo vai trò và luồng công bố đáp án.
 - [ ] Sửa frontend dùng API; không còn đọc/ghi trực tiếp collection đặc quyền.
 - [ ] Viết công cụ migration chạy bằng Admin SDK, có backup, dry-run, log số lượng, xử lý trùng ID và có thể chạy lặp an toàn.
 - [ ] Chuyển đề cũ có mảng `questions` nhúng sang câu hỏi công khai + answer key riêng; xác minh không còn bản sao đáp án trong document học sinh đọc được.
@@ -60,3 +61,11 @@ Vì vậy, chỉ chuyển hai luồng cấp tài khoản sang Functions vẫn ch
 - Không có dữ liệu Firebase nào được đọc, sửa, xóa hoặc di chuyển.
 - Chưa triển khai Cloud Functions.
 - Chưa bật GitHub Pages hoặc public ứng dụng.
+
+
+## Cập nhật bổ sung ngày 21/12/2026
+
+- `teacherStudents` đã có cursor phân trang, không còn giới hạn quét cố định 200 hồ sơ cho toàn bộ danh sách.
+- `teacherQuizzes` chỉ trả metadata đề do giáo viên sở hữu, không truy vấn answer key; hỗ trợ cursor và lọc theo lớp.
+- Frontend có transport adapters cho lớp, chuyển học sinh, danh sách học sinh và danh sách đề; chưa nối màn hình và không bật cờ migration.
+- Tài khoản đăng nhập mẫu hard-code đã được gỡ khỏi frontend. Dữ liệu quiz/submission mẫu và schema legacy vẫn cần phân tích, migration và cô lập trước production.
