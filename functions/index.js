@@ -435,3 +435,249 @@ export const teacherStudents = onRequest(async (req, res) => {
     return send(res, 500, { error: "Could not list students" });
   }
 });
+
+const QUESTION_ID_PATTERN = /^[a-zA-Z0-9_-]{1,100}$/;
+const OPTION_KEYS = ["A", "B", "C", "D"];
+
+export function validateQuizInput(input) {
+  const title = String(input.title ?? "").trim();
+  const categoryId = String(input.categoryId ?? "").trim();
+  const duration = Number(input.duration);
+  const rawQuestions = input.questions;
+  if (!title || title.length > 160) return { error: "Quiz title must be 1–160 characters" };
+  if (!CLASS_ID_PATTERN.test(categoryId)) return { error: "Invalid category id" };
+  if (!Number.isInteger(duration) || duration < 1 || duration > 300) {
+    return { error: "Duration must be between 1 and 300 minutes" };
+  }
+  if (!Array.isArray(rawQuestions) || rawQuestions.length < 1 || rawQuestions.length > 100) {
+    return { error: "Quiz must contain 1–100 questions" };
+  }
+
+  const seen = new Set();
+  const questions = [];
+  for (let i = 0; i < rawQuestions.length; i++) {
+    const q = rawQuestions[i] || {};
+    const id = String(q.id ?? "q_" + (i + 1)).trim();
+    const prompt = String(q.question ?? q.prompt ?? "").trim();
+    const options = q.options && typeof q.options === "object" && !Array.isArray(q.options) ? q.options : null;
+    const answer = String(q.answer ?? q.correctAnswer ?? "").trim().toUpperCase();
+    if (!QUESTION_ID_PATTERN.test(id) || seen.has(id)) return { error: "Invalid or duplicate question id" };
+    if (!prompt || prompt.length > 5000) return { error: "Invalid question text" };
+    if (!options || !OPTION_KEYS.every((key) => typeof options[key] === "string" && options[key].trim().length > 0 && options[key].length <= 2000)) {
+      return { error: "Each question must have four non-empty options A–D" };
+    }
+    if (!OPTION_KEYS.includes(answer)) return { error: "Each question must have a valid answer A–D" };
+    seen.add(id);
+    questions.push({
+      id,
+      publicData: {
+        id,
+        question: prompt,
+        options: Object.fromEntries(OPTION_KEYS.map((key) => [key, options[key]])),
+        image: typeof q.image === "string" && q.image.length <= 2000 ? q.image : null,
+        order: i + 1
+      },
+      answer,
+      explanation: typeof q.explanation === "string" ? q.explanation.slice(0, 3000) : ""
+    });
+  }
+  return { title, categoryId, duration, questions };
+}
+
+export const createTeacherQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const validated = validateQuizInput(input);
+  if (validated.error) return send(res, 400, { error: validated.error });
+
+  const classSnap = await db.collection("categories").doc(validated.categoryId).get();
+  if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+    return send(res, 404, { error: "Class not found" });
+  }
+
+  const quizRef = db.collection("quizzes").doc();
+  const batch = db.batch();
+  batch.create(quizRef, {
+    id: quizRef.id,
+    title: validated.title,
+    categoryId: validated.categoryId,
+    duration: validated.duration,
+    teacherUid: actor.uid,
+    ownerUid: actor.uid,
+    published: true,
+    questionCount: validated.questions.length,
+    schemaVersion: 2,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  for (const q of validated.questions) {
+    batch.create(quizRef.collection("questions").doc(q.id), q.publicData);
+    batch.create(db.collection("answer_keys").doc(quizRef.id).collection("items").doc(q.id), {
+      answer: q.answer,
+      explanation: q.explanation
+    });
+  }
+  try {
+    await batch.commit();
+    return send(res, 201, {
+      ok: true,
+      quiz: {
+        id: quizRef.id,
+        title: validated.title,
+        categoryId: validated.categoryId,
+        duration: validated.duration,
+        questionCount: validated.questions.length
+      }
+    });
+  } catch (error) {
+    console.error("createTeacherQuiz failed", error);
+    return send(res, 500, { error: "Could not create quiz" });
+  }
+});
+
+export const getStudentQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const quizId = String(req.query.quizId ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
+
+  try {
+    const quizSnap = await db.collection("quizzes").doc(quizId).get();
+    if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
+    const quiz = quizSnap.data();
+    if (quiz.published !== true || quiz.categoryId !== actor.profile.classId ||
+        quiz.teacherUid !== actor.profile.teacherUid) {
+      return send(res, 404, { error: "Quiz not found" });
+    }
+    const questionsSnap = await db.collection("quizzes").doc(quizId)
+      .collection("questions").orderBy("order").limit(100).get();
+    const questions = questionsSnap.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        question: data.question,
+        options: data.options,
+        image: data.image || null,
+        order: data.order
+      };
+    });
+    return send(res, 200, {
+      ok: true,
+      quiz: {
+        id: quizId,
+        title: quiz.title,
+        categoryId: quiz.categoryId,
+        duration: quiz.duration,
+        questionCount: questions.length,
+        questions
+      }
+    });
+  } catch (error) {
+    console.error("getStudentQuiz failed", error);
+    return send(res, 500, { error: "Could not load quiz" });
+  }
+});
+
+export const submitStudentQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const quizId = String(input.quizId ?? "").trim();
+  const answers = input.answers;
+  const timeTakenSec = Number(input.timeTakenSec);
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) ||
+      !answers || typeof answers !== "object" || Array.isArray(answers) ||
+      Object.keys(answers).length > 100 ||
+      !Number.isInteger(timeTakenSec) || timeTakenSec < 0 || timeTakenSec > 24 * 60 * 60) {
+    return send(res, 400, { error: "Invalid submission" });
+  }
+
+  try {
+    const quizRef = db.collection("quizzes").doc(quizId);
+    const quizSnap = await quizRef.get();
+    if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
+    const quiz = quizSnap.data();
+    if (quiz.published !== true || quiz.categoryId !== actor.profile.classId ||
+        quiz.teacherUid !== actor.profile.teacherUid) {
+      return send(res, 404, { error: "Quiz not found" });
+    }
+
+    const questionsSnap = await quizRef.collection("questions").orderBy("order").limit(100).get();
+    if (questionsSnap.empty || questionsSnap.size !== quiz.questionCount) {
+      return send(res, 409, { error: "Quiz question data is incomplete" });
+    }
+    const keyRefs = questionsSnap.docs.map((doc) =>
+      db.collection("answer_keys").doc(quizId).collection("items").doc(doc.id)
+    );
+    const keySnaps = await db.getAll(...keyRefs);
+    let correctCount = 0;
+    const safeAnswers = {};
+    const review = [];
+    for (let i = 0; i < questionsSnap.docs.length; i++) {
+      const questionDoc = questionsSnap.docs[i];
+      const question = questionDoc.data();
+      const keySnap = keySnaps[i];
+      if (!keySnap.exists) return send(res, 409, { error: "Quiz answer key is incomplete" });
+      const selected = String(answers[questionDoc.id] ?? "").trim().toUpperCase();
+      const validSelected = OPTION_KEYS.includes(selected) ? selected : "";
+      if (validSelected && validSelected === keySnap.data().answer) correctCount++;
+      safeAnswers[questionDoc.id] = validSelected;
+      review.push({
+        questionId: questionDoc.id,
+        selected: validSelected,
+        correct: validSelected !== "" && validSelected === keySnap.data().answer
+      });
+    }
+
+    const totalQuestions = questionsSnap.size;
+    const score = Math.round((correctCount / totalQuestions) * 1000) / 100;
+    const submissionRef = db.collection("submissions").doc(randomUUID());
+    await submissionRef.create({
+      id: submissionRef.id,
+      quizId,
+      quizTitle: quiz.title,
+      categoryId: quiz.categoryId,
+      teacherUid: quiz.teacherUid,
+      studentUid: actor.uid,
+      username: actor.profile.username || "",
+      studentName: actor.profile.name || actor.profile.fullName || "",
+      score,
+      correctCount,
+      wrongCount: totalQuestions - correctCount,
+      totalQuestions,
+      timeTakenSec,
+      userAnswers: safeAnswers,
+      review,
+      submittedAt: FieldValue.serverTimestamp(),
+      gradingVersion: 1
+    });
+    return send(res, 201, {
+      ok: true,
+      submission: {
+        id: submissionRef.id,
+        quizId,
+        score,
+        correctCount,
+        wrongCount: totalQuestions - correctCount,
+        totalQuestions,
+        timeTakenSec,
+        review
+      }
+    });
+  } catch (error) {
+    console.error("submitStudentQuiz failed", error);
+    return send(res, 500, { error: "Could not submit quiz" });
+  }
+});
