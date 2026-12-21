@@ -636,7 +636,7 @@ export const teacherQuizzes = onRequest(async (req, res) => {
 
 export function validateTeacherQuizMutation(input) {
   const action = String(input.action ?? "").trim();
-  if (!["update", "publish", "unpublish", "delete"].includes(action)) {
+  if (!["update", "publish", "unpublish"].includes(action)) {
     return { error: "Unknown quiz action" };
   }
   if (action === "update") {
@@ -651,8 +651,8 @@ export function validateTeacherQuizMutation(input) {
   return { action };
 }
 
-// Metadata changes preserve question/answer documents. Deletion is allowed only for
-// schema-v2 quizzes with no attempts or submissions, so historical results are retained.
+// Metadata and publication changes are supported. Deletion is intentionally disabled:
+// attempts may be created concurrently, and historical submissions must remain available.
 export const manageTeacherQuiz = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
@@ -675,8 +675,7 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
       if (!quizSnap.exists || quizSnap.data()?.teacherUid !== actor.uid) {
         throw new Error("QUIZ_NOT_OWNED");
       }
-      const quiz = quizSnap.data();
-      if (quiz.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
+      if (quizSnap.data()?.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
 
       if (validated.action === "update") {
         tx.update(quizRef, {
@@ -686,29 +685,14 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
         });
         return { action: "updated", quizId, title: validated.title, duration: validated.duration };
       }
-      if (validated.action === "publish" || validated.action === "unpublish") {
-        const published = validated.action === "publish";
-        tx.update(quizRef, { published, updatedAt: FieldValue.serverTimestamp() });
-        return { action: published ? "published" : "unpublished", quizId, published };
-      }
-
-      const [attempts, submissions, questions, answerItems] = await Promise.all([
-        tx.get(db.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
-        tx.get(db.collection("submissions").where("quizId", "==", quizId).limit(1)),
-        tx.get(quizRef.collection("questions").limit(100)),
-        tx.get(db.collection("answer_keys").doc(quizId).collection("items").limit(100))
-      ]);
-      if (!attempts.empty || !submissions.empty) throw new Error("QUIZ_HAS_HISTORY");
-      for (const doc of questions.docs) tx.delete(doc.ref);
-      for (const doc of answerItems.docs) tx.delete(doc.ref);
-      tx.delete(quizRef);
-      return { action: "deleted", quizId };
+      const published = validated.action === "publish";
+      tx.update(quizRef, { published, updatedAt: FieldValue.serverTimestamp() });
+      return { action: published ? "published" : "unpublished", quizId, published };
     });
     return send(res, 200, { ok: true, ...result });
   } catch (error) {
     if (error.message === "QUIZ_NOT_OWNED") return send(res, 404, { error: "Quiz not found" });
     if (error.message === "LEGACY_QUIZ_UNSUPPORTED") return send(res, 409, { error: "Legacy quiz must be migrated before it can be managed here" });
-    if (error.message === "QUIZ_HAS_HISTORY") return send(res, 409, { error: "Quiz has attempts or submissions and cannot be deleted" });
     console.error("manageTeacherQuiz failed", error);
     return send(res, 500, { error: "Could not manage quiz" });
   }
