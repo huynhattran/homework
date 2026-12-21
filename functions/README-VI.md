@@ -172,3 +172,12 @@ npm run test:functions --prefix functions
 ```
 
 Integration check tạo tài khoản giả lập, seed hồ sơ/lớp, gọi HTTP Functions thật trong emulator và kiểm tra quyền sở hữu, phân tách answer key, tạo/sửa đề trước attempt, chấm điểm server-side, chặn thi lại, ẩn đề khi đang có attempt và đổi mật khẩu lần đầu. Toàn bộ dữ liệu nằm trong emulator `demo-eduquiz`; không kết nối Firebase project production.
+
+
+## API bài tập/hướng dẫn của lớp
+
+- GET /teacherMaterials?classId=...: giáo viên chỉ xem tài liệu thuộc lớp mình; bỏ classId để xem tối đa 100 mục của giáo viên.
+- POST /teacherMaterials với action=create, classId, title, description, dueDate: tạo hướng dẫn văn bản. POST với action=delete và id chỉ xóa mục do chính giáo viên tạo.
+- GET /studentMaterials: học sinh chỉ xem hướng dẫn thuộc đúng classId và teacherUid trong hồ sơ của mình.
+- Tạo tài liệu cập nhật version trên document lớp trong transaction; không thể xóa lớp khi còn học sinh, đề thi hoặc tài liệu.
+- **Chỉ hỗ trợ văn bản.** Upload tệp bị tắt cho tới khi Firebase Storage, Rules và kiểm thử tải xuống an toàn được cấu hình; không lưu dataUrl trong localStorage/Firestore.
