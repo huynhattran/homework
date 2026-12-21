@@ -25,8 +25,8 @@ Phạm vi: schema và thao tác Firestore được gọi từ `index.html`.
 ## 3. Những luồng hiện chưa thể mở bằng Rules
 
 - Giáo viên đọc toàn bộ `categories`, học sinh đọc lớp được gán, và hai vai trò truy vấn `quizzes`/`submissions` theo lớp hoặc người dùng.
-- Giáo viên truy vấn học sinh theo `createdBy`; thao tác chuyển lớp đang ghi trực tiếp vào `users/{uid}`.
-- Tạo/sửa/xóa lớp đang ghi trực tiếp `categories`.
+- Giáo viên truy vấn học sinh theo `createdBy`; thao tác chuyển lớp đang ghi trực tiếp vào `users/{uid}`. Backend đã có endpoint `moveStudentToClass` xác minh giáo viên tạo/quản lý học sinh và sở hữu lớp đích.
+- Tạo/sửa/xóa lớp đang ghi trực tiếp `categories`. Backend đã có endpoint `teacherClasses` với kiểm tra `ownerUid`; frontend chưa chuyển sang endpoint này.
 - Lưu/xóa bài kiểm tra đang ghi trực tiếp `quizzes`.
 - Học sinh đang gửi cả điểm và câu trả lời đã chấm từ trình duyệt lên `submissions`.
 - Hàm khởi tạo database trên trình duyệt đang tách đáp án sang `answer_keys`, nhưng Rules hiện tại không cho client ghi collection này.
@@ -45,8 +45,9 @@ Vì vậy, chỉ chuyển hai luồng cấp tài khoản sang Functions vẫn ch
 ## 5. Trình tự chuyển đổi bắt buộc
 
 - [ ] Chốt schema và chính sách thời điểm công bố đáp án.
-- [ ] Tạo test Firebase Emulator cho ma trận Admin/Teacher/Student và kiểm tra truy cập chéo lớp.
-- [ ] Xây dựng các API lớp, học sinh, đề thi, giao bài, nộp bài, chấm điểm và kết quả.
+- [ ] Tạo test Firebase Emulator cho ma trận Admin/Teacher/Student và kiểm tra truy cập chéo lớp. (Chưa có Emulator integration tests.)
+- [x] Xây dựng API nền cho tạo/liệt kê/sửa/xóa lớp và chuyển học sinh giữa các lớp cùng giáo viên quản lý. Các API này chưa deploy và chưa nối frontend.
+- [ ] Xây dựng API học sinh, đề thi, giao bài, nộp bài, chấm điểm và kết quả.
 - [ ] Sửa frontend dùng API; không còn đọc/ghi trực tiếp collection đặc quyền.
 - [ ] Viết công cụ migration chạy bằng Admin SDK, có backup, dry-run, log số lượng, xử lý trùng ID và có thể chạy lặp an toàn.
 - [ ] Chuyển đề cũ có mảng `questions` nhúng sang câu hỏi công khai + answer key riêng; xác minh không còn bản sao đáp án trong document học sinh đọc được.
