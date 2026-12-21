@@ -230,3 +230,10 @@ test("student class lookup endpoint is exported", async () => {
   const mod = await import("./index.js");
   assert.equal(typeof mod.studentClass, "function");
 });
+
+
+test("teacher quiz content APIs are exported", async () => {
+  const mod = await import("./index.js");
+  assert.equal(typeof mod.getTeacherQuiz, "function");
+  assert.equal(typeof mod.updateTeacherQuiz, "function");
+});
