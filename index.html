@@ -2933,7 +2933,7 @@
                                     : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Chưa được xếp lớp</span>`}
                             </div>
                             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800">Xin chào, ${escapeHtml(state.currentUser?.username || state.currentUser?.name)}</h1>
-                            <p class="text-xs sm:text-sm text-slate-500">Chọn bài kiểm tra bên dưới để bắt đầu luyện tập. Điểm số được lưu tự động sau khi nộp bài.</p>
+                            <p class="text-xs sm:text-sm text-slate-500">Chọn bài kiểm tra bên dưới để bắt đầu luyện tập. Kết quả Spark được lưu để tham khảo, không phải điểm thi chính thức.</p>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2.5 sm:gap-3 shrink-0">
@@ -7044,7 +7044,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                         </button>
                         <div class="text-right">
                             <h2 class="text-lg sm:text-xl font-extrabold text-slate-800">${escapeHtml(quiz.title)}</h2>
-                            <p class="text-xs text-slate-500">Xếp hạng tự động theo điểm số và thời gian hoàn thành</p>
+                            <p class="text-xs text-slate-500">${USE_SPARK_CLIENT_CLASS_FLOW ? 'Kết quả luyện tập do trình duyệt tự chấm; không dùng làm điểm thi chính thức.' : 'Xếp hạng tự động theo điểm số và thời gian hoàn thành'}</p>
                         </div>
                     </div>
 
