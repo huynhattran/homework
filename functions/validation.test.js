@@ -182,4 +182,5 @@ test("teacher listing endpoints are exported", async () => {
   const mod = await import("./index.js");
   assert.equal(typeof mod.teacherStudents, "function");
   assert.equal(typeof mod.teacherQuizzes, "function");
+  assert.equal(typeof mod.teacherSubmissions, "function");
 });
