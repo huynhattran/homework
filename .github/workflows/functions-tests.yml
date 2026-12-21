@@ -5,6 +5,8 @@ on:
     paths:
       - "functions/**"
       - "index.html"
+      - "package.json"
+      - "FREE-SPARK-PLAN-VI.md"
       - "scripts/**"
       - "firebase.json"
       - "firestore.rules"
