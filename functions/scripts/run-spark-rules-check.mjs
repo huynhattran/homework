@@ -83,8 +83,11 @@ try {
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-b")));
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a", "questions", "q1")));
   await assertFails(getDoc(doc(studentB, "quizzes", "quiz-a", "questions", "q1")));
-  await assertFails(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")));
-  await assertFails(getDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q1")));
+  await assertSucceeds(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")));
+  await assertSucceeds(getDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q1")));
+  await assertFails(getDoc(doc(studentB, "answer_keys", "quiz-a", "items", "q1")));
+  await assertSucceeds(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q2"), { answer: "B", explanation: "Practice only." }));
+  await assertFails(setDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q4"), { answer: "A" }));
 
   // Student submissions are personal; teacher results are class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "submissions", "sub-a")));
