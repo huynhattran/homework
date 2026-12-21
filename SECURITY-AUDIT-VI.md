@@ -69,3 +69,12 @@ Workflow CI thành công trên head commit hiện tại:
 - [ ] Hoàn thành kiểm thử bảo mật end-to-end trước khi bật feature flags.
 
 **Không có dữ liệu Firebase thật nào được đọc, sửa, xóa hoặc di chuyển trong đợt rà soát này. Không triển khai Functions, không thay đổi Rules và không công khai website.**
+
+
+## Quyết định phạm vi phát hành tối giản
+
+Để phù hợp website quy mô nhỏ, không coi TTL, reCAPTCHA Enterprise/App Check enforcement, Storage/upload hoặc chống lạm dụng IP/toàn cục là điều kiện bắt buộc của đợt đầu. Có thể hoãn các phần này mà không làm giảm tính riêng tư nếu giữ nguyên các kiểm soát cốt lõi: Functions xác thực ID token, kiểm tra trạng thái/vai trò/quyền sở hữu; answer key chỉ nằm ở vùng server; Firestore Rules tiếp tục deny-by-default; rate limit UID/endpoint tiếp tục hoạt động.
+
+**Các chặn an toàn vẫn còn:** Functions chưa deploy; feature flags vẫn tắt; migration dữ liệu quiz cũ chưa chạy; chưa smoke-test với tài khoản thử nhiều vai trò; chưa xác minh region Firestore; chủ dự án/người có trách nhiệm chưa xem xét điều kiện Cloud Billing. Vì vậy chưa được bật luồng mới hoặc public website với dữ liệu học sinh thật.
+
+**Không cần làm trong đợt đầu:** deploy TTL, đăng ký reCAPTCHA Enterprise, bật App Check enforcement, triển khai Firebase Storage, xây hệ thống chống abuse IP/global. Không bật các thành phần này chỉ để hoàn thành checklist.
