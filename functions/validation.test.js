@@ -224,3 +224,9 @@ test("teacher quiz management endpoint is exported", async () => {
   const mod = await import("./index.js");
   assert.equal(typeof mod.manageTeacherQuiz, "function");
 });
+
+
+test("student class lookup endpoint is exported", async () => {
+  const mod = await import("./index.js");
+  assert.equal(typeof mod.studentClass, "function");
+});
