@@ -56,3 +56,12 @@ Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa 
 
 - Đã thêm frontend transport adapter manageTeacherQuiz để cập nhật tiêu đề/thời lượng và publish/unpublish; adapter chưa được gọi từ màn hình, feature flag vẫn tắt.
 - Đã sửa transaction bắt đầu bài thi để khi phát hiện phiên đã hết hạn, trạng thái expired được commit trước khi trả lỗi 409 (trước đó transaction bị throw nên update trạng thái bị rollback).
+
+
+## Tích hợp luồng máy chủ (có feature flag, chưa bật)
+
+- Đã thêm nhánh tích hợp cho màn hình tải dữ liệu giáo viên/học sinh qua Functions, quản lý lớp, chuyển học sinh, tạo đề, bắt đầu attempt, nộp bài và nhận kết quả chấm máy chủ.
+- Luồng thi máy chủ không tải đáp án trước khi nộp; không xáo trộn thứ tự A–D ở client để tránh sai lệch đáp án khi chấm server.
+- Kết quả server có snapshot câu hỏi và đáp án đúng sau khi nộp để trang xem lại hoạt động trên cả thiết bị khác.
+- USE_SERVER_DATA_FLOW, USE_SERVER_QUIZ_FLOW và USE_SERVER_ACCOUNT_PROVISIONING vẫn tắt vì Functions chưa deploy và dữ liệu hiện tại chưa được migration/kiểm thử trên project thật. Không bật cờ trước khi hoàn thành deploy + smoke test.
+- API có rate limiting. App Check đã có chế độ enforce tùy chọn qua ENFORCE_APP_CHECK=true, nhưng chưa bật vì cần cấu hình App Check provider trong frontend.
