@@ -80,12 +80,52 @@ async function main() {
     username: "student-it", name: "Student Integration", role: "student",
     classId: "class-it", teacherUid: teacher.uid, createdBy: teacher.uid
   });
+
+  // Extra managed profiles exercise teacher roster pagination without creating
+  // additional Auth accounts; the API must still enforce profile ownership.
+  for (let index = 1; index <= 3; index++) {
+    await db.collection("users").doc(`roster-student-${index}`).set({
+      uid: `roster-student-${index}`,
+      username: `roster-student-${index}`,
+      name: `Roster Student ${index}`,
+      role: "student",
+      status: "active",
+      classId: "class-it",
+      teacherUid: teacher.uid,
+      createdBy: teacher.uid
+    });
+  }
   await db.collection("categories").doc("class-it").set({
     id: "class-it", name: "Integration Class", ownerUid: teacher.uid, createdBy: teacher.uid
   });
   await db.collection("categories").doc("other-class-it").set({
     id: "other-class-it", name: "Other Class", ownerUid: otherTeacher.uid, createdBy: otherTeacher.uid
   });
+
+
+  const rosterFirstPage = await requestApi("teacherStudents", teacher.token, {
+    query: { limit: 2 }
+  });
+  assert.equal(rosterFirstPage.status, 200, JSON.stringify(rosterFirstPage.data));
+  assert.equal(rosterFirstPage.data.students.length, 2);
+  assert.ok(rosterFirstPage.data.nextCursor);
+  const rosterSecondPage = await requestApi("teacherStudents", teacher.token, {
+    query: { limit: 2, cursor: rosterFirstPage.data.nextCursor }
+  });
+  assert.equal(rosterSecondPage.status, 200, JSON.stringify(rosterSecondPage.data));
+  const rosterIds = [
+    ...rosterFirstPage.data.students.map(item => item.uid),
+    ...rosterSecondPage.data.students.map(item => item.uid)
+  ];
+  assert.equal(new Set(rosterIds).size, rosterIds.length, "Roster pagination must not duplicate students");
+  assert.equal(rosterIds.length, 4);
+  const foreignRoster = await requestApi("teacherStudents", otherTeacher.token);
+  assert.equal(foreignRoster.status, 200);
+  assert.equal(foreignRoster.data.students.length, 0);
+  const invalidRosterCursor = await requestApi("teacherStudents", teacher.token, {
+    query: { cursor: student.uid }
+  });
+  assert.equal(invalidRosterCursor.status, 200);
 
   const studentClass = await requestApi("studentClass", student.token);
   assert.equal(studentClass.status, 200);
