@@ -870,11 +870,12 @@ export const updateTeacherQuiz = onRequest(async (req, res) => {
         throw new Error("QUIZ_HAS_HISTORY");
       }
 
-      for (const doc of oldQuestions.docs) tx.delete(doc.ref);
-      for (const doc of oldKeys.docs) tx.delete(doc.ref);
+      const newQuestionIds = new Set(validated.questions.map(question => question.id));
+      for (const doc of oldQuestions.docs) if (!newQuestionIds.has(doc.id)) tx.delete(doc.ref);
+      for (const doc of oldKeys.docs) if (!newQuestionIds.has(doc.id)) tx.delete(doc.ref);
       for (const question of validated.questions) {
-        tx.create(quizRef.collection("questions").doc(question.id), question.publicData);
-        tx.create(db.collection("answer_keys").doc(quizId).collection("items").doc(question.id), question.privateData || {
+        tx.set(quizRef.collection("questions").doc(question.id), question.publicData);
+        tx.set(db.collection("answer_keys").doc(quizId).collection("items").doc(question.id), {
           answer: question.answer,
           explanation: question.explanation
         });
