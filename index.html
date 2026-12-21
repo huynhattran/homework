@@ -471,13 +471,9 @@
             return (Array.isArray(items) ? items : []).filter(c => !DEFAULT_SAMPLE_CLASS_IDS.has(String(c?.id || '')));
         }
 
-        const DEFAULT_USERS = [
-            { username: 'hocsinh', name: 'Nguyễn Văn An', password: '123456', createdAt: '2026-01-01' }
-        ];
-
-        const DEFAULT_TEACHER_ACCOUNTS = [
-            { username: 'giaovien', name: 'Giáo Viên Quản Lý', password: '123456' }
-        ];
+        // No built-in demo credentials: public deployments must use Firebase Auth accounts.
+        const DEFAULT_USERS = [];
+        const DEFAULT_TEACHER_ACCOUNTS = [];
 
         const DEFAULT_QUIZZES = [
             {
@@ -1548,10 +1544,6 @@
                                 Đăng Nhập Giáo Viên
                             </button>
                         </form>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between">
-                            <span>Tài khoản mẫu trên máy:</span>
-                            <span class="font-mono font-semibold text-slate-700">giaovien / 123456</span>
-                        </div>
                     </div>
                 `;
             }
