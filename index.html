@@ -477,6 +477,11 @@
         }
         const firebaseAuth = firebase.auth();
         const firestoreDb = firebase.firestore();
+        // Emulator wiring is opt-in and only enabled by the automated local E2E harness.
+        if (new URLSearchParams(window.location.search).get('firebaseEmulator') === '1') {
+            firebaseAuth.useEmulator('http://127.0.0.1:9099');
+            firestoreDb.useEmulator('127.0.0.1', 8080);
+        }
         // ================= 1. INITIAL DEFAULT DATA =================
         // Không tạo sẵn lớp mẫu; giáo viên tự tạo lớp theo nhu cầu.
         const DEFAULT_CATEGORIES = [];
