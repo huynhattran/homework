@@ -8,6 +8,7 @@ on:
       - "scripts/**"
       - "firebase.json"
       - "firestore.rules"
+      - "firestore.indexes.json"
       - ".github/workflows/functions-tests.yml"
   push:
     branches:
@@ -17,6 +18,8 @@ on:
       - "index.html"
       - "scripts/**"
       - "firebase.json"
+      - "firestore.rules"
+      - "firestore.indexes.json"
       - ".github/workflows/functions-tests.yml"
 
 permissions:
