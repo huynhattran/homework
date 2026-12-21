@@ -1438,6 +1438,7 @@ export const studentQuizzes = onRequest(async (req, res) => {
       return {
         id: doc.id,
         title: data.title || "",
+        subject: data.subject || "",
         duration: data.duration || null,
         questionCount: data.questionCount || 0,
         updatedAt: data.updatedAt?.toDate?.().toISOString?.() || null
