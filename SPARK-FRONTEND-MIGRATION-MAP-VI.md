@@ -90,3 +90,14 @@ Rà soát thêm các endpoint hiện có trong `functions/index.js` xác nhận:
 - Holding mode vẫn bật; lát code này chưa làm website công khai hoặc đọc/ghi Firebase production.
 
 Rules ứng viên bổ sung allowlist trường cho document lớp và Emulator test từ chối trường thừa như `isAdmin`. Cần CI xác nhận sau commit mới nhất trước khi triển khai lát tiếp theo.
+
+
+## Lát 2: danh sách học sinh của giáo viên
+
+Đã thêm truy vấn hồ sơ học sinh trên Firebase Spark:
+
+- Chỉ truy vấn `users` với đủ bốn điều kiện Rules yêu cầu: `role == student`, `status == active`, `teacherUid == auth.uid`, `createdBy == auth.uid`.
+- Chỉ đưa các trường cần cho giao diện vào state: UID, username, tên hiển thị, classId và createdBy.
+- Không lấy mật khẩu, email hay thông tin xác thực từ hồ sơ.
+- Loader tải lớp và học sinh song song; các chức năng tạo tài khoản, chuyển lớp và chỉnh sửa hồ sơ vẫn bị khóa vì client không được ghi `users`.
+- Không bật giao diện công khai; không thay Rules production. CI cần xác nhận các thay đổi mới.
