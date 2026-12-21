@@ -4224,10 +4224,28 @@
             `;
         }
 
-        function viewPastSubmissionDetail(subId) {
-            const sub = state.submissions.find(s => s.id === subId);
+        async function viewPastSubmissionDetail(subId) {
+            const sub = state.submissions.find(item => item.id === subId);
             if (!sub) return;
-            state.activeSubmission = sub;
+            if (USE_SPARK_CLIENT_CLASS_FLOW && firebaseAuth.currentUser &&
+                (!Array.isArray(sub.questionsSnapshot) || !sub.questionsSnapshot.length)) {
+                try {
+                    const loaded = await getQuizQuestionsFromFirestore(sub.quizId, { includePracticeAnswers: true });
+                    const questionsSnapshot = loaded.questions.map(question => ({
+                        ...question,
+                        answer: loaded.answerKeys[question.id]?.answer || '',
+                        explanation: loaded.answerKeys[question.id]?.explanation || ''
+                    }));
+                    const quizIndex = state.quizzes.findIndex(item => item.id === sub.quizId);
+                    if (quizIndex >= 0) state.quizzes[quizIndex] = { ...state.quizzes[quizIndex], ...loaded.quiz, questions: questionsSnapshot };
+                    state.activeSubmission = { ...sub, questionsSnapshot };
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải chi tiết bài luyện tập.', 'error');
+                    return;
+                }
+            } else {
+                state.activeSubmission = sub;
+            }
             state.activeQuizId = sub.quizId;
             navigateView('quiz_result');
         }
