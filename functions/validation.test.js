@@ -140,37 +140,35 @@ import { validateSubmissionInput } from "./index.js";
 test("normalizes and fills unanswered quiz questions", () => {
   assert.deepEqual(validateSubmissionInput({
     quizId: "quiz_01",
-    answers: { q1: " b " },
-    timeTakenSec: 90
+    answers: { q1: " b " }
   }, ["q1", "q2"]), {
     quizId: "quiz_01",
-    safeAnswers: { q1: "B", q2: "" },
-    timeTakenSec: 90
+    safeAnswers: { q1: "B", q2: "" }
   });
 });
 
 test("rejects unknown question ids and invalid answer values", () => {
   assert.match(validateSubmissionInput({
-    quizId: "quiz_01", answers: { other: "A" }, timeTakenSec: 10
+    quizId: "quiz_01", answers: { other: "A" }
   }, ["q1"]).error, /unknown question/i);
   assert.match(validateSubmissionInput({
-    quizId: "quiz_01", answers: { q1: { answer: "A" } }, timeTakenSec: 10
+    quizId: "quiz_01", answers: { q1: { answer: "A" } }
   }, ["q1"]).error, /string/i);
   assert.match(validateSubmissionInput({
-    quizId: "quiz_01", answers: { q1: "E" }, timeTakenSec: 10
+    quizId: "quiz_01", answers: { q1: "E" }
   }, ["q1"]).error, /empty or A–D/i);
 });
 
 test("rejects malformed time and oversized answer maps", () => {
   assert.equal(validateSubmissionInput({
-    quizId: "quiz_01", answers: {}, timeTakenSec: -1
+    quizId: "quiz_01", answers: null
   }, ["q1"]).error, "Invalid submission");
   assert.equal(validateSubmissionInput({
-    quizId: "quiz_01", answers: {}, timeTakenSec: 86401
+    quizId: "quiz_01", answers: []
   }, ["q1"]).error, "Invalid submission");
   assert.match(validateSubmissionInput({
     quizId: "quiz_01", answers: Object.fromEntries(Array.from({length: 101}, (_, i) => ["q" + i, "A"])),
-    timeTakenSec: 10
+    
   }, Array.from({length: 101}, (_, i) => "q" + i)).error, /Invalid submission/);
 });
 
