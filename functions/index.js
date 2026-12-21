@@ -377,3 +377,61 @@ export const health = onRequest(async (req, res) => {
     return send(res, 503, { ok: false, firebase: "unavailable" });
   }
 });
+
+// Lists only active student profiles created and managed by the signed-in teacher.
+export const teacherStudents = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
+  if (!/^\\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
+  const limit = Number(rawLimit);
+  if (limit < 1 || limit > 100) return send(res, 400, { error: "Limit must be between 1 and 100" });
+
+  const classId = req.query.classId == null ? null : String(req.query.classId).trim();
+  if (classId !== null) {
+    if (!CLASS_ID_PATTERN.test(classId)) return send(res, 400, { error: "Invalid class id" });
+    const classSnap = await db.collection("categories").doc(classId).get();
+    if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+      return send(res, 404, { error: "Class not found" });
+    }
+  }
+
+  try {
+    // Query by teacher ownership, then apply role/status/creator checks before returning data.
+    const snapshot = await db.collection("users")
+      .where("teacherUid", "==", actor.uid)
+      .limit(200)
+      .get();
+    const students = snapshot.docs
+      .map((doc) => ({ uid: doc.id, ...doc.data() }))
+      .filter((student) =>
+        student.role === "student" &&
+        student.status === "active" &&
+        student.createdBy === actor.uid &&
+        (!classId || student.classId === classId)
+      )
+      .slice(0, limit)
+      .map((student) => ({
+        uid: student.uid,
+        username: student.username || "",
+        name: student.name || student.fullName || "",
+        classId: student.classId || null,
+        mustChangePassword: student.mustChangePassword === true
+      }));
+
+    return send(res, 200, {
+      ok: true,
+      students,
+      limit,
+      scanned: snapshot.size,
+      scanCap: 200
+    });
+  } catch (error) {
+    console.error("teacherStudents failed", error);
+    return send(res, 500, { error: "Could not list students" });
+  }
+});
