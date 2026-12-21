@@ -125,3 +125,28 @@ test("browser Firestore access is limited to own profile reads and teacher-owned
   assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)(?!\s*\.(?:doc|where)\s*\()/);
   assert.match(html, /\.collection\(['"]categories['"]\)\s*\n\s*\.where\(['"]ownerUid['"],\s*['"]==['"],\s*authUser\.uid\)/);
 });
+
+
+test("Spark student practice flow reads only assigned published quizzes and stores practice-only results", () => {
+  assert.match(html, /async function startStudentQuizFlow\(quizId\)/);
+  assert.match(html, /getQuizQuestionsFromFirestore\(quizId\, \{ includePracticeAnswers: true \}\)/);
+  assert.match(html, /submitPracticeSubmissionToFirestore\(/);
+  assert.match(html, /practiceOnly: true/);
+  assert.match(html, /Điểm do trình duyệt tự chấm, không phải điểm thi chính thức/);
+});
+
+test("Spark teacher quiz publishing separates unpublished metadata from question and answer-key writes", () => {
+  assert.match(html, /async function createTeacherQuizInFirestore\(quiz\)/);
+  assert.match(html, /published: false, questionCount: normalized\.length/);
+  assert.match(html, /schemaVersion: 2, sparkReady: true/);
+  assert.match(html, /batch\.set\(quizRef\.collection\('questions'\)/);
+  assert.match(html, /collection\('answer_keys'\)/);
+  assert.match(html, /await quizRef\.update\(\{[\s\S]*published: true/);
+  assert.match(html, /Không sửa đề đã xuất bản/);
+});
+
+test("Spark materials are read-only and account provisioning is not offered in the browser UI", () => {
+  assert.match(html, /tài liệu hiện chỉ đọc metadata đã có/);
+  assert.match(html, /Chủ dự án cấp thủ công trong Firebase Console/);
+  assert.match(html, /Chỉ đọc/);
+});
