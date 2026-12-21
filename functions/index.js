@@ -235,6 +235,12 @@ export const createManagedUser = onRequest(async (req, res) => {
       if (!reservation.exists || reservation.data()?.requestId !== requestId) {
         throw new Error("RESERVATION_LOST");
       }
+      if (classId) {
+        const currentClass = await tx.get(db.collection("categories").doc(classId));
+        if (!currentClass.exists || currentClass.data()?.ownerUid !== actor.uid) {
+          throw new Error("CLASS_NOT_OWNED");
+        }
+      }
       tx.create(db.collection("users").doc(uid), profile);
       tx.update(usernameRef, {
         uid,
@@ -268,6 +274,7 @@ export const createManagedUser = onRequest(async (req, res) => {
     if (error.message === "USERNAME_TAKEN" || error.code === "auth/email-already-exists") {
       return send(res, 409, { error: "Username already exists" });
     }
+    if (error.message === "CLASS_NOT_OWNED") return send(res, 409, { error: "Class ownership changed; account was not created" });
     console.error("createManagedUser failed", error);
     return send(res, 500, { error: "Could not create account" });
   }
