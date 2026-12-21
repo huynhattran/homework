@@ -1596,7 +1596,16 @@
 
         // Firebase account provisioning: use a secondary Auth instance so creating a user never signs out the Admin.
         function eduQuizInternalEmail(username) {
-            return String(username || '').trim().toLowerCase() + '@accounts.eduquiz.local';
+            const alias = String(username || '').trim().normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[đĐ]/g, 'd')
+                .toLowerCase()
+                .replace(/[^a-z0-9._-]+/g, '.')
+                .replace(/\.{2,}/g, '.')
+                .replace(/^[._-]+|[._-]+$/g, '')
+                .slice(0, 50);
+            if (!alias) throw new Error('Tên đăng nhập cần có ít nhất một chữ cái hoặc chữ số.');
+            return alias + '@accounts.eduquiz.local';
         }
 
         // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
@@ -1824,13 +1833,17 @@
                 return;
             }
             const role = document.getElementById('managed-account-role')?.value;
-            const username = (document.getElementById('managed-account-username')?.value || '').trim().toLowerCase();
+            const username = (document.getElementById('managed-account-username')?.value || '').trim();
             const name = username;
             const password = document.getElementById('managed-account-password')?.value || '';
             const button = document.getElementById('managed-account-submit');
             const status = document.getElementById('managed-account-status');
-            if (role !== 'teacher' || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8) {
-                if (status) status.textContent = 'Kiểm tra lại thông tin: username 3–30 ký tự a-z, 0-9, dấu chấm, gạch dưới hoặc gạch ngang; mật khẩu tối thiểu 8 ký tự.';
+            if (role !== 'teacher' || !username || username.length > 50 || password.length < 8) {
+                if (status) status.textContent = 'Nhập tên tài khoản (tối đa 50 ký tự) và mật khẩu tối thiểu 8 ký tự.';
+                return;
+            }
+            try { eduQuizInternalEmail(username); } catch (validationError) {
+                if (status) status.textContent = validationError.message;
                 return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo tài khoản…'; }
@@ -1917,7 +1930,7 @@
                     <div><h2 class="font-bold text-slate-800">Cấp tài khoản giáo viên</h2><p class="text-sm text-slate-600 mt-1">Tạo tài khoản ngay trên website bằng tên đăng nhập và mật khẩu. Không cần email thật; Admin vẫn giữ nguyên phiên đăng nhập.</p></div>
                     <form id="admin-create-account-form" onsubmit="createFirebaseManagedAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="text-xs font-bold text-slate-700">Vai trò<select id="managed-account-role" required class="mt-1 w-full border rounded-xl px-3 py-3 text-sm"><option value="teacher">Giáo viên</option></select></label>
-                        <label class="text-xs font-bold text-slate-700">Tên tài khoản (dùng để đăng nhập và hiển thị)<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
+                        <label class="text-xs font-bold text-slate-700">Tên tài khoản (dùng để đăng nhập và hiển thị)<input id="managed-account-username" required maxlength="50" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Nguyễn Văn A"></label>
                         <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 8 ký tự)<input id="managed-account-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
                         <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">Chỉ Admin đang đăng nhập mới được tạo tài khoản giáo viên. Quyền được ghi bằng Firestore Rules giới hạn.</p></div>
                     </form>
