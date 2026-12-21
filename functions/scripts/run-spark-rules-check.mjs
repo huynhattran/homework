@@ -164,7 +164,14 @@ try {
   }));
   await assertSucceeds(setDoc(doc(studentA, "submissions", "practice-a"), {
     studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
-    quizId: "quiz-a", score: 9, userAnswers: { q1: "A" }
+    quizId: "quiz-a", score: 9, userAnswers: { q1: "A" },
+    totalQuestions: 1, submittedAt: new Date(), practiceOnly: true
+  }));
+  await assertFails(setDoc(doc(studentA, "submissions", "practice-extra"), {
+    studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
+    quizId: "quiz-a", score: 9, userAnswers: { q1: "A" },
+    totalQuestions: 1, submittedAt: new Date(), practiceOnly: true,
+    review: [{ correctAnswer: "A" }]
   }));
   await assertFails(setDoc(doc(studentA, "submissions", "practice-b"), {
     studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
