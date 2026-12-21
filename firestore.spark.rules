@@ -148,8 +148,11 @@ service cloud.firestore {
     }
 
     match /submissions/{submissionId} {
-      allow get, list: if (isStudent() && resource.data.studentUid == request.auth.uid)
+      allow get, list: if (isStudent()
+          && resource.data.keys().hasAll(["studentUid"])
+          && resource.data.studentUid == request.auth.uid)
         || (isTeacher()
+          && resource.data.keys().hasAll(["teacherUid", "categoryId"])
           && resource.data.teacherUid == request.auth.uid
           && ownsClass(resource.data.categoryId));
 
