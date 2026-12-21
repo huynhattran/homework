@@ -72,18 +72,18 @@ if (allowStatements.length !== 4) {
 }
 process.stdout.write("Firestore browser access policy: deny-by-default guard OK\n");
 
-const collectionNames = [...source.matchAll(/\\.collection\\s*\\(\\s*['"]([^'"]+)['"]\\s*\\)/g)]
+const collectionNames = [...source.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
   .map(match => match[1]);
 if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories"].includes(name))) {
   throw new Error("Spark-only frontend may access only own users/{uid} profile and scoped teacher categories.");
 }
-if (!/firestoreDb\\.collection\\(\\s*['"]users['"]\\s*\\)\\.doc\\(credential\\.user\\.uid\\)\\.get\\(\\)/.test(source)) {
+if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\(credential\.user\.uid\)\.get\(\)/.test(source)) {
   throw new Error("Expected the signed-in user's own users/{uid} profile read.");
 }
-if (!/firestoreDb\\.collection\\(\\s*['"]categories['"]\\s*\\)\\s*\\n\\s*\\.where\\(\\s*['"]ownerUid['"]\\s*,\\s*['"]==['"]\\s*,\\s*authUser\\.uid\\s*\\)/.test(source)) {
+if (!/firestoreDb\.collection\(\s*['"]categories['"]\s*\)\s*\n\s*\.where\(\s*['"]ownerUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
   throw new Error("Teacher categories must be queried by the authenticated ownerUid.");
 }
-if (/firestoreDb\\.collection\\(\\s*['"](?:quizzes|submissions|answer_keys|usernames)['"]\\s*\\)/.test(source)) {
+if (/firestoreDb\.collection\(\s*['"](?:quizzes|submissions|answer_keys|usernames)['"]\s*\)/.test(source)) {
   throw new Error("Direct Firestore access to protected business collections is not allowed yet.");
 }
 process.stdout.write("Spark-only Firestore frontend access: own-profile reads and owner-scoped class operations only\n");
