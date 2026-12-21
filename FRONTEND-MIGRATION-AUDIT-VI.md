@@ -50,9 +50,9 @@ Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa 
 
 ## Cập nhật API quản lý đề thi
 
-- Backend có manageTeacherQuiz cho giáo viên cập nhật tiêu đề/thời lượng và publish/unpublish đề schema v2 thuộc quyền sở hữu.
-- Không hỗ trợ sửa câu hỏi/answer key qua API metadata và không cho xóa đề; giữ lịch sử attempts/submissions, tránh thao tác phá hủy khi có bài làm đang tồn tại.
-- Endpoint mới chưa nối UI, chưa deploy; cần integration tests cho quyền sở hữu và luồng attempt trước khi bật.
+- Backend có getTeacherQuiz/updateTeacherQuiz để giáo viên đọc và sửa câu hỏi/answer key của đề schema v2 do mình sở hữu khi chưa có attempt/submission.
+- Nội dung và thời lượng bị khóa sau attempt đầu tiên; đề không bị xóa để bảo toàn lịch sử.
+- Frontend editor đã có adapter tải/sửa đề qua API; endpoint chưa deploy và cần integration tests cho quyền sở hữu, lịch sử và race condition.
 
 - Đã thêm frontend transport adapter manageTeacherQuiz để cập nhật tiêu đề/thời lượng và publish/unpublish; adapter chưa được gọi từ màn hình, feature flag vẫn tắt.
 - Đã sửa transaction bắt đầu bài thi để khi phát hiện phiên đã hết hạn, trạng thái expired được commit trước khi trả lỗi 409 (trước đó transaction bị throw nên update trạng thái bị rollback).
