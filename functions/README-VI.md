@@ -130,3 +130,13 @@ Không chạy chế độ `--apply` trong CI hoặc tự động. Chưa có dữ
 - Frontend đã có transport adapters cho hai API này và adapter tạo đề phía giáo viên. Các adapter vẫn chưa nối vào màn hình và feature flags vẫn tắt.
 
 **Phân biệt kết quả cũ và kết quả đã chấm phía máy chủ:** API danh sách kết quả có trường `verifiedByServer`. Chỉ kết quả có `gradingVersion: 1` và `timeTakenSource: "server-attempt-clock"` mới được đánh dấu đã xác minh bởi backend. Kết quả lịch sử được tạo từ luồng client cũ vẫn được giữ lại nhưng không được gắn nhãn đã xác minh.
+
+
+## API quản lý metadata đề thi của giáo viên (mới, chưa nối frontend)
+
+POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng một action:
+- {"action":"update","title":"...","duration":45}: cập nhật tiêu đề/thời lượng (1–300 phút).
+- {"action":"publish"} hoặc {"action":"unpublish"}: thay đổi trạng thái công khai.
+- Chỉ hỗ trợ quiz schema v2 do chính giáo viên sở hữu. API không sửa câu hỏi/answer key; thay đổi nội dung câu hỏi cần quy trình phiên bản riêng.
+- Không hỗ trợ xóa đề: giữ lại lịch sử và tránh race condition với attempt đang được tạo. Đề cũ schema v1 phải được migration trước khi dùng API này.
+- Adapter frontend chưa nối màn hình; chưa deploy và cần Emulator integration tests trước khi bật.
