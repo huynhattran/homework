@@ -32,6 +32,13 @@ try {
   await assertFails(getDoc(doc(teacherDb, "users", "student-a")));
   await assertFails(getDoc(doc(anonymousDb, "users", "teacher-a")));
 
+  // A user may read only their own profile document, never enumerate profiles
+  // or mutate even their own authorization-bearing profile.
+  await assertFails(getDocs(collection(teacherDb, "users")));
+  await assertFails(setDoc(doc(teacherDb, "users", "teacher-a"), { role: "admin" }));
+  await assertFails(setDoc(doc(studentDb, "users", "student-a"), { status: "disabled" }));
+  await assertFails(setDoc(doc(teacherDb, "users", "student-a"), { role: "teacher" }));
+
   for (const db of [teacherDb, studentDb]) {
     await assertFails(setDoc(doc(db, "users", db === teacherDb ? "teacher-a" : "student-a"), { role: "admin" }));
     await assertFails(getDoc(doc(db, "categories", "class-a")));
