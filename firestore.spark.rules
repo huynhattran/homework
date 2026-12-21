@@ -47,8 +47,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/quizzes/$(quizId))
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.published == true
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.schemaVersion == 2
-        && !get(/databases/$(database)/documents/quizzes/$(quizId)).data.keys()
-          .hasAny(["questions", "answer", "correctAnswer", "explanation"])
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.sparkReady == true
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.categoryId == profile().classId
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == profile().teacherUid
         && assignedToClass(profile().classId);
@@ -99,7 +98,7 @@ service cloud.firestore {
       allow get, list: if (isTeacher() && resource.data.teacherUid == request.auth.uid)
         || (resource.data.published == true
           && resource.data.schemaVersion == 2
-          && !resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"])
+          && resource.data.sparkReady == true
           && isStudent()
           && resource.data.categoryId == profile().classId
           && resource.data.teacherUid == profile().teacherUid
@@ -114,6 +113,7 @@ service cloud.firestore {
         && request.resource.data.questionCount > 0
         && request.resource.data.questionCount <= 100
         && request.resource.data.schemaVersion == 2
+        && request.resource.data.sparkReady == true
         && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]);
 
       allow update: if isTeacher()
@@ -121,6 +121,7 @@ service cloud.firestore {
         && request.resource.data.teacherUid == resource.data.teacherUid
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.categoryId == resource.data.categoryId
+        && request.resource.data.sparkReady == resource.data.sparkReady
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["title", "duration", "published", "updatedAt", "questionCount", "subject", "shuffleQuestions", "shuffleOptions"])
         && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]);
