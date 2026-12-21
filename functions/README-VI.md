@@ -86,3 +86,39 @@ Các endpoint chưa được deploy và frontend chưa gọi chúng. Không mở
 - Chỉ trả kết quả của đề do giáo viên hiện tại sở hữu: thông tin học sinh, điểm, số câu đúng/sai, thời gian làm bài, thời điểm nộp và cờ đúng/sai theo từng câu. Không trả answer key, lời giải hay nội dung xác thực.
 - Truy vấn kết hợp nhiều bộ lọc có thể cần composite index Firestore. Tạo index theo link gợi ý trong lỗi Firestore khi triển khai; không nới Rules để né lỗi index.
 - Endpoint chưa deploy và chưa nối giao diện. Cần Emulator integration tests cho truy cập chéo giáo viên/lớp/đề/học sinh và kiểm tra phân trang trước production.
+
+## Kiểm thử Firestore Rules bằng Emulator
+
+Đã bổ sung test Emulator cho Rules hiện tại. Test xác nhận người dùng chỉ đọc được hồ sơ của chính mình; không thể đọc hồ sơ người khác, ghi hồ sơ, hoặc truy cập lớp, đề, câu hỏi, answer key và submissions trực tiếp từ client.
+
+Chạy tại thư mục gốc repository sau khi cài dependencies trong `functions`:
+
+```bash
+npm install --prefix functions
+npm run test:rules --prefix functions
+```
+
+CI chạy cùng test với Firestore Emulator. Đây là kiểm tra cấu hình deny-by-default hiện tại, **không phải** bộ Rules production hoàn chỉnh; các luồng ứng dụng phải đi qua Cloud Functions cho tới khi có ma trận quyền mới được kiểm thử.
+
+## Công cụ chuyển đề cũ sang schema v2
+
+Đã thêm `functions/scripts/migrate-legacy-quizzes.mjs`. Công cụ:
+- Mặc định chỉ dry-run; cần chỉ định rõ project `eduquiz-bef6d`.
+- Chỉ nhận đề có metadata, chủ sở hữu, lớp, thời lượng, trạng thái công khai và toàn bộ đáp án A–D hợp lệ.
+- Tạo bản sao nguyên trạng vào collection `_migration_backups`, tách câu hỏi công khai vào `quizzes/{id}/questions` và đáp án/lời giải vào `answer_keys/{id}/items`.
+- Xóa mảng câu hỏi nhúng khỏi document đề trong cùng một batch nguyên tử với backup và dữ liệu mới.
+- Bỏ qua dữ liệu không hợp lệ hoặc đã chuyển đổi; không tự đoán dữ liệu bị thiếu.
+
+Chạy dry-run (chỉ đọc dữ liệu):
+
+```bash
+node functions/scripts/migrate-legacy-quizzes.mjs --project=eduquiz-bef6d
+```
+
+Chế độ ghi dữ liệu cần hai cờ khớp chính xác; chỉ chủ dự án/người được ủy quyền thực hiện sau khi đã backup và duyệt báo cáo dry-run:
+
+```bash
+node functions/scripts/migrate-legacy-quizzes.mjs --project=eduquiz-bef6d --apply --confirm-project=eduquiz-bef6d
+```
+
+Không chạy chế độ `--apply` trong CI hoặc tự động. Chưa có dữ liệu Firebase nào được đọc hoặc thay đổi trong quá trình phát triển công cụ này.
