@@ -1,6 +1,6 @@
 # Firebase Cloud Functions — EduQuiz Pro
 
-Đây là backend nền tảng để thay thế các thao tác cấp tài khoản chạy trực tiếp trên trình duyệt. Backend dùng Firebase Admin SDK; mọi quyền được kiểm tra ở máy chủ. Không có service-account JSON trong repository.
+Đây là backend Firebase Functions v2 cho cấp tài khoản, quản lý lớp/học sinh và luồng đề thi/chấm điểm. Backend dùng Firebase Admin SDK; mọi quyền được kiểm tra ở máy chủ. Không có service-account JSON trong repository.
 
 ## Functions
 
@@ -34,7 +34,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Endpoint tạo tài khoản hiện kiểm tra role, lớp và username reservation; chưa có rate limiting theo người dùng/IP, Firebase App Check, luồng đổi mật khẩu bắt buộc, hoặc kiểm thử tích hợp Emulator.
 - Chỉ cho phép origin GitHub Pages của repository và localhost phục vụ kiểm thử; nếu dùng domain riêng, thêm origin chính xác vào allowlist.
 - Frontend đã chuẩn bị adapter cho cả hai luồng cấp tài khoản (Admin tạo giáo viên; giáo viên tạo học sinh), đồng bộ mức mật khẩu tối thiểu 8 ký tự và kiểm tra cú pháp JavaScript trong CI. Cờ `USE_SERVER_ACCOUNT_PROVISIONING` đang tắt; khi tắt, frontend vẫn dùng luồng Firebase Auth cũ để duy trì tương thích. Không bật cờ hoặc gỡ luồng cũ trước khi deploy và smoke-test backend.
-- Đây chưa phải backend hoàn chỉnh cho quản lý lớp, đề thi, đáp án, nộp bài, chấm điểm và tài liệu. Không mở quyền Firestore công khai để làm giao diện hoạt động.
+- Backend đã có API nền tảng cho quản lý lớp, danh sách học sinh, tạo đề, phân phối câu hỏi, phiên thi và chấm điểm. Tuy nhiên các API quản lý lớp/học sinh/đề thi vẫn chưa được nối vào giao diện thực tế; frontend chỉ mới có transport adapter cho API thi và adapter này đang tắt. Không mở quyền Firestore công khai để làm giao diện hoạt động.
 
 
 
@@ -47,7 +47,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - `POST /submitStudentQuiz`: nhận `quizId`, `attemptId` và `answers`. Backend tự đọc answer key, tính điểm theo thang 10 và ghi kết quả. Điểm và thời gian do trình duyệt gửi lên không được sử dụng. Mỗi câu trả lời phải là chuỗi rỗng hoặc A–D; câu hỏi lạ và kiểu dữ liệu không hợp lệ bị từ chối. Phiên hết hạn hoặc đã nộp bị từ chối; transaction nguyên tử đánh dấu phiên đã nộp để chặn nộp trùng.
 - Kết quả trả về sau khi nộp có thông tin đúng/sai từng câu; answer key không được trả trước khi nộp.
 
-**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; mỗi học sinh chỉ có một phiên cho mỗi đề (không hỗ trợ thi lại trong phiên bản này); chưa có rate limiting/App Check hoặc Emulator integration tests. Backend đã xác thực thời lượng theo phiên và chặn nộp trùng cho cùng một phiên, nhưng chưa giới hạn số phiên mà học sinh có thể tạo. Cần chốt chính sách số lần làm trước khi mở cho người dùng. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
+**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; mỗi học sinh chỉ có một phiên cho mỗi đề (không hỗ trợ thi lại trong phiên bản này); chưa có rate limiting/App Check hoặc Emulator integration tests. Backend xác thực thời lượng theo phiên và chặn nộp trùng; mỗi học sinh chỉ có một phiên cho mỗi đề và phiên đang chạy có thể được tiếp tục sau khi tải lại. Hiện chưa hỗ trợ thi lại sau khi nộp hoặc hết hạn. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
 
 ## API danh sách học sinh (mới, chưa nối frontend)
 
