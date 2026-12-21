@@ -1098,6 +1098,7 @@ export const studentSubmissions = onRequest(async (req, res) => {
         id: doc.id,
         quizId: data.quizId || null,
         quizTitle: data.quizTitle || "",
+        username: data.username || "",
         score: typeof data.score === "number" ? data.score : null,
         correctCount: Number(data.correctCount || 0),
         wrongCount: Number(data.wrongCount || 0),
