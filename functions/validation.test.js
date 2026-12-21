@@ -237,3 +237,9 @@ test("teacher quiz content APIs are exported", async () => {
   assert.equal(typeof mod.getTeacherQuiz, "function");
   assert.equal(typeof mod.updateTeacherQuiz, "function");
 });
+
+
+test("password change completion endpoint is exported", async () => {
+  const mod = await import("./index.js");
+  assert.equal(typeof mod.completePasswordChange, "function");
+});
