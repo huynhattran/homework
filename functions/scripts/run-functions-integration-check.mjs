@@ -5,8 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { initializeApp as initializeClientApp, deleteApp as deleteClientApp } from "firebase/app";
 import {
   initializeAuth, connectAuthEmulator, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, reauthenticateWithCredential, EmailAuthProvider,
-  updatePassword
+  signInWithEmailAndPassword, reauthenticateWithCredential, EmailAuthProvider
 } from "firebase/auth";
 
 const PROJECT = "demo-eduquiz";
@@ -246,8 +245,8 @@ async function main() {
   await reauthenticateWithCredential(managedUser, passwordCredential);
   await updatePassword(managedUser, newPassword);
   const passwordToken = await managedUser.getIdToken(true);
-  const passwordStatus = await requestApi("completePasswordChange", passwordToken, {
-    method: "POST", body: { confirmed: true }
+  const passwordStatus = await requestApi("changeOwnPassword", passwordToken, {
+    method: "POST", body: { newPassword }
   });
   assert.equal(passwordStatus.status, 200);
   const updatedProfile = await db.collection("users").doc(createManaged.data.user.uid).get();
