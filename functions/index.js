@@ -825,7 +825,14 @@ export const getTeacherQuiz = onRequest(async (req, res) => {
     }
     const quiz = quizSnap.data();
     if (quiz.schemaVersion !== 2) return send(res, 409, { error: "Legacy quiz must be migrated first" });
+    const classSnap = await db.collection("categories").doc(String(quiz.categoryId || "")).get();
+    if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+      return send(res, 404, { error: "Quiz class not found" });
+    }
     const questionsSnap = await quizRef.collection("questions").orderBy("order").limit(100).get();
+    if (questionsSnap.empty || questionsSnap.size !== quiz.questionCount) {
+      return send(res, 409, { error: "Quiz question data is incomplete" });
+    }
     const keyRefs = questionsSnap.docs.map(doc =>
       db.collection("answer_keys").doc(quizId).collection("items").doc(doc.id)
     );
