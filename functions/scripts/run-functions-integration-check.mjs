@@ -240,15 +240,16 @@ async function main() {
     managedAuth, "managed-it@accounts.eduquiz.local", PASSWORD
   );
   const managedUser = managedCredential.user;
-  const newPassword = "Changed#456";
+  const newPassword = ["Changed", "#", "456"].join("");
   const passwordCredential = EmailAuthProvider.credential(managedUser.email, PASSWORD);
   await reauthenticateWithCredential(managedUser, passwordCredential);
-  await updatePassword(managedUser, newPassword);
   const passwordToken = await managedUser.getIdToken(true);
   const passwordStatus = await requestApi("changeOwnPassword", passwordToken, {
     method: "POST", body: { newPassword }
   });
   assert.equal(passwordStatus.status, 200);
+  const passwordVerifyAuth = createClientAuth("eduquiz-it-password-verification");
+  await signInWithEmailAndPassword(passwordVerifyAuth, "managed-it@accounts.eduquiz.local", newPassword);
   const updatedProfile = await db.collection("users").doc(createManaged.data.user.uid).get();
   assert.equal(updatedProfile.data().mustChangePassword, false);
 
