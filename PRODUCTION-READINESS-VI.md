@@ -76,3 +76,9 @@ Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo vi
 5. Chạy migration dry-run trên project thật, kiểm tra báo cáo và backup; chỉ chủ dự án được phép quyết định chạy apply.
 6. Xác minh Firestore region, thiết lập billing an toàn bởi chủ dự án/người lớn có trách nhiệm, deploy Functions và smoke-test.
 7. Chỉ sau đó mới bật GitHub Pages; PR #1 và PR #2 hiện vẫn draft và chưa merge.
+
+
+## Cập nhật quản lý đề thi
+
+- Đã bổ sung manageTeacherQuiz: giáo viên chỉ cập nhật metadata và publish/unpublish đề schema v2 do mình sở hữu.
+- Không cho sửa câu hỏi/answer key qua endpoint metadata; không cho xóa đề để tránh mất lịch sử và race condition với attempt đang được tạo. Endpoint chưa nối UI/deploy và cần kiểm thử tích hợp.
