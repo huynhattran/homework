@@ -761,6 +761,13 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
         return { action: "updated", quizId, title: validated.title, duration: validated.duration };
       }
       const published = validated.action === "publish";
+      if (!published) {
+        const activeAttempts = await tx.get(db.collection("quiz_attempts")
+          .where("quizId", "==", quizId)
+          .where("status", "==", "in_progress")
+          .limit(1));
+        if (!activeAttempts.empty) throw new Error("QUIZ_HAS_ACTIVE_ATTEMPTS");
+      }
       tx.update(quizRef, { published, updatedAt: FieldValue.serverTimestamp() });
       return { action: published ? "published" : "unpublished", quizId, published };
     });
@@ -769,6 +776,7 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
     if (error.message === "QUIZ_NOT_OWNED") return send(res, 404, { error: "Quiz not found" });
     if (error.message === "LEGACY_QUIZ_UNSUPPORTED") return send(res, 409, { error: "Legacy quiz must be migrated before it can be managed here" });
     if (error.message === "QUIZ_HAS_ATTEMPTS") return send(res, 409, { error: "Quiz duration cannot change after a student has started an attempt" });
+    if (error.message === "QUIZ_HAS_ACTIVE_ATTEMPTS") return send(res, 409, { error: "Quiz cannot be unpublished while a student attempt is still in progress" });
     console.error("manageTeacherQuiz failed", error);
     return send(res, 500, { error: "Could not manage quiz" });
   }
