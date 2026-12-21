@@ -137,7 +137,14 @@ service cloud.firestore {
     }
 
     match /answer_keys/{quizId}/items/{questionId} {
-      allow read, write: if false;
+      // Practice-only trade-off: assigned students can retrieve keys; answers are not confidential.
+      allow get, list: if (isTeacher()
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid)
+        || quizForStudent(quizId);
+      allow create, update: if isTeacher()
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid
+        && request.resource.data.answer in ["A", "B", "C", "D"];
+      allow delete: if false;
     }
 
     match /submissions/{submissionId} {
