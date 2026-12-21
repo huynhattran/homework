@@ -86,7 +86,8 @@ service cloud.firestore {
         && request.resource.data.role == "teacher"
         && request.resource.data.status == "active"
         && request.resource.data.username is string
-        && request.resource.data.username.matches("^[a-z0-9._-]{3,30}$")
+        && request.resource.data.username.size() > 0
+        && request.resource.data.username.size() <= 50
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80;
