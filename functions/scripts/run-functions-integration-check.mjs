@@ -360,8 +360,21 @@ async function main() {
   assert.equal(teacherResults.data.submissions[0].verifiedByServer, true);
   assert.equal(teacherResults.data.submissions[0].review[0].correctAnswer, "B");
 
+  // A row that claims this student but references a quiz outside the
+  // student's assigned teacher/class must not appear in personal results.
+  await db.collection("submissions").doc("forged-student-submission-it").set({
+    quizId: "missing-foreign-quiz-it",
+    quizTitle: "Foreign quiz",
+    categoryId: "class-it",
+    teacherUid: teacher.uid,
+    studentUid: student.uid,
+    score: 10,
+    submittedAt: new Date(Date.now() + 3000)
+  });
   const studentResults = await requestApi("studentSubmissions", student.token);
   assert.equal(studentResults.status, 200);
+  assert.equal(studentResults.data.submissions.length, 1);
+  assert.equal(studentResults.data.submissions.some(item => item.id === "forged-student-submission-it"), false);
   assert.equal(studentResults.data.submissions[0].verifiedByServer, true);
   assert.equal(studentResults.data.submissions[0].questionsSnapshot.length, 1);
 
