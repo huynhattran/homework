@@ -160,6 +160,14 @@ service cloud.firestore {
       // Client-computed scores are accepted only as practice data. Students
       // can create their own immutable submissions, never write for others.
       allow create: if isStudent()
+        && request.resource.data.keys().hasOnly([
+          "quizId", "categoryId", "teacherUid", "studentUid",
+          "score", "userAnswers", "totalQuestions", "submittedAt", "practiceOnly"
+        ])
+        && request.resource.data.keys().hasAll([
+          "quizId", "categoryId", "teacherUid", "studentUid",
+          "score", "userAnswers", "totalQuestions", "submittedAt", "practiceOnly"
+        ])
         && request.resource.data.studentUid == request.auth.uid
         && request.resource.data.teacherUid == profile().teacherUid
         && request.resource.data.categoryId == profile().classId
@@ -167,7 +175,11 @@ service cloud.firestore {
         && request.resource.data.userAnswers is map
         && request.resource.data.score is number
         && request.resource.data.score >= 0
-        && request.resource.data.score <= 10;
+        && request.resource.data.score <= 10
+        && request.resource.data.totalQuestions is int
+        && request.resource.data.totalQuestions >= 1
+        && request.resource.data.totalQuestions <= 100
+        && request.resource.data.practiceOnly == true;
       allow update, delete: if false;
     }
 
