@@ -96,6 +96,20 @@ try {
   await assertFails(getDoc(doc(studentA, "categories", "class-b")));
   await assertFails(getDoc(doc(anon, "categories", "class-a")));
 
+  // Collection queries must carry constraints that match the Rules.
+  await assertSucceeds(getDocs(query(collection(teacherA, "categories"),
+    where("ownerUid", "==", "teacher-a"))));
+  await assertFails(getDocs(collection(teacherA, "categories")));
+  await assertSucceeds(getDocs(query(collection(teacherA, "quizzes"),
+    where("teacherUid", "==", "teacher-a"))));
+  await assertSucceeds(getDocs(query(collection(studentA, "quizzes"),
+    where("published", "==", true), where("schemaVersion", "==", 2),
+    where("categoryId", "==", "class-a"), where("teacherUid", "==", "teacher-a"))));
+  await assertSucceeds(getDocs(query(collection(studentA, "submissions"),
+    where("studentUid", "==", "student-a"))));
+  await assertSucceeds(getDocs(query(collection(teacherA, "submissions"),
+    where("teacherUid", "==", "teacher-a"))));
+
   // Quiz and public question boundary; answer keys are practice-only and class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a")));
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-b")));
