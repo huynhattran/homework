@@ -73,7 +73,7 @@ async function enforceRequestProtection(req, uid) {
     createManagedUser: 8,
     startStudentQuiz: 8,
     submitStudentQuiz: 8,
-    completePasswordChange: 5
+    changeOwnPassword: 5
   };
   const maximum = limits[endpoint] || 90;
   const bucketId = encodeURIComponent(uid) + "__" + endpoint;
@@ -108,7 +108,7 @@ async function requireActor(req, allowedRoles) {
       return { error: "Insufficient role", status: 403 };
     }
     await enforceRequestProtection(req, decoded.uid);
-    return { uid: decoded.uid, profile };
+    return { uid: decoded.uid, profile, authTime: decoded.auth_time };
   } catch (error) {
     if (error.message === "RATE_LIMITED") return { error: "Too many requests. Please try again shortly.", status: 429 };
     if (error.message === "APP_CHECK_REQUIRED") return { error: "App Check verification is required", status: 403 };
@@ -379,23 +379,33 @@ async function handleTeacherClasses(req, res) {
   }
 }
 
-export const completePasswordChange = onRequest(async (req, res) => {
+export const changeOwnPassword = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
   const input = parseJson(req, res);
   if (!input) return;
-  if (input.confirmed !== true) return send(res, 400, { error: "Password change confirmation is required" });
   const actor = await requireActor(req, ["admin", "teacher", "student"]);
   if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const newPassword = String(input.newPassword ?? "");
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    return send(res, 400, { error: "Password must be between 8 and 128 characters" });
+  }
+  const authAgeSeconds = Math.floor(Date.now() / 1000) - Number(actor.authTime || 0);
+  if (!Number.isFinite(authAgeSeconds) || authAgeSeconds < 0 || authAgeSeconds > 300) {
+    return send(res, 401, { error: "Please reauthenticate before changing your password" });
+  }
+
   try {
+    await auth.updateUser(actor.uid, { password: newPassword });
     await db.collection("users").doc(actor.uid).update({
       mustChangePassword: false,
       passwordChangedAt: FieldValue.serverTimestamp()
     });
     return send(res, 200, { ok: true, mustChangePassword: false });
   } catch (error) {
-    console.error("completePasswordChange failed", error);
-    return send(res, 500, { error: "Could not update password status" });
+    console.error("changeOwnPassword failed", error);
+    return send(res, 500, { error: "Could not change password" });
   }
 });
 
