@@ -60,6 +60,19 @@ function parseJson(req, res) {
   return input;
 }
 
+export function normalizeRateLimitEndpoint(value) {
+  return String(value || "api").replace(/[^a-zA-Z0-9]/g, "").toLowerCase().slice(0, 80) || "api";
+}
+
+export function getEndpointRateLimit(endpoint) {
+  const limits = {
+    createmanageduser: 8,
+    startstudentquiz: 8,
+    submitstudentquiz: 8,
+    changeownpassword: 5
+  };
+  return limits[normalizeRateLimitEndpoint(endpoint)] || 90;
+}
 async function enforceRequestProtection(req, uid) {
   if (process.env.ENFORCE_APP_CHECK === "true") {
     const appCheckToken = req.get("X-Firebase-AppCheck") || "";
@@ -68,18 +81,9 @@ async function enforceRequestProtection(req, uid) {
   }
 
   // Cloud Run service names may be normalized to lowercase.
-  const endpoint = String(process.env.K_SERVICE || req.get("host") || req.path || "api")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .toLowerCase()
-    .slice(0, 80) || "api";
+  const endpoint = normalizeRateLimitEndpoint(process.env.K_SERVICE || req.get("host") || req.path || "api");
   const windowKey = Math.floor(Date.now() / 60000);
-  const limits = {
-    createmanageduser: 8,
-    startstudentquiz: 8,
-    submitstudentquiz: 8,
-    changeownpassword: 5
-  };
-  const maximum = limits[endpoint] || 90;
+  const maximum = getEndpointRateLimit(endpoint);
   const bucketId = encodeURIComponent(uid) + "__" + endpoint;
   const bucketRef = db.collection("_rate_limits").doc(bucketId);
   await db.runTransaction(async (tx) => {
