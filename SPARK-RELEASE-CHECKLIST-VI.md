@@ -43,7 +43,7 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 - Workflow chỉ tự chạy khi có push vào nhánh `main`; cũng có `workflow_dispatch` để chạy thủ công. PR chưa được hợp nhất nên workflow chưa phát hành website.
 - Firebase web config trong `index.html` đang trỏ đúng project ID `eduquiz-bef6d`. Web API key là cấu hình client công khai, không phải service-account/private key; không dùng nó làm cơ chế bảo mật.
 - App Check site key hiện để trống và App Check chưa được kích hoạt. Không bật một provider có thể phát sinh chi phí khi chưa xác nhận giới hạn miễn phí và cấu hình provider.
-- Trước khi thử đăng nhập trên tên miền Pages, chủ dự án cần vào Firebase Console của `eduquiz-bef6d`: bật Authentication provider Email/Password nếu chưa bật; thêm `huynhattran.github.io` vào Authorized domains; và tạo tài khoản thử nghiệm cùng hồ sơ role/status tương ứng bằng dữ liệu giả.
+- Chủ dự án xác nhận đã hoàn thành các mục Firebase Console: bật Authentication provider Email/Password, thêm `huynhattran.github.io` vào Authorized domains và tạo tài khoản thử nghiệm giáo viên/học sinh. Đây là xác nhận của chủ dự án, chưa được trợ lý xác minh độc lập qua Firebase Console/API. Không yêu cầu hoặc lưu mật khẩu.
 - Cấu hình Pages source phải là GitHub Actions trong Settings → Pages. Quyền này thuộc cài đặt repository; không thể xác nhận hoặc thay đổi chỉ bằng commit mã nguồn.
 - Chỉ mục Firestore trong `firestore.indexes.json` đã có trong repository nhưng chưa được triển khai lên Firebase project. Không deploy indexes hoặc candidate Rules production trước khi có project thử nghiệm và kiểm thử luồng đăng nhập/dữ liệu đầy đủ.
 
@@ -64,4 +64,4 @@ Không gửi mật khẩu, mã xác thực, service-account key hoặc thông ti
 
 ## Trạng thái phát hành hiện tại
 
-**Chưa phát hành.** CI trên commit hiện tại đã đạt, nhưng kiểm thử trình duyệt mới chỉ xác nhận holding screen. Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi cấu hình Firebase Console, kiểm thử E2E với tài khoản giả và xác minh Rules/queries trên project thử nghiệm hoàn tất.
+**Chưa phát hành.** CI trên commit hiện tại đã đạt, nhưng kiểm thử trình duyệt mới chỉ xác nhận holding screen. Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi kiểm thử E2E với tài khoản giả và xác minh Rules/queries trên project thử nghiệm hoàn tất. Cấu hình Firebase Console và tài khoản thử nghiệm đã được chủ dự án xác nhận hoàn thành, nhưng chưa có xác minh độc lập.
