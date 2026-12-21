@@ -82,3 +82,12 @@ Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo vi
 
 - Đã bổ sung manageTeacherQuiz: giáo viên chỉ cập nhật metadata và publish/unpublish đề schema v2 do mình sở hữu.
 - Không cho sửa câu hỏi/answer key qua endpoint metadata; không cho xóa đề để tránh mất lịch sử và race condition với attempt đang được tạo. Endpoint chưa nối UI/deploy và cần kiểm thử tích hợp.
+
+
+## Cập nhật tích hợp backend
+
+- Frontend có nhánh tích hợp server-backed data cho dashboard giáo viên/học sinh, CRUD lớp, chuyển học sinh, tạo đề, attempt server-clock, nộp bài và xem kết quả. Các feature flag vẫn tắt; chưa được coi là migration hoàn chỉnh.
+- Bài thi server giữ nguyên nhãn lựa chọn A–D khi gửi lên backend để bảo đảm đáp án được chấm chính xác; không gửi điểm hoặc thời gian do client tự tính.
+- Backend đã thêm giới hạn tốc độ theo người dùng/endpoint; App Check có thể enforce qua biến môi trường nhưng chưa bật vì frontend chưa cấu hình provider.
+- Attempt được tạo cùng transaction kiểm tra trạng thái công khai của đề; học sinh đang làm vẫn được tiếp tục/nộp khi đề bị ẩn. Thời lượng bị khóa sau khi có attempt đầu tiên.
+- Kết quả lưu snapshot câu hỏi và review chấm máy chủ, giúp xem lại trên thiết bị khác mà không phải công khai answer key trước khi nộp.
