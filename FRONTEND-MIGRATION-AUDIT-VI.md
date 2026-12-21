@@ -65,3 +65,5 @@ Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa 
 - Kết quả server có snapshot câu hỏi và đáp án đúng sau khi nộp để trang xem lại hoạt động trên cả thiết bị khác.
 - USE_SERVER_DATA_FLOW, USE_SERVER_QUIZ_FLOW và USE_SERVER_ACCOUNT_PROVISIONING vẫn tắt vì Functions chưa deploy và dữ liệu hiện tại chưa được migration/kiểm thử trên project thật. Không bật cờ trước khi hoàn thành deploy + smoke test.
 - API có rate limiting. App Check đã có chế độ enforce tùy chọn qua ENFORCE_APP_CHECK=true, nhưng chưa bật vì cần cấu hình App Check provider trong frontend.
+
+- Đã bổ sung luồng đổi mật khẩu Firebase: reauthenticateWithCredential, updatePassword và xác nhận hoàn tất qua Functions; tài khoản mới có cờ yêu cầu đổi mật khẩu lần đầu.
