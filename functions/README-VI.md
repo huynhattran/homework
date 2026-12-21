@@ -151,3 +151,11 @@ POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng m
 - startStudentQuiz đọc đề và attempt trong cùng transaction, chỉ tạo attempt mới khi đề đang công khai; attempt đã bắt đầu vẫn có thể tiếp tục sau khi giáo viên ẩn đề. submitStudentQuiz cho phép hoàn tất attempt hợp lệ dù đề vừa bị ẩn.
 - Thời lượng đề được khóa sau khi học sinh đầu tiên bắt đầu attempt; thay đổi tiêu đề và trạng thái công khai vẫn được phép.
 - Kết quả chấm máy chủ lưu snapshot câu hỏi và chỉ trả đáp án đúng cùng review sau khi bài đã nộp; API kết quả chỉ trả các submission thuộc người dùng/giáo viên đã xác thực.
+
+
+## Đổi mật khẩu lần đầu
+
+- Tài khoản được tạo qua createManagedUser có cờ mustChangePassword=true.
+- Frontend yêu cầu người dùng đăng nhập lại mật khẩu hiện tại, xác thực lại Firebase Auth, gọi updatePassword và sau đó gọi POST /completePasswordChange để xóa cờ nhắc đổi mật khẩu.
+- Endpoint chỉ cho người dùng đang đăng nhập tự cập nhật cờ hồ sơ của chính mình; request được xác thực bằng ID token và rate limit.
+- Không dùng mật khẩu lưu trong localStorage. Không bật cấp tài khoản server trước khi Functions đã deploy và luồng đổi mật khẩu đã smoke-test.
