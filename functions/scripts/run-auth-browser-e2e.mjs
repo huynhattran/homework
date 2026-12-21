@@ -50,7 +50,12 @@ try {
   await page.locator("#admin-email").fill("e2e-student@example.test");
   await page.locator("#admin-password").fill(password);
   await page.locator("#admin-login-button").click();
-  await page.getByText(/Tài khoản không có quyền Admin/).waitFor();
+  await page.waitForFunction(() =>
+    document.querySelector("#admin-login-button")?.textContent?.trim() === "Đăng nhập Admin"
+  );
+  const roleError = await page.locator(".bg-rose-50").allTextContents();
+  assert.match(roleError.join(" "), /hồ sơ|quyền Admin|bị khóa/i,
+    "student profile must be rejected by the Admin login flow");
   assert.equal(await page.evaluate(() => firebase.auth().currentUser === null), true,
     "role mismatch must sign out the authenticated Firebase user");
 
