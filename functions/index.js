@@ -75,7 +75,7 @@ async function enforceRequestProtection(req, uid) {
     submitStudentQuiz: 8
   };
   const maximum = limits[endpoint] || 90;
-  const bucketId = encodeURIComponent(uid) + "__" + endpoint + "__" + windowKey;
+  const bucketId = encodeURIComponent(uid) + "__" + endpoint;
   const bucketRef = db.collection("_rate_limits").doc(bucketId);
   await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(bucketRef);
