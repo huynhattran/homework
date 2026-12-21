@@ -12,7 +12,7 @@
     "test:functions": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only auth,firestore,functions --project demo-eduquiz \"node functions/scripts/run-functions-integration-check.mjs\"",
     "test:spark-rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz-spark-rules \"node functions/scripts/run-spark-rules-check.mjs\"",
     "test:browser": "node scripts/run-browser-smoke.mjs",
-    "test:browser:e2e": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only auth,firestore --project demo-eduquiz \"node functions/scripts/run-auth-browser-e2e.mjs\""
+    "test:browser:e2e": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only auth,firestore --project eduquiz-bef6d \"node functions/scripts/run-auth-browser-e2e.mjs\""
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
