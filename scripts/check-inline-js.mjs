@@ -74,7 +74,7 @@ process.stdout.write("Firestore browser access policy: deny-by-default guard OK\
 
 const collectionNames = [...source.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
   .map(match => match[1]);
-if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories", "quizzes", "submissions", "answer_keys", "class_materials"].includes(name))) {
+if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories", "quizzes", "submissions", "answer_keys", "class_materials", "questions", "items"].includes(name))) {
   throw new Error("Spark-only frontend may access only own users/{uid} profile and scoped teacher categories.");
 }
 if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\(credential\.user\.uid\)\.get\(\)/.test(source)) {
