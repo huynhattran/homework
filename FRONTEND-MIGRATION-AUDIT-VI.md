@@ -46,3 +46,10 @@ Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa 
 - Đã sửa phân trang roster để không bỏ sót học sinh khi một trang có nhiều hơn giới hạn trả về.
 
 - Backend bổ sung API danh sách đề đã xuất bản trong đúng lớp học sinh và API kết quả cá nhân chỉ truy vấn UID đang đăng nhập. Frontend có adapter cho hai API này và adapter tạo đề giáo viên; chưa nối UI/không bật cờ.
+
+
+## Cập nhật API quản lý đề thi
+
+- Backend có manageTeacherQuiz cho giáo viên cập nhật tiêu đề/thời lượng và publish/unpublish đề schema v2 thuộc quyền sở hữu.
+- Không hỗ trợ sửa câu hỏi/answer key qua API metadata và không cho xóa đề; giữ lịch sử attempts/submissions, tránh thao tác phá hủy khi có bài làm đang tồn tại.
+- Endpoint mới chưa nối UI, chưa deploy; cần integration tests cho quyền sở hữu và luồng attempt trước khi bật.
