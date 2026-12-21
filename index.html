@@ -1766,6 +1766,25 @@
             });
         }
 
+        async function getTeacherClassesViaFunction() {
+            return callQuizFunction('teacherClasses', { method: 'GET' });
+        }
+
+        async function manageTeacherClassViaFunction(action, details = {}) {
+            if (!['create', 'update', 'delete'].includes(action)) {
+                throw new Error('Thao tác lớp học không hợp lệ.');
+            }
+            return callQuizFunction('teacherClasses', {
+                body: { action, ...details }
+            });
+        }
+
+        async function moveStudentToClassViaFunction(studentUid, classId) {
+            return callQuizFunction('moveStudentToClass', {
+                body: { studentUid, classId }
+            });
+        }
+
         async function getTeacherQuizzesViaFunction({ classId = null, limit = 50, cursor = null } = {}) {
             return callQuizFunction('teacherQuizzes', {
                 method: 'GET',
