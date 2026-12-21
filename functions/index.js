@@ -995,7 +995,7 @@ export const teacherSubmissions = onRequest(async (req, res) => {
         timeTakenSec: Number(data.timeTakenSec || 0),
         gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
         verifiedByServer: isServerVerifiedSubmission(data),
-        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
+        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || (typeof data.submittedAt === "string" ? data.submittedAt : null),
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
           selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
@@ -1106,7 +1106,7 @@ export const studentSubmissions = onRequest(async (req, res) => {
         timeTakenSec: Number(data.timeTakenSec || 0),
         gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
         verifiedByServer: isServerVerifiedSubmission(data),
-        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
+        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || (typeof data.submittedAt === "string" ? data.submittedAt : null),
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
           selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
