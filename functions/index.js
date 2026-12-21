@@ -957,6 +957,16 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
         timeTakenSec: serverElapsedSec,
         timeTakenSource: "server-attempt-clock",
         userAnswers: submittedAnswers,
+        questionsSnapshot: questionsSnap.docs.map((doc) => {
+          const q = doc.data();
+          return {
+            id: doc.id,
+            text: q.text || q.question || "",
+            options: q.options || {},
+            image: q.image || null,
+            order: q.order || 0
+          };
+        }),
         review,
         submittedAt: FieldValue.serverTimestamp(),
         gradingVersion: 1
@@ -1077,10 +1087,22 @@ export const teacherSubmissions = onRequest(async (req, res) => {
         gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
         verifiedByServer: isServerVerifiedSubmission(data),
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || (typeof data.submittedAt === "string" ? data.submittedAt : null),
+        questionsSnapshot: Array.isArray(data.questionsSnapshot) ? data.questionsSnapshot.slice(0, 100).map((q) => ({
+          id: typeof q?.id === "string" ? q.id : "",
+          text: typeof q?.text === "string" ? q.text.slice(0, 5000) : "",
+          options: q?.options && typeof q.options === "object" ? Object.fromEntries(
+            OPTION_KEYS.map((key) => [key, typeof q.options[key] === "string" ? q.options[key].slice(0, 2000) : ""])
+          ) : {},
+          image: typeof q?.image === "string" ? q.image.slice(0, 2000) : null
+        })) : [],
+        userAnswers: data.userAnswers && typeof data.userAnswers === "object" ? Object.fromEntries(
+          Object.entries(data.userAnswers).slice(0, 100).map(([id, selected]) => [id, OPTION_KEYS.includes(selected) ? selected : ""])
+        ) : {},
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
           selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
-          correct: item?.correct === true
+          correct: item?.correct === true,
+          correctAnswer: OPTION_KEYS.includes(item?.correctAnswer) ? item.correctAnswer : ""
         })) : []
       };
     });
