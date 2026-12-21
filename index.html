@@ -2068,10 +2068,7 @@
                         }))
                     };
                 });
-                state.submissions = mergeCloudRecords(
-                    (state.submissions || []).filter(row => row.studentUid !== profile.uid),
-                    cloudSubmissions
-                );
+                state.submissions = cloudSubmissions;
                 saveCategories(); saveQuizzes(); saveSubmissions();
                 return;
             }
@@ -2587,9 +2584,9 @@
                                 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 leading-snug">${escapeHtml(quiz.title)}</h2>
                             </div>
 
-                            <button type="button" onclick="launchQuizTaking()" class="shrink-0 px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center justify-center gap-2">
+                            <button type="button" onclick="launchQuizTaking()" ${USE_SERVER_QUIZ_FLOW && attempts.length > 0 ? 'disabled' : ''} class="shrink-0 px-6 py-3 ${USE_SERVER_QUIZ_FLOW && attempts.length > 0 ? 'bg-slate-300 cursor-not-allowed' : 'bg-brand-600 hover:bg-brand-700'} text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-play text-xs"></i>
-                                <span>${USE_SERVER_QUIZ_FLOW ? 'Bắt đầu / tiếp tục' : (attempts.length > 0 ? 'Làm lại bài thi' : 'Bắt đầu làm bài')}</span>
+                                <span>${USE_SERVER_QUIZ_FLOW && attempts.length > 0 ? 'Đã hoàn thành' : (USE_SERVER_QUIZ_FLOW ? 'Bắt đầu / tiếp tục' : (attempts.length > 0 ? 'Làm lại bài thi' : 'Bắt đầu làm bài'))}</span>
                             </button>
                         </div>
 
@@ -3418,7 +3415,11 @@
                 return;
             }
 
-            const quiz = state.quizzes.find(q => q.id === sub.quizId);
+            const quiz = state.quizzes.find(q => q.id === sub.quizId) || (
+                Array.isArray(sub.questionsSnapshot) && sub.questionsSnapshot.length
+                    ? { id: sub.quizId, title: sub.quizTitle, questions: sub.questionsSnapshot }
+                    : null
+            );
             const timeMin = Math.floor(sub.timeTakenSec / 60);
             const timeSec = sub.timeTakenSec % 60;
 
@@ -3484,9 +3485,9 @@
                 <button type="button" onclick="navigateView('student_home')" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm rounded-xl transition">
                     <i class="fa-solid fa-house mr-1.5"></i> Về danh sách đề
                 </button>
-                <button type="button" onclick="navigateView('quiz_preview')" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition">
+                ${USE_SERVER_QUIZ_FLOW ? '' : `<button type="button" onclick="navigateView('quiz_preview')" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition">
                     <i class="fa-solid fa-rotate-right mr-1.5"></i> Làm lại đề này
-                </button>
+                </button>`}
                 <button type="button" onclick="navigateView('student_history')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm rounded-xl transition">
                     <i class="fa-solid fa-clock-rotate-left mr-1.5"></i> Lịch sử làm bài
                 </button>
