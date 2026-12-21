@@ -76,3 +76,17 @@ Rà soát thêm các endpoint hiện có trong `functions/index.js` xác nhận:
 - Đây là ranh giới bảo mật quan trọng: khi bỏ Functions, trình duyệt học sinh cần được cấp quyền đọc answer key để tự chấm; người dùng có thể xem đáp án và tự sửa điểm trước khi nộp. Vì vậy không được quảng bá điểm Spark-only là điểm thi chính thức hoặc cam kết giữ bí mật đáp án.
 - Chưa thể bật lại toàn bộ màn hình cũ bằng cách đổi một cờ. Cần viết lại luồng tải đề, làm bài, nộp bài, xem kết quả và giao diện thông báo rõ chế độ luyện tập.
 
+
+
+## Tiến độ chuyển đổi — lát 1: lớp của giáo viên
+
+Đã thêm implementation đầu tiên vào `index.html` trên nhánh thử nghiệm:
+
+- Đọc `categories` bằng truy vấn `where("ownerUid", "==", auth.uid)`; không tải toàn bộ collection rồi lọc ở trình duyệt.
+- Tạo lớp bằng Firestore client SDK; UID chủ sở hữu và người tạo lấy trực tiếp từ Firebase Auth, không lấy từ form.
+- Sửa lớp bằng `update()` trên document đã chọn; Rules giữ nguyên `ownerUid` và `createdBy`.
+- Danh sách lớp được tải riêng; các dữ liệu học sinh/đề/bài nộp/tài liệu vẫn chưa bật.
+- Không hỗ trợ xóa lớp ở Spark client vì Rules hiện cấm xóa để tránh xóa nhầm lịch sử; chỉ xem xét bổ sung quy trình xóa có kiểm tra quan hệ dữ liệu sau này.
+- Holding mode vẫn bật; lát code này chưa làm website công khai hoặc đọc/ghi Firebase production.
+
+Rules ứng viên bổ sung allowlist trường cho document lớp và Emulator test từ chối trường thừa như `isAdmin`. Cần CI xác nhận sau commit mới nhất trước khi triển khai lát tiếp theo.
