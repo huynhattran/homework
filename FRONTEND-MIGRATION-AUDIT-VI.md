@@ -36,7 +36,7 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 
 ## Kết luận
 
-Frontend đã bỏ các đường ghi/đọc Firestore đặc quyền từ client và có nhánh API cho các màn hình chính. Chưa nên bật production vì Cloud Functions chưa deploy, feature flags còn tắt, migration chưa được chạy/duyệt và chưa có integration tests cho Functions authorization/concurrency.
+Frontend đã bỏ các đường ghi/đọc Firestore đặc quyền từ client và có nhánh API cho các màn hình chính. CI đã bổ sung Functions Emulator integration tests; chưa bật production vì Cloud Functions chưa deploy, feature flags còn tắt, migration chưa được chạy/duyệt và cần smoke-test trên project thử nghiệm.
 
 ## Cập nhật kiểm toán tích hợp
 
