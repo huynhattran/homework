@@ -13,6 +13,7 @@ on:
       - "firestore.spark.rules"
       - "functions/scripts/run-spark-rules-check.mjs"
       - "firestore.indexes.json"
+      - "SPARK-RELEASE-CHECKLIST-VI.md"
       - ".github/workflows/functions-tests.yml"
 concurrency:
   group: functions-tests-pr-${{ github.event.pull_request.number || github.ref }}
