@@ -3948,6 +3948,36 @@
         }
 
         // VIEW 7: TEACHER CLASS QUIZZES & ASSIGNMENTS LIST (BÀI KIỂM TRA & BÀI TẬP TRONG LỚP)
+        async function toggleTeacherQuizPublished(quizId) {
+            if (!USE_SERVER_QUIZ_FLOW) {
+                showToast('Backend quản lý đề chưa được triển khai.', 'error');
+                return;
+            }
+            const quiz = state.quizzes.find(item => item.id === quizId);
+            if (!quiz) return;
+            const action = quiz.published === true ? 'unpublish' : 'publish';
+            try {
+                const result = await manageTeacherQuizViaFunction(quizId, action);
+                quiz.published = result.quiz?.published === true;
+                saveQuizzes();
+                showToast(action === 'publish' ? 'Đã công khai đề.' : 'Đã ẩn đề.', 'success');
+                renderTeacherClassQuizzesView(document.getElementById('app-container'));
+            } catch (error) {
+                showToast(error.message || 'Không thể đổi trạng thái đề.', 'error');
+            }
+        }
+
+        function renderQuizLifecycleButton(quiz) {
+            if (USE_SERVER_QUIZ_FLOW) {
+                const action = quiz.published === true ? 'Ẩn đề' : 'Công khai';
+                const style = quiz.published === true
+                    ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+                return `<button type="button" onclick="toggleTeacherQuizPublished('${quiz.id}')" class="px-2.5 py-1.5 ${style} rounded-lg text-xs font-semibold transition" title="${action}">${action}</button>`;
+            }
+            return `<button type="button" onclick="openModal('delete_quiz', '${quiz.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Xóa đề"><i class="fa-solid fa-trash-can text-xs"></i></button>`;
+        }
+
         function renderTeacherClassQuizzesView(container) {
             const cat = state.selectedClassCategory || state.categories[0];
             if (!cat) {
@@ -3983,9 +4013,7 @@
                                     <button type="button" onclick="exportQuizPdf('${quiz.id}')" class="px-2.5 py-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition" title="Trộn đề và xuất PDF">
                                         <i class="fa-solid fa-file-pdf sm:mr-1"></i><span class="hidden sm:inline">PDF</span>
                                     </button>
-                                    <button type="button" onclick="openModal('delete_quiz', '${quiz.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Xóa đề">
-                                        <i class="fa-solid fa-trash-can text-xs"></i>
-                                    </button>
+                                    ${renderQuizLifecycleButton(quiz)}
                                 </div>
                             </td>
                         </tr>
