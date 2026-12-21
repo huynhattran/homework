@@ -145,6 +145,13 @@ try {
     title: "Teacher moves quiz", categoryId: "class-b", teacherUid: "teacher-a",
     ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2
   }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-extra"), {
+    title: "Unexpected public field", categoryId: "class-a", teacherUid: "teacher-a",
+    ownerUid: "teacher-a", duration: 15, published: false, questionCount: 1,
+    subject: "Math", schemaVersion: 2, sparkReady: true,
+    shuffleQuestions: true, shuffleOptions: true, hasAttempts: false,
+    isAdmin: true
+  }));
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a", "questions", "q1")));
   await assertFails(getDoc(doc(studentB, "quizzes", "quiz-a", "questions", "q1")));
   await assertSucceeds(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")));
@@ -154,6 +161,9 @@ try {
   await assertFails(getDoc(doc(anon, "answer_keys", "quiz-a", "items", "q1")));
   await assertFails(setDoc(doc(teacherB, "answer_keys", "quiz-a", "items", "q9"), { answer: "A" }));
   await assertFails(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q8"), { answer: "E" }));
+  await assertFails(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q9"), {
+    answer: "A", privateNote: "unexpected public field"
+  }));
   await assertSucceeds(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q2"), { answer: "B", explanation: "Practice only." }));
   await assertFails(setDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q4"), { answer: "A" }));
 
@@ -196,6 +206,13 @@ try {
   }));
   await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q3"), {
     id: "q3", text: "Unsafe", options: { A: "A" }, answer: "A"
+  }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q4"), {
+    text: "Unexpected nested data", options: { A: "A", B: "B", C: "C", D: "D" },
+    order: 4, internalNote: "must not be public"
+  }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q5"), {
+    text: "Incomplete options", options: { A: "A", B: "B" }, order: 5
   }));
 
   // Student/teacher collection list queries must be class- and owner-scoped.
