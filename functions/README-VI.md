@@ -192,3 +192,18 @@ Integration check tạo tài khoản giả lập, seed hồ sơ/lớp, gọi HTT
 - Sau khi deploy, kiểm tra Google Cloud Console → Databases → chọn database → Time-to-live; xác nhận collection group `_rate_limits`, field `expiresAt` có trạng thái `Active`. Có thể mất ít nhất 10 phút để policy được bật; tài liệu hết hạn thường được dọn trong vòng 24 giờ, không phải ngay lập tức.
 - TTL chỉ là cơ chế dọn document cũ, không tham gia quyết định chặn request. Rate limit vẫn được kiểm tra đồng bộ trong Functions.
 - Tài liệu chính thức: https://firebase.google.com/docs/firestore/ttl và https://firebase.google.com/docs/firestore/query-data/configure-indexes-json.
+
+
+## Phạm vi phát hành tối giản đã chọn
+
+Đối với đợt đầu phục vụ nhóm nhỏ, áp dụng thứ tự ưu tiên sau:
+
+- **Bắt buộc về bảo mật:** Firebase Authentication; Cloud Functions cho thao tác đặc quyền và luồng đề thi có đáp án; Firestore Rules deny-by-default; kiểm tra vai trò/quyền sở hữu ở server; rate limit hiện có.
+- **Hoãn:** Firestore TTL, App Check enforcement/reCAPTCHA Enterprise, Storage/upload, chống lạm dụng IP/toàn cục và dashboard cảnh báo nâng cao.
+- Không bật `ENFORCE_APP_CHECK=true` khi chưa có site key và kiểm thử; mặc định giữ tắt.
+- Không cần triển khai TTL trước đợt đầu. TTL chỉ dọn document rate-limit cũ; việc hoãn TTL không được dùng làm lý do nới Firestore Rules hoặc bỏ rate limit trong Functions.
+- Không triển khai Storage hoặc lưu tệp dạng data URL trong Firestore/localStorage.
+- Không bật Cloud Billing hoặc triển khai Functions nếu chủ dự án/người có trách nhiệm chưa xem xét điều kiện gói và chi phí. Đây là điểm chặn triển khai backend, không phải việc có thể thay thế bằng cách mở Firestore công khai.
+- Chỉ bật feature flags sau khi Functions đã được triển khai và các smoke test phân quyền/đề thi hoàn tất. Không dùng localStorage hoặc điểm do trình duyệt tự tính làm dữ liệu kết quả chính thức.
+
+Danh sách kiểm tra trước khi public: xác nhận Firestore region; người có trách nhiệm xem xét điều kiện Cloud Billing; dry-run và backup dữ liệu quiz cũ; triển khai Functions cần thiết; kiểm thử admin/giáo viên/học sinh với dữ liệu thử; xác minh học sinh không nhận answer key trước khi nộp; sau cùng mới bật feature flags và GitHub Pages.
