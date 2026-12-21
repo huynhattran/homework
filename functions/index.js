@@ -731,6 +731,9 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
       if (quizSnap.data()?.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
 
       if (validated.action === "update") {
+        if (quizSnap.data()?.hasAttempts === true && validated.duration !== quizSnap.data()?.duration) {
+          throw new Error("QUIZ_HAS_ATTEMPTS");
+        }
         tx.update(quizRef, {
           title: validated.title,
           duration: validated.duration,
@@ -746,6 +749,7 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
   } catch (error) {
     if (error.message === "QUIZ_NOT_OWNED") return send(res, 404, { error: "Quiz not found" });
     if (error.message === "LEGACY_QUIZ_UNSUPPORTED") return send(res, 409, { error: "Legacy quiz must be migrated before it can be managed here" });
+    if (error.message === "QUIZ_HAS_ATTEMPTS") return send(res, 409, { error: "Quiz duration cannot change after a student has started an attempt" });
     console.error("manageTeacherQuiz failed", error);
     return send(res, 500, { error: "Could not manage quiz" });
   }
