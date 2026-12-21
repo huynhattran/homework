@@ -2060,9 +2060,19 @@
         }
 
         async function loadStudentCloudData(profile = state.currentUser) {
-            if (state.role !== 'student' || !profile?.uid || !firebaseAuth.currentUser) return;
+            if (state.role !== 'student' || !profile?.uid || !firebaseAuth.currentUser ||
+                profile.uid !== firebaseAuth.currentUser.uid) return;
+            // Never reuse another account's cached class, quiz, submission or material data.
+            state.categories = [];
+            state.users = [];
+            state.quizzes = [];
+            state.submissions = [];
+            state.classMaterials = [];
             const classId = profile.classId || state.currentUser?.classId;
-            if (!classId) return;
+            if (!classId) {
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
 
             if (USE_SERVER_DATA_FLOW) {
                 const [classResult, quizRows, submissionRows, materialResult] = await Promise.all([
