@@ -10,22 +10,10 @@ on:
       - "firestore.rules"
       - "firestore.indexes.json"
       - ".github/workflows/functions-tests.yml"
-  push:
-    branches:
-      - "backend/**"
-    paths:
-      - "functions/**"
-      - "index.html"
-      - "scripts/**"
-      - "firebase.json"
-      - "firestore.rules"
-      - "firestore.indexes.json"
-      - ".github/workflows/functions-tests.yml"
-
 concurrency:
-  group: functions-tests-${{ github.ref }}
-  # A push run and its pull_request run must not cancel each other.
-  cancel-in-progress: false
+  group: functions-tests-pr-${{ github.event.pull_request.number || github.ref }}
+  # Keep only the latest validation run for this pull request.
+  cancel-in-progress: true
 
 permissions:
   contents: read
