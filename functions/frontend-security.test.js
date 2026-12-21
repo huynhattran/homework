@@ -70,6 +70,17 @@ test("browser code cannot provision Firebase users or write protected collection
   assert.match(html, /createdBy: authUser\.uid/);
 });
 
+test("Spark teacher student listing is constrained to active profiles assigned by that teacher", () => {
+  const loader = html.match(/async function getTeacherStudentsFromFirestore\(\)[\s\S]*?\n        }/);
+  assert.ok(loader);
+  assert.match(loader[0], /state\.currentUser\?\.uid !== authUser\.uid/);
+  assert.match(loader[0], /\.where\('role', '==', 'student'\)/);
+  assert.match(loader[0], /\.where\('status', '==', 'active'\)/);
+  assert.match(loader[0], /\.where\('teacherUid', '==', authUser\.uid\)/);
+  assert.match(loader[0], /\.where\('createdBy', '==', authUser\.uid\)/);
+  assert.doesNotMatch(loader[0], /password|email|credential/i);
+});
+
 test("Spark class writes derive ownership from Firebase Auth and cannot alter ownership metadata", () => {
   const createClass = html.match(/async function createTeacherClassInFirestore\([\s\S]*?\n        }/);
   const updateClass = html.match(/async function updateTeacherClassInFirestore\([\s\S]*?\n        }/);
