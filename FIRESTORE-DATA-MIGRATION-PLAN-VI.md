@@ -69,3 +69,12 @@ Vì vậy, chỉ chuyển hai luồng cấp tài khoản sang Functions vẫn ch
 - `teacherQuizzes` chỉ trả metadata đề do giáo viên sở hữu, không truy vấn answer key; hỗ trợ cursor và lọc theo lớp.
 - Frontend có transport adapters cho lớp, chuyển học sinh, danh sách học sinh và danh sách đề; chưa nối màn hình và không bật cờ migration.
 - Tài khoản đăng nhập mẫu hard-code đã được gỡ khỏi frontend. Dữ liệu quiz/submission mẫu và schema legacy vẫn cần phân tích, migration và cô lập trước production.
+
+## Cập nhật công cụ migration và kiểm thử Rules
+
+- Đã bổ sung công cụ migration legacy quiz chạy dry-run mặc định. Khi được chủ dự án cho phép chạy apply, công cụ lưu bản sao đầy đủ vào `_migration_backups`, tách câu hỏi/answer key và xóa mảng câu hỏi cũ trong một batch nguyên tử. Dữ liệu không đủ trường hoặc thiếu đáp án sẽ bị bỏ qua để rà soát thủ công.
+- Đã thêm unit tests cho bộ chuyển đổi dữ liệu; chưa kết nối Firebase thật và chưa chạy migration.
+- Đã thêm Firestore Rules Emulator test xác nhận deny-by-default hiện tại, cùng CI setup Java/Firestore Emulator.
+- Đã khai báo composite indexes cho danh sách đề và danh sách submissions có bộ lọc; cấu hình nằm trong `firestore.indexes.json`.
+- Sửa phân trang danh sách học sinh để tiếp tục quét qua các trang 200 hồ sơ, trả cursor ở hồ sơ cuối cùng đã trả về và không làm mất bản ghi khi giới hạn trang nhỏ hơn số hồ sơ trong một batch.
+- API submissions chỉ trả các trường review đã chuẩn hóa (`questionId`, `selected`, `correct`), tránh trả thêm thuộc tính không mong muốn từ dữ liệu cũ.
