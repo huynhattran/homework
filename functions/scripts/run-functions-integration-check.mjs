@@ -177,9 +177,22 @@ async function main() {
   });
   assert.equal(teacherMaterials.status, 200);
   assert.equal(teacherMaterials.data.materials[0].title, "Read chapter 1");
+  // A forged legacy record with the same classId but a different teacherUid
+  // must never leak into the student's materials feed.
+  await db.collection("class_materials").doc("foreign-owner-material-it").set({
+    classId: "class-it",
+    teacherUid: otherTeacher.uid,
+    title: "Foreign teacher material",
+    description: "Must not be visible",
+    dueDate: "",
+    uploadedBy: "Other Teacher",
+    uploadedAt: new Date(Date.now() + 1000)
+  });
   const studentMaterials = await requestApi("studentMaterials", student.token);
   assert.equal(studentMaterials.status, 200);
+  assert.equal(studentMaterials.data.materials.length, 1);
   assert.equal(studentMaterials.data.materials[0].id, createdMaterial.data.material.id);
+  assert.equal(studentMaterials.data.materials.some(item => item.id === "foreign-owner-material-it"), false);
   const otherTeacherMaterials = await requestApi("teacherMaterials", otherTeacher.token, {
     method: "POST", body: { action: "delete", id: createdMaterial.data.material.id }
   });
