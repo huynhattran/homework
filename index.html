@@ -1801,6 +1801,24 @@
             });
         }
 
+        async function createTeacherQuizViaFunction(quiz) {
+            return callQuizFunction('createTeacherQuiz', { body: quiz });
+        }
+
+        async function getStudentQuizzesViaFunction({ limit = 50, cursor = null } = {}) {
+            return callQuizFunction('studentQuizzes', {
+                method: 'GET',
+                query: { limit, cursor }
+            });
+        }
+
+        async function getStudentSubmissionsViaFunction({ limit = 50, cursor = null } = {}) {
+            return callQuizFunction('studentSubmissions', {
+                method: 'GET',
+                query: { limit, cursor }
+            });
+        }
+
         async function startStudentQuizViaFunction(quizId) {
             return callQuizFunction('startStudentQuiz', { body: { quizId } });
         }
