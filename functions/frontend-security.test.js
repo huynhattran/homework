@@ -150,3 +150,12 @@ test("Spark materials are read-only and account provisioning is not offered in t
   assert.match(html, /Chủ dự án cấp thủ công trong Firebase Console/);
   assert.match(html, /Chỉ đọc/);
 });
+
+
+test("Spark teacher student query has a matching composite Firestore index", async () => {
+  const indexes = JSON.parse(await readFile(resolve(root, "firestore.indexes.json"), "utf8"));
+  const index = indexes.indexes.find(item =>
+    item.collectionGroup === "users" &&
+    item.fields.map(field => field.fieldPath).join(",") === "role,status,teacherUid,createdBy");
+  assert.ok(index, "missing users role/status/teacherUid/createdBy composite index");
+});
