@@ -1,16 +1,21 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Client reads only its own profile. All writes are performed by trusted Functions.
+    // A signed-in user may fetch only their own profile document.
+    // "get" is intentional: do not grant collection listing.
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
     }
+
+    // Username reservations and all business data are server-only.
     match /usernames/{username} {
       allow read, write: if false;
     }
-    // Collections are intentionally denied until their ownership/teacher-class
-    // authorization rules are implemented and tested.
+
+    // Default deny for quizzes, answer keys, classes, submissions,
+    // materials, rate limits, and every other collection.
     match /{document=**} {
       allow read, write: if false;
     }
