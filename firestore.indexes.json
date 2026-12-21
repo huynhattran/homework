@@ -385,6 +385,10 @@
         {
           "fieldPath": "schemaVersion",
           "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sparkReady",
+          "order": "ASCENDING"
         }
       ]
     },
