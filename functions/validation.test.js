@@ -183,4 +183,6 @@ test("teacher listing endpoints are exported", async () => {
   assert.equal(typeof mod.teacherStudents, "function");
   assert.equal(typeof mod.teacherQuizzes, "function");
   assert.equal(typeof mod.teacherSubmissions, "function");
+  assert.equal(typeof mod.studentQuizzes, "function");
+  assert.equal(typeof mod.studentSubmissions, "function");
 });
