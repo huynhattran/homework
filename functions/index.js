@@ -333,6 +333,8 @@ async function handleTeacherClasses(req, res) {
           icon: validated.icon,
           ownerUid: actor.uid,
           createdBy: actor.uid,
+          studentProvisioningVersion: 0,
+          quizProvisioningVersion: 0,
           createdAt: FieldValue.serverTimestamp()
         });
       });
