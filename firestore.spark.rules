@@ -105,13 +105,29 @@ service cloud.firestore {
           && assignedToClass(profile().classId));
 
       allow create: if isTeacher()
+        && request.resource.data.keys().hasOnly([
+          "title", "categoryId", "teacherUid", "ownerUid", "duration", "published",
+          "questionCount", "subject", "schemaVersion", "sparkReady",
+          "shuffleQuestions", "shuffleOptions", "hasAttempts", "createdAt"
+        ])
         && request.resource.data.teacherUid == request.auth.uid
         && request.resource.data.ownerUid == request.auth.uid
         && ownsClass(request.resource.data.categoryId)
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.duration is int
+        && request.resource.data.duration >= 1
+        && request.resource.data.duration <= 300
         && request.resource.data.published is bool
         && request.resource.data.questionCount is int
         && request.resource.data.questionCount > 0
         && request.resource.data.questionCount <= 100
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() <= 80
+        && request.resource.data.shuffleQuestions is bool
+        && request.resource.data.shuffleOptions is bool
+        && request.resource.data.hasAttempts == false
         && request.resource.data.schemaVersion == 2
         && request.resource.data.sparkReady == true
         && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]);
@@ -136,7 +152,24 @@ service cloud.firestore {
         // Public question documents must never contain answer-bearing fields.
         allow create, update: if isTeacher()
           && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid
-          && !request.resource.data.keys().hasAny(["answer", "correctAnswer", "explanation"]);
+          && request.resource.data.keys().hasOnly(["text", "options", "image", "order"])
+          && request.resource.data.keys().hasAll(["text", "options", "order"])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.options is map
+          && request.resource.data.options.keys().hasOnly(["A", "B", "C", "D"])
+          && request.resource.data.options.keys().hasAll(["A", "B", "C", "D"])
+          && request.resource.data.options.A is string
+          && request.resource.data.options.B is string
+          && request.resource.data.options.C is string
+          && request.resource.data.options.D is string
+          && request.resource.data.order is int
+          && request.resource.data.order >= 0
+          && (!("image" in request.resource.data) ||
+            (request.resource.data.image is string
+              && request.resource.data.image.size() <= 2048
+              && request.resource.data.image.matches("^https://.*")));
         allow delete: if false;
       }
     }
@@ -148,7 +181,12 @@ service cloud.firestore {
         || quizForStudent(quizId);
       allow create, update: if isTeacher()
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == request.auth.uid
-        && request.resource.data.answer in ["A", "B", "C", "D"];
+        && request.resource.data.keys().hasOnly(["answer", "explanation"])
+        && request.resource.data.keys().hasAll(["answer"])
+        && request.resource.data.answer in ["A", "B", "C", "D"]
+        && (!("explanation" in request.resource.data) ||
+          (request.resource.data.explanation is string
+            && request.resource.data.explanation.size() <= 3000));
       allow delete: if false;
     }
 
