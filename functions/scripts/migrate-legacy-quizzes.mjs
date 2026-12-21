@@ -89,6 +89,11 @@ async function runMigration({ apply, project }) {
         skipped[prepared.error] = (skipped[prepared.error] || 0) + 1;
         continue;
       }
+      const classSnap = await db.collection("categories").doc(prepared.categoryId).get();
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== data.teacherUid) {
+        skipped["class-owner-mismatch"] = (skipped["class-owner-mismatch"] || 0) + 1;
+        continue;
+      }
       eligible++;
       if (!apply) continue;
 
@@ -102,6 +107,11 @@ async function runMigration({ apply, project }) {
       // One atomic batch writes the backup, public questions, private answer keys,
       // and only then removes the embedded legacy array from the parent document.
       // At 100 questions this is at most 202 writes, below Firestore's 500-write limit.
+      const [attempts, submissions] = await Promise.all([
+        db.collection("quiz_attempts").where("quizId", "==", doc.id).limit(1).get(),
+        db.collection("submissions").where("quizId", "==", doc.id).limit(1).get()
+      ]);
+      const hasAttempts = !attempts.empty || !submissions.empty;
       const batch = db.batch();
       batch.create(backupRef, {
         kind: "legacy-quiz-before-schema-v2",
@@ -118,6 +128,7 @@ async function runMigration({ apply, project }) {
         questions: FieldValue.delete(),
         questionCount: prepared.questions.length,
         schemaVersion: 2,
+        hasAttempts,
         migratedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp()
       });
