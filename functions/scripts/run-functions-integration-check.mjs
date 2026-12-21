@@ -445,17 +445,24 @@ async function main() {
   const updatedProfile = await db.collection("users").doc(createManaged.data.user.uid).get();
   assert.equal(updatedProfile.data().mustChangePassword, false);
 
-  // The student has made four startStudentQuiz requests above. Four more
-  // valid authenticated requests reach the per-endpoint threshold; the
-  // existing submitted attempt is rejected by the handler with HTTP 409.
-  for (let index = 0; index < 4; index++) {
-    const limitedRequest = await requestApi("startStudentQuiz", student.token, {
-      method: "POST", body: { quizId }
+  // Use a fresh student so earlier quiz attempts cannot consume this bucket.
+  const rateLimitStudent = await createAuthAccount("eduquiz-it-rate-limit-student", "rate-limit-student-it");
+  await seedProfile(rateLimitStudent.uid, {
+    username: "rate-limit-student-it",
+    name: "Rate Limit Student",
+    role: "student",
+    classId: "class-it",
+    teacherUid: teacher.uid,
+    createdBy: teacher.uid
+  });
+  for (let index = 0; index < 8; index++) {
+    const allowedRequest = await requestApi("startStudentQuiz", rateLimitStudent.token, {
+      method: "POST", body: { quizId: concurrentQuizId }
     });
-    assert.equal(limitedRequest.status, 409, JSON.stringify(limitedRequest.data));
+    assert.ok([200, 201].includes(allowedRequest.status), JSON.stringify(allowedRequest.data));
   }
-  const rateLimitedRequest = await requestApi("startStudentQuiz", student.token, {
-    method: "POST", body: { quizId }
+  const rateLimitedRequest = await requestApi("startStudentQuiz", rateLimitStudent.token, {
+    method: "POST", body: { quizId: concurrentQuizId }
   });
   assert.equal(rateLimitedRequest.status, 429, JSON.stringify(rateLimitedRequest.data));
 
