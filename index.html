@@ -2264,6 +2264,38 @@
             return { quiz: { ...quiz, id: quizSnap.id }, questions, answerKeys, practiceOnly: true };
         }
 
+        // Read-only class material metadata on Spark; file upload/storage is intentionally not included.
+        async function getTeacherMaterialsFromFirestore(classId = null) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            let query = firestoreDb.collection('class_materials')
+                .where('teacherUid', '==', authUser.uid);
+            if (classId) {
+                const ownedClass = (state.categories || []).find(item =>
+                    item.id === classId && item.ownerUid === authUser.uid);
+                if (!ownedClass) throw new Error('Lớp không thuộc giáo viên hiện tại.');
+                query = query.where('classId', '==', classId);
+            }
+            const snapshot = await query.get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        async function getStudentMaterialsFromFirestore(profile = state.currentUser) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'student' || !profile?.uid ||
+                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid ||
+                typeof profile.classId !== 'string' || typeof profile.teacherUid !== 'string') {
+                throw new Error('Hồ sơ học sinh hoặc phiên đăng nhập không hợp lệ.');
+            }
+            const snapshot = await firestoreDb.collection('class_materials')
+                .where('classId', '==', profile.classId)
+                .where('teacherUid', '==', profile.teacherUid)
+                .get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
         // Spark-only submissions are practice records: the browser computes the score.
         // They are never authoritative exam results and cannot be edited after creation.
         async function getStudentSubmissionsFromFirestore(profile = state.currentUser) {
