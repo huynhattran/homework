@@ -2153,6 +2153,117 @@
             throw new Error('Backend tạo đề thi chưa được triển khai. Không thể ghi đề có đáp án trực tiếp từ trình duyệt.');
         }
 
+        // Spark-only quiz readers. These helpers are intentionally dormant while
+        // SPARK_ONLY_PUBLIC_MODE is enabled; callers must keep UI behind auth.
+        async function getTeacherQuizzesFromFirestore() {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('quizzes')
+                .where('teacherUid', '==', authUser.uid)
+                .get();
+            return snapshot.docs.map(doc => {
+                const data = doc.data() || {};
+                if (data.ownerUid !== authUser.uid || data.teacherUid !== authUser.uid ||
+                    data.schemaVersion !== 2 || !Number.isInteger(data.questionCount) ||
+                    data.questionCount < 1 || data.questionCount > 100) {
+                    throw new Error('Metadata đề không hợp lệ hoặc không thuộc giáo viên hiện tại.');
+                }
+                return {
+                    id: doc.id, title: String(data.title || ''),
+                    categoryId: String(data.categoryId || ''),
+                    teacherUid: data.teacherUid, ownerUid: data.ownerUid,
+                    duration: Number(data.duration || 0), published: data.published === true,
+                    questionCount: data.questionCount, subject: String(data.subject || ''),
+                    schemaVersion: 2, shuffleQuestions: data.shuffleQuestions !== false,
+                    shuffleOptions: data.shuffleOptions !== false, hasAttempts: data.hasAttempts === true,
+                    questions: []
+                };
+            });
+        }
+
+        async function getStudentQuizzesFromFirestore(profile = state.currentUser) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'student' || !profile?.uid ||
+                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên học sinh chưa được xác thực.');
+            }
+            if (!profile.classId || !profile.teacherUid) return [];
+            const snapshot = await firestoreDb.collection('quizzes')
+                .where('published', '==', true)
+                .where('schemaVersion', '==', 2)
+                .where('categoryId', '==', profile.classId)
+                .where('teacherUid', '==', profile.teacherUid)
+                .get();
+            return snapshot.docs.map(doc => {
+                const data = doc.data() || {};
+                if (data.published !== true || data.schemaVersion !== 2 ||
+                    data.categoryId !== profile.classId || data.teacherUid !== profile.teacherUid ||
+                    Object.keys(data).some(key => ['questions', 'answer', 'correctAnswer', 'explanation'].includes(key))) {
+                    throw new Error('Đề không đáp ứng cấu trúc Spark an toàn.');
+                }
+                return {
+                    id: doc.id, title: String(data.title || ''),
+                    categoryId: data.categoryId, teacherUid: data.teacherUid,
+                    duration: Number(data.duration || 0), published: true,
+                    questionCount: Number(data.questionCount || 0),
+                    subject: String(data.subject || ''), schemaVersion: 2,
+                    shuffleQuestions: data.shuffleQuestions !== false,
+                    shuffleOptions: data.shuffleOptions !== false, questions: []
+                };
+            });
+        }
+
+        async function getQuizQuestionsFromFirestore(quizId, { includePracticeAnswers = false } = {}) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || !quizId) throw new Error('Thiếu phiên đăng nhập hoặc mã đề.');
+            const quizSnap = await firestoreDb.collection('quizzes').doc(String(quizId)).get();
+            if (!quizSnap.exists) throw new Error('Không tìm thấy đề.');
+            const quiz = quizSnap.data() || {};
+            const isTeacherOwner = state.role === 'teacher' &&
+                state.currentUser?.uid === authUser.uid && quiz.teacherUid === authUser.uid;
+            const isAssignedStudent = state.role === 'student' &&
+                state.currentUser?.uid === authUser.uid && quiz.published === true &&
+                quiz.schemaVersion === 2 && quiz.categoryId === state.currentUser?.classId &&
+                quiz.teacherUid === state.currentUser?.teacherUid;
+            if (!isTeacherOwner && !isAssignedStudent) throw new Error('Bạn không có quyền xem đề này.');
+            if (quiz.schemaVersion !== 2 ||
+                ['questions', 'answer', 'correctAnswer', 'explanation'].some(key => Object.prototype.hasOwnProperty.call(quiz, key))) {
+                throw new Error('Đề cũ hoặc chứa dữ liệu đáp án không được hỗ trợ trên Spark.');
+            }
+            const questionSnap = await quizSnap.ref.collection('questions').get();
+            const questions = questionSnap.docs.map(doc => {
+                const data = doc.data() || {};
+                if (['answer', 'correctAnswer', 'explanation'].some(key => Object.prototype.hasOwnProperty.call(data, key))) {
+                    throw new Error('Phát hiện trường đáp án trong dữ liệu câu hỏi; đã dừng tải đề.');
+                }
+                return { ...data, id: doc.id };
+            });
+            if (!questions.length || questions.length !== Number(quiz.questionCount)) {
+                throw new Error('Số lượng câu hỏi không khớp metadata của đề.');
+            }
+            if (!includePracticeAnswers) return { quiz: { ...quiz, id: quizSnap.id }, questions };
+
+            // Spark-only answer access is explicitly practice-only: assigned students
+            // can inspect these documents in browser tools; never use for secure exams.
+            const keySnap = await firestoreDb.collection('answer_keys').doc(quizSnap.id)
+                .collection('items').get();
+            const answerKeys = {};
+            keySnap.docs.forEach(doc => {
+                const data = doc.data() || {};
+                if (!['A', 'B', 'C', 'D'].includes(data.answer)) {
+                    throw new Error('Đáp án luyện tập không hợp lệ.');
+                }
+                answerKeys[doc.id] = { answer: data.answer, explanation: String(data.explanation || '') };
+            });
+            if (Object.keys(answerKeys).length !== questions.length ||
+                questions.some(question => !answerKeys[question.id])) {
+                throw new Error('Dữ liệu đáp án không đầy đủ; không thể chấm bài luyện tập.');
+            }
+            return { quiz: { ...quiz, id: quizSnap.id }, questions, answerKeys, practiceOnly: true };
+        }
+
         async function deleteTeacherQuizFromCloud(quizId) {
             throw new Error('Chức năng xóa đề từ trình duyệt đã bị khóa để bảo vệ lịch sử bài làm.');
         }
