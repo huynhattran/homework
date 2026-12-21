@@ -445,7 +445,21 @@ async function main() {
   const updatedProfile = await db.collection("users").doc(createManaged.data.user.uid).get();
   assert.equal(updatedProfile.data().mustChangePassword, false);
 
-  console.log("Functions integration checks passed: ownership, student isolation, server grading, attempt lifecycle, migration-safe editing, and password change.");
+  // The student has made four startStudentQuiz requests above. Four more
+  // authenticated requests in this minute should reach the per-endpoint
+  // threshold; the next request must be rejected before handler processing.
+  for (let index = 0; index < 4; index++) {
+    const limitedRequest = await requestApi("startStudentQuiz", student.token, {
+      method: "POST"
+    });
+    assert.equal(limitedRequest.status, 415, JSON.stringify(limitedRequest.data));
+  }
+  const rateLimitedRequest = await requestApi("startStudentQuiz", student.token, {
+    method: "POST"
+  });
+  assert.equal(rateLimitedRequest.status, 429, JSON.stringify(rateLimitedRequest.data));
+
+  console.log("Functions integration checks passed: ownership, student isolation, server grading, attempt lifecycle, migration-safe editing, password change, and per-endpoint rate limiting.");
 }
 
 try {
