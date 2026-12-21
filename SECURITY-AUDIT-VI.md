@@ -43,7 +43,7 @@ Workflow thành công trên commit trước thay đổi regression test:
 
 1. **App Check chưa enforce:** frontend đã sẵn sàng gửi token nhưng meta site key còn trống và `ENFORCE_APP_CHECK` mặc định không bật. Chủ dự án cần tạo/đăng ký reCAPTCHA Enterprise Web key cho domain GitHub Pages, điền site key vào meta `firebase-app-check-site-key`, kiểm tra App Check metrics, rồi mới bật `ENFORCE_APP_CHECK=true` cho Functions sau smoke-test.
 2. **Rate limit chưa phải chống lạm dụng toàn diện:** giới hạn hiện theo UID và tên endpoint tường minh trong cửa sổ phút (không phụ thuộc tên service emulator/Cloud Run); integration test kiểm tra ngưỡng 8 request/phút của endpoint bắt đầu bài thi. Đây không phải IP/global limit. Cần giám sát, xác định ngưỡng vận hành và đánh giá chi phí Firestore.
-3. **TTL chưa được xác minh:** document rate-limit có `expiresAt`, nhưng chưa xác minh TTL policy trong Firebase Console. Cần chủ dự án kiểm tra trước khi vận hành lâu dài.
+3. **TTL đã cấu hình trong repo, chưa triển khai lên Firebase:** `firestore.indexes.json` khai báo TTL cho collection group `_rate_limits`, field `expiresAt` và regression test kiểm tra cấu hình này. Chủ dự án vẫn cần deploy cấu hình Firestore indexes/TTL và xác nhận trạng thái policy trên Firebase/Google Cloud Console. TTL chỉ dọn dữ liệu hết hạn, không phải cơ chế rate limit.
 4. **Backend chưa triển khai:** chưa có kiểm thử end-to-end trên endpoint production/staging.
 5. **Dữ liệu legacy chưa migration:** công cụ chỉ dry-run mặc định; chưa đọc/ghi dữ liệu Firebase thật. Cần dry-run, sao lưu và phê duyệt của chủ dự án.
 6. **Vị trí Firestore chưa xác minh:** cần đối chiếu region thực tế với `FUNCTIONS_REGION`.
@@ -60,7 +60,9 @@ Workflow thành công trên commit trước thay đổi regression test:
 - [x] Thêm regression test giới hạn truy cập Firestore từ browser.
 - [x] Bổ sung integration test rate limit theo endpoint trong Functions Emulator.
 - [x] Thêm frontend App Check SDK adapter, token header và regression test.
-- [ ] CI chạy thành công trên commit mới có các kiểm thử bảo mật.
+- [x] CI chạy thành công trên commit `394d9f9a303ed28bceb9eb03c98ddda7d19eec06`: dependency audit, unit tests, Firestore Rules Emulator, Functions integration và inline JavaScript syntax đều pass.
+- [x] Khai báo TTL policy `_rate_limits.expiresAt` trong `firestore.indexes.json` và thêm regression test.
+- [ ] Deploy TTL policy lên Firebase và xác minh trạng thái active.
 - [ ] Chủ dự án cấu hình site key và smoke-test App Check trên môi trường thử nghiệm.
 - [ ] Chốt TTL/rate-limit/monitoring với chủ dự án.
 - [ ] Hoàn thành kiểm thử bảo mật end-to-end trước khi bật feature flags.
