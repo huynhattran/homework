@@ -119,9 +119,9 @@ try {
     where("published", "==", true), where("schemaVersion", "==", 2),
     where("categoryId", "==", "class-a"), where("teacherUid", "==", "teacher-a"))));
   await assertSucceeds(getDocs(query(collection(studentA, "submissions"),
-    where("studentUid", "==", "student-a"))));
+    where("studentUid", "==", "student-a"), where("categoryId", "==", "class-a"))));
   await assertSucceeds(getDocs(query(collection(teacherA, "submissions"),
-    where("teacherUid", "==", "teacher-a"))));
+    where("teacherUid", "==", "teacher-a"), where("categoryId", "==", "class-a"))));
 
   // Quiz and public question boundary; answer keys are practice-only and class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a")));
