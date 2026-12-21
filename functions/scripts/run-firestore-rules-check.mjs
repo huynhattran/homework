@@ -20,6 +20,7 @@ try {
     await setDoc(doc(db, "quizzes", "quiz-a"), { teacherUid: "teacher-a", questions: [{ answer: "A" }] });
     await setDoc(doc(db, "answer_keys", "quiz-a", "items", "q1"), { answer: "A" });
     await setDoc(doc(db, "submissions", "submission-a"), { studentUid: "student-a" });
+    await setDoc(doc(db, "class_materials", "material-a"), { teacherUid: "teacher-a", classId: "class-a" });
   });
 
   const teacherDb = testEnv.authenticatedContext("teacher-a", { role: "teacher" }).firestore();
@@ -38,6 +39,8 @@ try {
     await assertFails(getDoc(doc(db, "quizzes", "quiz-a", "questions", "q1")));
     await assertFails(getDoc(doc(db, "answer_keys", "quiz-a", "items", "q1")));
     await assertFails(getDoc(doc(db, "submissions", "submission-a")));
+    await assertFails(getDoc(doc(db, "class_materials", "material-a")));
+    await assertFails(setDoc(doc(db, "class_materials", "client-forged"), { title: "forged" }));
     await assertFails(getDocs(collection(db, "categories")));
     await assertFails(setDoc(doc(db, "submissions", "client-forged"), { score: 10 }));
   }
