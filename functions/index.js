@@ -857,6 +857,8 @@ export const getTeacherQuiz = onRequest(async (req, res) => {
         id: quizId,
         title: quiz.title || "",
         categoryId: quiz.categoryId || "",
+        teacherUid: actor.uid,
+        ownerUid: actor.uid,
         duration: quiz.duration || 15,
         subject: quiz.subject || "",
         shuffleQuestions: quiz.shuffleQuestions !== false,
