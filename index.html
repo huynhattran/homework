@@ -845,7 +845,7 @@
                     if (profile.status === 'active' && ['admin', 'teacher', 'student'].includes(profile.role)) {
                         state.role = profile.role;
                         state.isTeacherAuthenticated = profile.role === 'teacher';
-                        state.currentUser = { uid: firebaseUser.uid, email: firebaseUser.email || '', username: profile.username || firebaseUser.email || '', name: profile.name || profile.username || 'Người dùng', role: profile.role, classId: profile.classId || null };
+                        state.currentUser = { uid: firebaseUser.uid, email: firebaseUser.email || '', username: profile.username || firebaseUser.email || '', name: profile.name || profile.username || 'Người dùng', role: profile.role, classId: profile.classId || null, teacherUid: profile.teacherUid || null, mustChangePassword: profile.mustChangePassword === true };
                         state.currentView = profile.role === 'admin' ? 'admin_dashboard' : (profile.role === 'teacher' ? 'teacher_home' : 'student_home');
                         if (profile.role === 'teacher') await loadTeacherCloudData();
                         if (profile.role === 'student') await loadStudentCloudData(state.currentUser);
@@ -1674,6 +1674,10 @@
             return callQuizFunction('studentClass', { method: 'GET' });
         }
 
+        async function completePasswordChangeViaFunction() {
+            return callQuizFunction('completePasswordChange', { body: { confirmed: true } });
+        }
+
         async function getAllFunctionPages(fetchPage, key) {
             const rows = [];
             let cursor = null;
@@ -1941,7 +1945,7 @@
                     throw new Error('Tài khoản không tồn tại, không phải học sinh hoặc đã bị khóa.');
                 }
                 state.authErrorMsg = ''; state.role = 'student'; state.isTeacherAuthenticated = false;
-                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'student', classId: profile.classId || null, teacherUid: profile.teacherUid || null };
+                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'student', classId: profile.classId || null, teacherUid: profile.teacherUid || null, mustChangePassword: profile.mustChangePassword === true };
                 // Tải lớp được phân công từ Firestore: máy mới không có danh mục lưu trong localStorage.
                 if (profile.classId && USE_SERVER_DATA_FLOW) {
                     const classResult = await getStudentClassViaFunction();
@@ -1988,7 +1992,7 @@
                     throw new Error('Tài khoản không tồn tại, không phải giáo viên hoặc đã bị khóa.');
                 }
                 state.authErrorMsg = ''; state.role = 'teacher'; state.isTeacherAuthenticated = true;
-                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'teacher' };
+                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'teacher', mustChangePassword: profile.mustChangePassword === true };
                 await loadTeacherCloudData();
                 state.selectedClassCategory = null; state.authDraft.teacherLoginUser = username; saveAuthDraft(); saveActiveSession();
                 showToast(`Đã đăng nhập Cổng Giáo Viên (${state.currentUser.name})!`, 'success');
@@ -2022,32 +2026,43 @@
             initHistoryStack();
         }
 
-        function handleChangeTeacherPassword(e) {
+        async function handleChangeTeacherPassword(e) {
             if (e) e.preventDefault();
             const curEl = document.getElementById('tp-current');
             const newEl = document.getElementById('tp-new');
             if (!curEl || !newEl) return;
-
             const currentPwd = curEl.value;
-            const newPwd = newEl.value.trim();
-
-            if (!newPwd) {
-                showToast('Mật khẩu mới không được để trống!', 'error');
+            const newPwd = newEl.value;
+            const user = firebaseAuth.currentUser;
+            if (!user || !user.email) {
+                showToast('Phiên đăng nhập Firebase không hợp lệ.', 'error');
                 return;
             }
-
-            const idx = state.teacherAccounts.findIndex(
-                t => t.username.toLowerCase() === (state.currentUser?.username || 'giaovien').toLowerCase()
-            );
-            if (idx < 0 || state.teacherAccounts[idx].password !== currentPwd) {
-                showToast('Mật khẩu hiện tại chưa đúng!', 'error');
+            if (newPwd.length < 8 || newPwd.length > 128) {
+                showToast('Mật khẩu mới phải có từ 8 đến 128 ký tự.', 'error');
                 return;
             }
-
-            state.teacherAccounts[idx].password = newPwd;
-            saveTeacherAccounts();
-            closeModal();
-            showToast('Đã cập nhật mật khẩu giáo viên thành công!', 'success');
+            if (!USE_SERVER_ACCOUNT_PROVISIONING) {
+                showToast('Backend đổi mật khẩu chưa được triển khai. Hãy thử lại sau khi hệ thống hoàn tất cấu hình máy chủ.', 'error');
+                return;
+            }
+            try {
+                const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPwd);
+                await user.reauthenticateWithCredential(credential);
+                await user.updatePassword(newPwd);
+                await completePasswordChangeViaFunction();
+                if (state.currentUser) state.currentUser.mustChangePassword = false;
+                saveActiveSession();
+                closeModal();
+                showToast('Đã đổi mật khẩu Firebase thành công.', 'success');
+                renderCurrentView();
+            } catch (error) {
+                console.error('Password change failed:', error);
+                const message = error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
+                    ? 'Mật khẩu hiện tại chưa đúng.'
+                    : (error.code === 'auth/weak-password' ? 'Mật khẩu mới chưa đủ mạnh.' : (error.message || 'Không thể đổi mật khẩu.'));
+                showToast(message, 'error');
+            }
         }
 
         // ================= 7. VIEW RENDERING FUNCTIONS =================
@@ -6582,8 +6597,8 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                             <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 mx-auto flex items-center justify-center text-2xl font-bold">
                                 <i class="fa-solid fa-key"></i>
                             </div>
-                            <h3 class="text-xl font-bold text-slate-800">Đổi Mật Khẩu Giáo Viên</h3>
-                            <p class="text-xs text-slate-500">Mật khẩu mới sẽ được lưu cố định trên thiết bị</p>
+                            <h3 class="text-xl font-bold text-slate-800">Đổi mật khẩu tài khoản</h3>
+                            <p class="text-xs text-slate-500">Mật khẩu được cập nhật trực tiếp trong Firebase Authentication.</p>
                         </div>
                         <form onsubmit="handleChangeTeacherPassword(event)" class="space-y-4">
                             <div>
