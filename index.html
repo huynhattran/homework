@@ -2274,20 +2274,16 @@
                     getAllFunctionPages((opts) => getTeacherQuizzesViaFunction(opts), 'quizzes'),
                     getAllFunctionPages((opts) => getTeacherSubmissionsViaFunction(opts), 'submissions')
                 ]);
-                state.categories = removeDefaultSampleClasses(state.categories)
-                    .filter(c => c.ownerUid !== uid)
-                    .concat(classRows.map(c => ({ ...c, ownerUid: uid })));
+                state.categories = classRows.map(c => ({ ...c, ownerUid: uid }));
                 state.users = studentRows.map(u => ({
                     uid: u.uid, username: u.username, name: u.name || u.username,
                     classId: u.classId || null, createdBy: uid
                 }));
-                state.quizzes = (state.quizzes || []).filter(q => q.teacherUid !== uid)
-                    .concat(quizRows.map(q => ({
-                        ...q, teacherUid: uid, ownerUid: uid, subject: 'Tổng hợp',
-                        questions: [], schemaVersion: q.schemaVersion || 2
-                    })));
-                state.submissions = (state.submissions || []).filter(row => row.teacherUid !== uid)
-                    .concat(submissionRows.map(row => {
+                state.quizzes = quizRows.map(q => ({
+                    ...q, teacherUid: uid, ownerUid: uid, subject: q.subject || 'Tổng hợp',
+                    questions: [], schemaVersion: q.schemaVersion || 2
+                }));
+                state.submissions = submissionRows.map(row => {
                         const reviewById = new Map((row.review || []).map(item => [item.questionId, item]));
                         return {
                             ...row,
@@ -2297,7 +2293,7 @@
                                 ...q, answer: reviewById.get(q.id)?.correctAnswer || '', explanation: ''
                             }))
                         };
-                    }));
+                    });
                 saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
                 return;
             }
