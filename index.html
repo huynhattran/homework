@@ -2170,13 +2170,18 @@
                     ...(state.quizzes || []).filter(q => q.categoryId !== classId),
                     ...cloudQuizzes
                 ];
-                const cloudSubmissions = submissionRows.map(row => ({
-                    ...row,
-                    studentUid: profile.uid,
-                    studentName: profile.name || profile.username,
-                    submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
-                    questionsSnapshot: []
-                }));
+                const cloudSubmissions = submissionRows.map(row => {
+                    const reviewById = new Map((row.review || []).map(item => [item.questionId, item]));
+                    return {
+                        ...row,
+                        studentUid: profile.uid,
+                        studentName: profile.name || profile.username,
+                        submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
+                        questionsSnapshot: (row.questionsSnapshot || []).map(q => ({
+                            ...q, answer: reviewById.get(q.id)?.correctAnswer || '', explanation: ''
+                        }))
+                    };
+                });
                 state.submissions = mergeCloudRecords(
                     (state.submissions || []).filter(row => row.studentUid !== profile.uid),
                     cloudSubmissions
@@ -2282,12 +2287,17 @@
                         questions: [], schemaVersion: q.schemaVersion || 2
                     })));
                 state.submissions = (state.submissions || []).filter(row => row.teacherUid !== uid)
-                    .concat(submissionRows.map(row => ({
-                        ...row,
-                        submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
-                        studentName: row.studentName || row.username,
-                        questionsSnapshot: []
-                    })));
+                    .concat(submissionRows.map(row => {
+                        const reviewById = new Map((row.review || []).map(item => [item.questionId, item]));
+                        return {
+                            ...row,
+                            submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
+                            studentName: row.studentName || row.username,
+                            questionsSnapshot: (row.questionsSnapshot || []).map(q => ({
+                                ...q, answer: reviewById.get(q.id)?.correctAnswer || '', explanation: ''
+                            }))
+                        };
+                    }));
                 saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
                 return;
             }
