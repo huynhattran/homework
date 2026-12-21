@@ -762,9 +762,17 @@ export const getStudentQuiz = onRequest(async (req, res) => {
     const quizSnap = await db.collection("quizzes").doc(quizId).get();
     if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
     const quiz = quizSnap.data();
-    if (quiz.published !== true || quiz.categoryId !== actor.profile.classId ||
+    if (quiz.categoryId !== actor.profile.classId ||
         quiz.teacherUid !== actor.profile.teacherUid) {
       return send(res, 404, { error: "Quiz not found" });
+    }
+    if (quiz.published !== true) {
+      const activeAttempt = await db.collection("quiz_attempts").doc(`${quizId}__${actor.uid}`).get();
+      const attempt = activeAttempt.exists ? activeAttempt.data() : null;
+      if (!attempt || attempt.status !== "in_progress" ||
+          !attempt.expiresAt || attempt.expiresAt.toMillis() <= Date.now()) {
+        return send(res, 404, { error: "Quiz not found" });
+      }
     }
     const questionsSnap = await db.collection("quizzes").doc(quizId)
       .collection("questions").orderBy("order").limit(100).get();
