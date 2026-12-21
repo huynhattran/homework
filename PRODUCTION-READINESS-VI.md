@@ -94,3 +94,5 @@ Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo vi
 - Kết quả lưu snapshot câu hỏi và review chấm máy chủ, giúp xem lại trên thiết bị khác mà không phải công khai answer key trước khi nộp.
 
 - Frontend đã có màn hình yêu cầu đổi mật khẩu lần đầu cho tài khoản được cấp mới; đổi mật khẩu qua Firebase Authentication/Functions thay vì lưu mật khẩu trong localStorage. Cờ hồ sơ được cập nhật qua Functions.
+
+- Hướng dẫn bài tập dạng văn bản đã có API riêng theo lớp và ownership; upload tệp đính kèm vẫn chưa bật vì chưa cấu hình Firebase Storage/Rules.
