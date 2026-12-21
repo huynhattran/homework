@@ -36,24 +36,24 @@ try {
     });
     await setDoc(doc(db, "quizzes", "quiz-a"), {
       title: "Practice A", categoryId: "class-a", teacherUid: "teacher-a",
-      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2
+      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2, sparkReady: true
     });
     await setDoc(doc(db, "quizzes", "quiz-b"), {
       title: "Practice B", categoryId: "class-b", teacherUid: "teacher-b",
-      ownerUid: "teacher-b", published: true, questionCount: 1, schemaVersion: 2
+      ownerUid: "teacher-b", published: true, questionCount: 1, schemaVersion: 2, sparkReady: true
     });
     await setDoc(doc(db, "quizzes", "quiz-unpublished"), {
       title: "Draft", categoryId: "class-a", teacherUid: "teacher-a",
-      ownerUid: "teacher-a", published: false, questionCount: 1, schemaVersion: 2
+      ownerUid: "teacher-a", published: false, questionCount: 1, schemaVersion: 2, sparkReady: true
     });
     await setDoc(doc(db, "quizzes", "quiz-legacy"), {
       title: "Legacy", categoryId: "class-a", teacherUid: "teacher-a",
-      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 1
+      ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 1, sparkReady: true
     });
     await setDoc(doc(db, "quizzes", "quiz-leaky"), {
       title: "Leaky", categoryId: "class-a", teacherUid: "teacher-a",
       ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2,
-      correctAnswer: "A"
+      sparkReady: false, correctAnswer: "A"
     });
     await setDoc(doc(db, "quizzes", "quiz-a", "questions", "q1"), {
       id: "q1", text: "Question?", options: { A: "One", B: "Two", C: "Three", D: "Four" }, order: 1
