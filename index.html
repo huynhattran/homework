@@ -2187,7 +2187,88 @@
                 return created.quiz;
             }
 
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                if (quiz.id && state.quizzes.some(item => item.id === quiz.id && item.sparkReady === true)) {
+                    throw new Error('Bản Spark hiện chỉ cho tạo đề mới; chưa hỗ trợ sửa đề đã lưu để tránh làm sai lịch sử.');
+                }
+                const created = await createTeacherQuizInFirestore(quiz);
+                quiz.id = created.id;
+                quiz.teacherUid = created.teacherUid;
+                quiz.ownerUid = created.ownerUid;
+                quiz.schemaVersion = 2;
+                quiz.sparkReady = true;
+                quiz.questionCount = created.questionCount;
+                quiz.published = true;
+                quiz.hasAttempts = false;
+                return created;
+            }
             throw new Error('Backend tạo đề thi chưa được triển khai. Không thể ghi đề có đáp án trực tiếp từ trình duyệt.');
+        }
+
+        // Create a new Spark quiz in three safe stages: unpublished metadata,
+        // answer-free questions + practice keys, then publish. Legacy quiz edits/deletes stay disabled.
+        async function createTeacherQuizInFirestore(quiz) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const ownedClass = (state.categories || []).find(item =>
+                item.id === quiz.categoryId && item.ownerUid === authUser.uid);
+            const sourceQuestions = Array.isArray(quiz.questions) ? quiz.questions : [];
+            if (!ownedClass || !String(quiz.title || '').trim() ||
+                !sourceQuestions.length || sourceQuestions.length > 100) {
+                throw new Error('Đề phải có tên, lớp do bạn quản lý và từ 1 đến 100 câu.');
+            }
+            const normalized = sourceQuestions.map((question, index) => {
+                const id = 'q_' + (index + 1);
+                const text = String(question.text || question.question || '').trim();
+                const options = question.options || {};
+                const answer = String(question.answer || question.correctAnswer || '').toUpperCase();
+                if (!text || text.length > 2000 ||
+                    !['A', 'B', 'C', 'D'].every(key =>
+                        typeof options[key] === 'string' && options[key].trim() && options[key].length <= 500) ||
+                    !['A', 'B', 'C', 'D'].includes(answer) ||
+                    String(question.explanation || '').length > 3000 ||
+                    (question.image != null && (typeof question.image !== 'string' ||
+                        question.image.length > 2048 || !/^https:\/\//i.test(question.image)))) {
+                    throw new Error('Câu ' + (index + 1) + ' thiếu nội dung, phương án, đáp án hoặc có dữ liệu không hợp lệ.');
+                }
+                return {
+                    id, question: {
+                        text, options: { A: options.A, B: options.B, C: options.C, D: options.D },
+                        ...(question.image ? { image: question.image } : {}), order: index
+                    },
+                    key: { answer, explanation: String(question.explanation || '') }
+                };
+            });
+            const quizRef = firestoreDb.collection('quizzes').doc();
+            const metadata = {
+                title: String(quiz.title).trim().slice(0, 160),
+                categoryId: ownedClass.id, teacherUid: authUser.uid, ownerUid: authUser.uid,
+                duration: Math.max(1, Math.min(300, Number(quiz.duration) || 15)),
+                published: false, questionCount: normalized.length,
+                subject: String(quiz.subject || '').trim().slice(0, 80),
+                schemaVersion: 2, sparkReady: true,
+                shuffleQuestions: quiz.shuffleQuestions !== false,
+                shuffleOptions: quiz.shuffleOptions !== false,
+                hasAttempts: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            await quizRef.set(metadata);
+            const batch = firestoreDb.batch();
+            normalized.forEach(item => {
+                batch.set(quizRef.collection('questions').doc(item.id), item.question);
+                batch.set(firestoreDb.collection('answer_keys').doc(quizRef.id)
+                    .collection('items').doc(item.id), item.key);
+            });
+            await batch.commit();
+            await quizRef.update({
+                published: true,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            return {
+                id: quizRef.id, ...metadata, published: true,
+                updatedAt: new Date().toISOString(), questions: []
+            };
         }
 
         // Spark-only quiz readers. These helpers are intentionally dormant while
@@ -4526,6 +4607,9 @@
         }
 
         function renderQuizLifecycleButton(quiz) {
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                return '<span class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">Spark · chỉ đọc</span>';
+            }
             if (USE_SERVER_QUIZ_FLOW) {
                 const action = quiz.published === true ? 'Ẩn đề' : 'Công khai';
                 const style = quiz.published === true
@@ -4565,9 +4649,9 @@
                             </td>
                             <td class="py-3.5 px-5 text-right">
                                 <div class="inline-flex items-center gap-1">
-                                    <button type="button" onclick="openTeacherEditorView('${quiz.id}')" class="px-2.5 py-1.5 text-brand-600 hover:bg-brand-50 rounded-lg text-xs font-semibold transition" title="Chỉnh sửa đề">
-                                        <i class="fa-solid fa-pen-to-square sm:mr-1"></i><span class="hidden sm:inline">Sửa</span>
-                                    </button>
+                                    ${USE_SPARK_CLIENT_CLASS_FLOW
+                                        ? '<span class="px-2.5 py-1.5 text-slate-400 text-xs">Không sửa đề đã xuất bản</span>'
+                                        : `<button type="button" onclick="openTeacherEditorView('${quiz.id}')" class="px-2.5 py-1.5 text-brand-600 hover:bg-brand-50 rounded-lg text-xs font-semibold transition" title="Chỉnh sửa đề"><i class="fa-solid fa-pen-to-square sm:mr-1"></i><span class="hidden sm:inline">Sửa</span></button>`}
                                     <button type="button" onclick="exportQuizPdf('${quiz.id}')" class="px-2.5 py-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition" title="Trộn đề và xuất PDF">
                                         <i class="fa-solid fa-file-pdf sm:mr-1"></i><span class="hidden sm:inline">PDF</span>
                                     </button>
@@ -6834,7 +6918,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                 showToast('Đã xuất bản bài kiểm tra và đồng bộ lên Firebase thành công!', 'success');
             } catch (err) {
                 console.error('Quiz cloud sync failed:', err);
-                if (USE_SERVER_QUIZ_FLOW) {
+                if (USE_SERVER_QUIZ_FLOW || USE_SPARK_CLIENT_CLASS_FLOW) {
                     if (existingIdx >= 0 && previousQuiz) state.quizzes[existingIdx] = previousQuiz;
                     else state.quizzes = state.quizzes.filter(q => q.id !== state.editorQuiz.id);
                     saveQuizzes();
