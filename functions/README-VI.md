@@ -157,7 +157,7 @@ POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng m
 
 - Tài khoản được tạo qua createManagedUser có cờ mustChangePassword=true.
 - Frontend yêu cầu người dùng đăng nhập lại mật khẩu hiện tại, xác thực lại Firebase Auth, gọi POST /changeOwnPassword sau khi reauthenticate với mật khẩu hiện tại để xóa cờ nhắc đổi mật khẩu.
-- Endpoint chỉ cho người dùng đang đăng nhập tự cập nhật cờ hồ sơ của chính mình; request được xác thực bằng ID token và rate limit.
+- Backend kiểm tra ID token có auth_time trong 5 phút gần nhất (frontend reauthenticate bằng mật khẩu hiện tại), cập nhật password qua Firebase Admin Auth và xóa cờ mustChangePassword. Endpoint có rate limit.
 - Không dùng mật khẩu lưu trong localStorage. Không bật cấp tài khoản server trước khi Functions đã deploy và luồng đổi mật khẩu đã smoke-test.
 
 
