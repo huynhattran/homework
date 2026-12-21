@@ -12,6 +12,8 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 
 ## Triển khai
 
+**Điều kiện quan trọng:** Firebase Cloud Functions yêu cầu project dùng gói Blaze có liên kết Cloud Billing. Đây là gói trả theo mức sử dụng; có hạn mức miễn phí nhưng vẫn có thể phát sinh phí khi vượt hạn mức hoặc từ tài nguyên triển khai. Trước khi bật billing, cần có người lớn/chủ tài khoản dự án xem xét, đặt ngân sách và giới hạn chi tiêu. Không bật billing chỉ để thử nếu chưa hiểu các khoản phí.
+
 1. Kiểm tra Firestore database region trong Firebase Console. Mặc định code dùng `us-central1`; nếu Firestore ở region khác, sửa `REGION` trong `functions/index.js` trước khi deploy để giảm độ trễ và tránh đặt function sai vùng.
 2. Cài Firebase CLI và đăng nhập bằng tài khoản có quyền triển khai project.
 3. Từ thư mục gốc repository, chạy:
