@@ -62,8 +62,26 @@ test("browser code cannot provision Firebase users or write protected collection
   assert.doesNotMatch(html, /createUserWithEmailAndPassword/);
   assert.doesNotMatch(html, /\.password\s*===\s*password/);
   assert.doesNotMatch(html, /teacherAccounts\.find/);
-  assert.doesNotMatch(html, /firestoreDb\.collection\(['"](?:categories|quizzes|submissions|answer_keys|usernames)['"]\)[\s\S]{0,300}\.(?:set|update|delete)\(/);
+  assert.doesNotMatch(html, /firestoreDb\.collection\(['"](?:quizzes|submissions|answer_keys|usernames)['"]\)/);
   assert.doesNotMatch(html, /firestoreDb\.collection\(['"]submissions['"]\)/);
+  assert.match(html, /async function createTeacherClassInFirestore/);
+  assert.match(html, /async function updateTeacherClassInFirestore/);
+  assert.match(html, /ownerUid: authUser\.uid/);
+  assert.match(html, /createdBy: authUser\.uid/);
+});
+
+test("Spark class writes derive ownership from Firebase Auth and cannot alter ownership metadata", () => {
+  const createClass = html.match(/async function createTeacherClassInFirestore\([\s\S]*?\n        }/);
+  const updateClass = html.match(/async function updateTeacherClassInFirestore\([\s\S]*?\n        }/);
+  assert.ok(createClass);
+  assert.ok(updateClass);
+  assert.match(createClass[0], /state\.currentUser\?\.uid !== authUser\.uid/);
+  assert.match(createClass[0], /ownerUid: authUser\.uid/);
+  assert.match(createClass[0], /createdBy: authUser\.uid/);
+  assert.match(updateClass[0], /state\.currentUser\?\.uid !== authUser\.uid/);
+  assert.match(updateClass[0], /ref\.update\(/);
+  assert.doesNotMatch(updateClass[0], /ownerUid\s*:/);
+  assert.doesNotMatch(updateClass[0], /createdBy\s*:/);
 });
 
 
@@ -77,10 +95,11 @@ test("server-backed frontend transports support Firebase App Check tokens", () =
   assert.match(html, /firebase-app-check-site-key/);
 });
 
-test("browser Firestore access is limited to the signed-in user's own profile", () => {
+test("browser Firestore access is limited to own profile reads and teacher-owned classes", () => {
   const collectionNames = [...html.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1]);
-  assert.ok(collectionNames.length > 0, "expected the profile lookup to remain explicit");
-  assert.deepEqual([...new Set(collectionNames)], ["users"]);
+  assert.ok(collectionNames.length > 0, "expected explicit Firestore paths");
+  assert.deepEqual([...new Set(collectionNames)], ["users", "categories"]);
   assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)\s*(?!\.doc\s*\()/);
+  assert.match(html, /\.collection\(['"]categories['"]\)\s*\n\s*\.where\(['"]ownerUid['"],\s*['"]==['"],\s*authUser\.uid\)/);
 });
