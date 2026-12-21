@@ -2209,58 +2209,55 @@
             state.teacherClassTab = tab === 'assignments' ? 'assignments' : 'quizzes';
             renderCurrentView();
         }
-        function uploadClassMaterial(e) {
+        async function uploadClassMaterial(e) {
             if (e) e.preventDefault();
             const cat = state.selectedClassCategory;
             if (!cat) return;
-            const titleInput = document.getElementById('class-assignment-title');
-            const descInput = document.getElementById('class-assignment-desc');
-            const dueInput = document.getElementById('class-assignment-due');
-            const input = document.getElementById('class-material-file');
-            const file = input && input.files && input.files[0];
-            const customTitle = titleInput ? titleInput.value.trim() : '';
-            const description = descInput ? descInput.value.trim() : '';
-            const dueDate = dueInput ? dueInput.value.trim() : '';
+            const title = document.getElementById('class-assignment-title')?.value.trim() || '';
+            const description = document.getElementById('class-assignment-desc')?.value.trim() || '';
+            const dueDate = document.getElementById('class-assignment-due')?.value.trim() || '';
+            const file = document.getElementById('class-material-file')?.files?.[0] || null;
 
-            if (!customTitle && !file) {
-                showToast('Vui lòng nhập tên bài tập hoặc chọn tệp đính kèm!', 'error');
+            if (!USE_SERVER_DATA_FLOW) {
+                showToast('Backend quản lý bài tập chưa được triển khai.', 'error');
                 return;
             }
-            if (file && file.size > 8 * 1024 * 1024) {
-                showToast('File tối đa 8 MB để tránh đầy bộ nhớ trình duyệt.', 'error');
+            if (file) {
+                showToast('Tệp đính kèm chưa được bật vì dự án chưa cấu hình Firebase Storage. Hãy bỏ tệp và lưu hướng dẫn dạng văn bản.', 'error');
                 return;
             }
-            const finalizeSave = (fileDataUrl = '', fileName = '', fileType = '') => {
-                state.classMaterials.push({
-                    id: 'mat_' + Date.now(),
-                    classId: cat.id,
-                    title: customTitle || fileName || 'Bài tập lớp học',
-                    name: fileName || customTitle || 'Bài tập lớp học',
-                    description: description,
-                    dueDate: dueDate,
-                    type: fileType || 'text/plain',
-                    dataUrl: fileDataUrl,
-                    uploadedAt: new Date().toISOString(),
-                    uploadedBy: state.currentUser?.username || 'giaovien'
+            if (!title) {
+                showToast('Vui lòng nhập tiêu đề bài tập.', 'error');
+                return;
+            }
+            try {
+                const result = await manageTeacherMaterialViaFunction('create', {
+                    classId: cat.id, title, description, dueDate
                 });
+                state.classMaterials = [result.material, ...(state.classMaterials || [])];
                 saveClassMaterials();
                 closeModal();
-                showToast('Đã thêm bài tập cho lớp thành công!', 'success');
+                showToast('Đã giao hướng dẫn bài tập cho lớp.', 'success');
                 renderCurrentView();
-            };
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = () => finalizeSave(reader.result, file.name, file.type || 'application/octet-stream');
-                reader.readAsDataURL(file);
-            } else {
-                finalizeSave('', '', 'text/plain');
+            } catch (error) {
+                showToast(error.message || 'Không thể lưu bài tập lên máy chủ.', 'error');
             }
         }
-        function deleteClassMaterial(id) {
-            state.classMaterials = state.classMaterials.filter(m => m.id !== id);
-            saveClassMaterials();
-            showToast('Đã xóa bài tập khỏi lớp.', 'info');
-            renderCurrentView();
+
+        async function deleteClassMaterial(id) {
+            if (!USE_SERVER_DATA_FLOW) {
+                showToast('Backend quản lý bài tập chưa được triển khai.', 'error');
+                return;
+            }
+            try {
+                await manageTeacherMaterialViaFunction('delete', { id });
+                state.classMaterials = (state.classMaterials || []).filter(material => material.id !== id);
+                saveClassMaterials();
+                showToast('Đã xóa bài tập khỏi lớp.', 'success');
+                renderCurrentView();
+            } catch (error) {
+                showToast(error.message || 'Không thể xóa bài tập.', 'error');
+            }
         }
 
         // Lớp được lấy trực tiếp từ phân công mới nhất của giáo viên trong danh sách tài khoản.
