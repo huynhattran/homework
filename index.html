@@ -6306,6 +6306,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             clearEditorDraft();
 
             const existingIdx = state.quizzes.findIndex(q => q.id === state.editorQuiz.id);
+            const previousQuiz = existingIdx >= 0 ? JSON.parse(JSON.stringify(state.quizzes[existingIdx])) : null;
             if (existingIdx >= 0) {
                 state.quizzes[existingIdx] = state.editorQuiz;
             } else {
@@ -6319,7 +6320,14 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                 showToast('Đã xuất bản bài kiểm tra và đồng bộ lên Firebase thành công!', 'success');
             } catch (err) {
                 console.error('Quiz cloud sync failed:', err);
-                showToast('Đề đã lưu trên thiết bị này nhưng chưa đồng bộ cloud: ' + (err.message || 'lỗi Firestore'), 'error');
+                if (USE_SERVER_QUIZ_FLOW) {
+                    if (existingIdx >= 0 && previousQuiz) state.quizzes[existingIdx] = previousQuiz;
+                    else state.quizzes = state.quizzes.filter(q => q.id !== state.editorQuiz.id);
+                    saveQuizzes();
+                    showToast('Máy chủ từ chối thay đổi. Dữ liệu đề trên thiết bị đã được khôi phục: ' + (err.message || 'lỗi backend'), 'error');
+                    return;
+                }
+                showToast('Đề chỉ lưu trên thiết bị này; chưa đồng bộ cloud: ' + (err.message || 'backend chưa sẵn sàng'), 'error');
             }
 
             const cat = state.categories.find(c => c.id === categoryId);
