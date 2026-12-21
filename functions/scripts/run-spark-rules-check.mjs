@@ -89,6 +89,10 @@ try {
   await assertSucceeds(setDoc(doc(teacherA, "categories", "class-a-new"), {
     name: "New class", ownerUid: "teacher-a", createdBy: "teacher-a"
   }));
+  await assertFails(setDoc(doc(teacherA, "categories", "class-a-extra"), {
+    name: "Unexpected field", ownerUid: "teacher-a", createdBy: "teacher-a",
+    isAdmin: true
+  }));
   await assertFails(setDoc(doc(teacherA, "categories", "class-b-forged"), {
     name: "Forged class", ownerUid: "teacher-b", createdBy: "teacher-a"
   }));
