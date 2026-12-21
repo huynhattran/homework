@@ -12,7 +12,7 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 4. Frontend xác định lớp thuộc giáo viên bằng `categories/{classId}.ownerUid`. Endpoint `createManagedUser` cũng kiểm tra `ownerUid`, nên điều kiện sở hữu lớp hiện thống nhất.
 5. Backend yêu cầu mật khẩu **8–128 ký tự**. Hai form frontend hiện đã đồng bộ kiểm tra tối thiểu 8 ký tự; ô mật khẩu học sinh cũng được đổi sang kiểu password.
 6. Form tự đăng ký học sinh hiện bị vô hiệu hóa và hiển thị thông báo liên hệ giáo viên. Không nên tự ý bật lại đăng ký công khai.
-7. Frontend không còn truy cập trực tiếp các collection đặc quyền. Dashboard giáo viên/học sinh, quản lý lớp, roster, quiz, submissions và luồng chấm điểm có adapters gọi Functions; chỉ đọc trực tiếp hồ sơ `users/{uid}` của chính người đăng nhập. Các feature flag vẫn tắt vì backend chưa deploy.
+7. Frontend không còn truy cập trực tiếp các collection đặc quyền: rà soát `index.html` xác nhận các lệnh Firestore trực tiếp chỉ đọc `users/{uid}` của người đang đăng nhập. Dashboard giáo viên/học sinh, quản lý lớp, roster, quiz, submissions và luồng chấm điểm có adapters gọi Functions. Tuy vậy các feature flag vẫn tắt; logic lưu trữ cục bộ/đề cũ còn tồn tại và không được xem là dữ liệu cloud đã xác minh.
 
 ## Trình tự tích hợp an toàn
 
