@@ -1730,6 +1730,7 @@
 
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
         const USE_SERVER_QUIZ_FLOW = false;
+        const USE_SERVER_DATA_FLOW = false;
 
         async function callQuizFunction(functionName, { method = 'POST', query = null, body = null } = {}) {
             const currentUser = firebaseAuth.currentUser;
@@ -1753,6 +1754,22 @@
             try { result = await response.json(); } catch (error) { /* Ignore non-JSON error responses. */ }
             if (!response.ok) throw new Error(result.error || `Backend lỗi (${response.status}).`);
             return result;
+        }
+
+        async function getStudentClassViaFunction() {
+            return callQuizFunction('studentClass', { method: 'GET' });
+        }
+
+        async function getAllFunctionPages(fetchPage, key) {
+            const rows = [];
+            let cursor = null;
+            for (let page = 0; page < 100; page++) {
+                const result = await fetchPage({ limit: 100, cursor });
+                rows.push(...(Array.isArray(result[key]) ? result[key] : []));
+                cursor = result.nextCursor || null;
+                if (!cursor) break;
+            }
+            return rows;
         }
 
         async function getStudentQuizViaFunction(quizId) {
@@ -2128,6 +2145,38 @@
             if (state.role !== 'student' || !profile?.uid || !firebaseAuth.currentUser) return;
             const classId = profile.classId || state.currentUser?.classId;
             if (!classId) return;
+
+            if (USE_SERVER_DATA_FLOW) {
+                const [classResult, quizRows, submissionRows] = await Promise.all([
+                    getStudentClassViaFunction(),
+                    getAllFunctionPages((opts) => getStudentQuizzesViaFunction(opts), 'quizzes'),
+                    getAllFunctionPages((opts) => getStudentSubmissionsViaFunction(opts), 'submissions')
+                ]);
+                state.categories = (state.categories || []).filter(c => c.id !== classId);
+                if (classResult.class) state.categories.push(classResult.class);
+                const cloudQuizzes = quizRows.map(q => ({
+                    ...q, categoryId: classId, teacherUid: profile.teacherUid || '',
+                    subject: 'Tổng hợp', schemaVersion: 2, questions: []
+                }));
+                state.quizzes = [
+                    ...(state.quizzes || []).filter(q => q.categoryId !== classId),
+                    ...cloudQuizzes
+                ];
+                const cloudSubmissions = submissionRows.map(row => ({
+                    ...row,
+                    studentUid: profile.uid,
+                    studentName: profile.name || profile.username,
+                    submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
+                    questionsSnapshot: []
+                }));
+                state.submissions = mergeCloudRecords(
+                    (state.submissions || []).filter(row => row.studentUid !== profile.uid),
+                    cloudSubmissions
+                );
+                saveCategories(); saveQuizzes(); saveSubmissions();
+                return;
+            }
+
             const [quizSnap, submissionSnap] = await Promise.all([
                 firestoreDb.collection('quizzes').where('categoryId', '==', classId).get(),
                 firestoreDb.collection('submissions').where('studentUid', '==', profile.uid).get()
@@ -2135,8 +2184,6 @@
             const cloudQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .filter(q => q.teacherUid && Array.isArray(q.questions));
             const cloudSubmissions = submissionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-            // Replace cached quizzes for this class so a quiz deleted by the teacher
-            // does not remain visible on a student's other device.
             state.quizzes = [
                 ...(state.quizzes || []).filter(q => q.categoryId !== classId),
                 ...cloudQuizzes
@@ -2173,6 +2220,37 @@
         async function loadTeacherCloudData() {
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) return;
             const uid = state.currentUser.uid;
+
+            if (USE_SERVER_DATA_FLOW) {
+                const [classRows, studentRows, quizRows, submissionRows] = await Promise.all([
+                    getTeacherClassesViaFunction().then(result => result.classes || []),
+                    getAllFunctionPages((opts) => getTeacherStudentsViaFunction(opts), 'students'),
+                    getAllFunctionPages((opts) => getTeacherQuizzesViaFunction(opts), 'quizzes'),
+                    getAllFunctionPages((opts) => getTeacherSubmissionsViaFunction(opts), 'submissions')
+                ]);
+                state.categories = removeDefaultSampleClasses(state.categories)
+                    .filter(c => c.ownerUid !== uid)
+                    .concat(classRows.map(c => ({ ...c, ownerUid: uid })));
+                state.users = studentRows.map(u => ({
+                    uid: u.uid, username: u.username, name: u.name || u.username,
+                    classId: u.classId || null, createdBy: uid
+                }));
+                state.quizzes = (state.quizzes || []).filter(q => q.teacherUid !== uid)
+                    .concat(quizRows.map(q => ({
+                        ...q, teacherUid: uid, ownerUid: uid, subject: 'Tổng hợp',
+                        questions: [], schemaVersion: q.schemaVersion || 2
+                    })));
+                state.submissions = (state.submissions || []).filter(row => row.teacherUid !== uid)
+                    .concat(submissionRows.map(row => ({
+                        ...row,
+                        submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
+                        studentName: row.studentName || row.username,
+                        questionsSnapshot: []
+                    })));
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
+                return;
+            }
+
             const [categorySnap, studentSnap, quizSnap, submissionSnap] = await Promise.all([
                 firestoreDb.collection('categories').get(),
                 firestoreDb.collection('users').where('createdBy', '==', uid).get(),
