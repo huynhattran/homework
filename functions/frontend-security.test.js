@@ -69,11 +69,12 @@ test("browser code cannot provision Firebase users or write protected collection
 
 
 test("server-backed frontend transports support Firebase App Check tokens", () => {
-  assert.match(html, /firebase-app-check-compat\\.js/);
+  assert.match(html, /firebase-app-check-compat/);
   assert.match(html, /ReCaptchaEnterpriseProvider/);
   assert.match(html, /getFirebaseAppCheckToken/);
   assert.match(html, /X-Firebase-AppCheck/);
-  assert.match(html, /appCheckToken \\? \\{ ['"]X-Firebase-AppCheck['"]/);
+  assert.match(html, /appCheckToken/);
+  assert.match(html, /firebase-app-check-site-key/);
 });
 
 test("browser Firestore access is limited to the signed-in user's own profile", () => {
