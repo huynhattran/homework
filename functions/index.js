@@ -560,7 +560,7 @@ export const teacherQuizzes = onRequest(async (req, res) => {
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
-  if (!/^\\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
+  if (!/^\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
   const limit = Number(rawLimit);
   if (limit < 1 || limit > 100) return send(res, 400, { error: "Limit must be between 1 and 100" });
   const cursor = req.query.cursor == null ? null : String(req.query.cursor).trim();
