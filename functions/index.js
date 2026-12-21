@@ -363,9 +363,12 @@ async function handleTeacherClasses(req, res) {
       await db.runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
         if (!snapshot.exists || snapshot.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
-        const students = await tx.get(db.collection("users").where("classId", "==", ref.id).limit(1));
-        const quizzes = await tx.get(db.collection("quizzes").where("categoryId", "==", ref.id).limit(1));
-        if (!students.empty || !quizzes.empty) throw new Error("CLASS_NOT_EMPTY");
+        const [students, quizzes, materials] = await Promise.all([
+          tx.get(db.collection("users").where("classId", "==", ref.id).limit(1)),
+          tx.get(db.collection("quizzes").where("categoryId", "==", ref.id).limit(1)),
+          tx.get(db.collection("class_materials").where("classId", "==", ref.id).limit(1))
+        ]);
+        if (!students.empty || !quizzes.empty || !materials.empty) throw new Error("CLASS_NOT_EMPTY");
         tx.delete(ref);
       });
       return send(res, 200, { ok: true, deletedId: ref.id });
@@ -373,7 +376,7 @@ async function handleTeacherClasses(req, res) {
     return send(res, 400, { error: "Unknown class action" });
   } catch (error) {
     if (error.message === "CLASS_NOT_OWNED") return send(res, 404, { error: "Class not found" });
-    if (error.message === "CLASS_NOT_EMPTY") return send(res, 409, { error: "Class still has students or quizzes" });
+    if (error.message === "CLASS_NOT_EMPTY") return send(res, 409, { error: "Class still has students, quizzes or materials" });
     console.error("teacherClasses mutation failed", error);
     return send(res, 500, { error: "Could not update class" });
   }
@@ -1388,6 +1391,137 @@ export const teacherSubmissions = onRequest(async (req, res) => {
 });
 
 // Student-facing list APIs expose only assigned quiz metadata and the signed-in student's own results.
+export const teacherMaterials = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  if (req.method === "GET") {
+    const classId = String(req.query.classId ?? "").trim();
+    if (classId) {
+      const classSnap = await db.collection("categories").doc(classId).get();
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+        return send(res, 404, { error: "Class not found" });
+      }
+    }
+    try {
+      let query = db.collection("class_materials").where("teacherUid", "==", actor.uid);
+      if (classId) query = query.where("classId", "==", classId);
+      const snapshot = await query.orderBy("uploadedAt", "desc").limit(100).get();
+      return send(res, 200, {
+        ok: true,
+        materials: snapshot.docs.map(doc => {
+          const data = doc.data();
+          return {
+            id: doc.id, classId: data.classId, title: data.title,
+            description: data.description || "", dueDate: data.dueDate || "",
+            uploadedBy: data.uploadedBy || "", uploadedAt: data.uploadedAt?.toDate?.().toISOString?.() || null
+          };
+        })
+      });
+    } catch (error) {
+      console.error("teacherMaterials list failed", error);
+      return send(res, 500, { error: "Could not load class materials" });
+    }
+  }
+
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const action = String(input.action ?? "");
+  const materialId = String(input.id ?? "").trim();
+
+  if (action === "delete") {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(materialId)) return send(res, 400, { error: "Invalid material id" });
+    try {
+      const ref = db.collection("class_materials").doc(materialId);
+      await db.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists || snap.data()?.teacherUid !== actor.uid) throw new Error("MATERIAL_NOT_OWNED");
+        tx.delete(ref);
+      });
+      return send(res, 200, { ok: true, id: materialId });
+    } catch (error) {
+      if (error.message === "MATERIAL_NOT_OWNED") return send(res, 404, { error: "Material not found" });
+      console.error("teacherMaterials delete failed", error);
+      return send(res, 500, { error: "Could not delete class material" });
+    }
+  }
+
+  if (action !== "create") return send(res, 400, { error: "Unknown material action" });
+  const classId = String(input.classId ?? "").trim();
+  const title = String(input.title ?? "").trim();
+  const description = String(input.description ?? "").trim();
+  const dueDate = String(input.dueDate ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(classId)) return send(res, 400, { error: "Invalid class id" });
+  if (!title || title.length > 120) return send(res, 400, { error: "Title must be 1–120 characters" });
+  if (description.length > 5000) return send(res, 400, { error: "Description is too long" });
+  if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return send(res, 400, { error: "Invalid due date" });
+
+  const classRef = db.collection("categories").doc(classId);
+  const materialRef = db.collection("class_materials").doc();
+  try {
+    await db.runTransaction(async tx => {
+      const classSnap = await tx.get(classRef);
+      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
+      tx.update(classRef, { materialProvisioningVersion: FieldValue.increment(1) });
+      tx.create(materialRef, {
+        classId, teacherUid: actor.uid, title, description, dueDate,
+        uploadedBy: actor.profile.username || actor.profile.name || "",
+        uploadedAt: FieldValue.serverTimestamp()
+      });
+    });
+    return send(res, 201, {
+      ok: true,
+      material: {
+        id: materialRef.id, classId, title, description, dueDate,
+        uploadedBy: actor.profile.username || actor.profile.name || "",
+        uploadedAt: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    if (error.message === "CLASS_NOT_OWNED") return send(res, 404, { error: "Class not found" });
+    console.error("teacherMaterials create failed", error);
+    return send(res, 500, { error: "Could not create class material" });
+  }
+});
+
+export const studentMaterials = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const classId = String(actor.profile.classId ?? "").trim();
+  const teacherUid = String(actor.profile.teacherUid ?? "").trim();
+  if (!classId || !teacherUid) return send(res, 200, { ok: true, materials: [] });
+  try {
+    const classSnap = await db.collection("categories").doc(classId).get();
+    if (!classSnap.exists || classSnap.data()?.ownerUid !== teacherUid) {
+      return send(res, 200, { ok: true, materials: [] });
+    }
+    const snapshot = await db.collection("class_materials")
+      .where("classId", "==", classId)
+      .where("teacherUid", "==", teacherUid)
+      .orderBy("uploadedAt", "desc")
+      .limit(100)
+      .get();
+    return send(res, 200, {
+      ok: true,
+      materials: snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id, classId, title: data.title,
+          description: data.description || "", dueDate: data.dueDate || "",
+          uploadedBy: data.uploadedBy || "", uploadedAt: data.uploadedAt?.toDate?.().toISOString?.() || null
+        };
+      })
+    });
+  } catch (error) {
+    console.error("studentMaterials failed", error);
+    return send(res, 500, { error: "Could not load class materials" });
+  }
+});
+
 export const studentClass = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
