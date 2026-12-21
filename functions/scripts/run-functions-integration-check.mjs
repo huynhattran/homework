@@ -216,6 +216,26 @@ async function main() {
   });
   assert.equal(hiddenQuiz.status, 404);
 
+  const concurrentQuizResult = await requestApi("createTeacherQuiz", teacher.token, {
+    method: "POST", body: { ...quizPayload, title: "Concurrent Submission Quiz" }
+  });
+  assert.equal(concurrentQuizResult.status, 201);
+  const concurrentQuizId = concurrentQuizResult.data.quiz.id;
+  const concurrentAttempt = await requestApi("startStudentQuiz", student.token, {
+    method: "POST", body: { quizId: concurrentQuizId }
+  });
+  assert.equal(concurrentAttempt.status, 201);
+  const duplicateSubmissionBody = {
+    quizId: concurrentQuizId,
+    attemptId: concurrentAttempt.data.attempt.id,
+    answers: { q1: "B" }
+  };
+  const duplicateSubmissions = await Promise.all([
+    requestApi("submitStudentQuiz", student.token, { method: "POST", body: duplicateSubmissionBody }),
+    requestApi("submitStudentQuiz", student.token, { method: "POST", body: duplicateSubmissionBody })
+  ]);
+  assert.deepEqual(duplicateSubmissions.map(item => item.status).sort(), [200, 409]);
+
   const managedAuth = createClientAuth("eduquiz-it-managed-student");
   const managedCredential = await signInWithEmailAndPassword(
     managedAuth, "managed-it@accounts.eduquiz.local", PASSWORD
