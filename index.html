@@ -1818,12 +1818,12 @@
                 return;
             }
             const role = document.getElementById('managed-account-role')?.value;
-            const name = (document.getElementById('managed-account-name')?.value || '').trim();
             const username = (document.getElementById('managed-account-username')?.value || '').trim().toLowerCase();
+            const name = username;
             const password = document.getElementById('managed-account-password')?.value || '';
             const button = document.getElementById('managed-account-submit');
             const status = document.getElementById('managed-account-status');
-            if (role !== 'teacher' || !name || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8) {
+            if (role !== 'teacher' || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8) {
                 if (status) status.textContent = 'Kiểm tra lại thông tin: username 3–30 ký tự a-z, 0-9, dấu chấm, gạch dưới hoặc gạch ngang; mật khẩu tối thiểu 8 ký tự.';
                 return;
             }
@@ -1895,8 +1895,7 @@
                     <div><h2 class="font-bold text-slate-800">Cấp tài khoản giáo viên</h2><p class="text-sm text-slate-600 mt-1">Người dùng đăng nhập bằng tên tài khoản và mật khẩu. Hệ thống tự tạo email nội bộ cho Firebase; không cần email thật.</p></div>
                     <form id="admin-create-account-form" onsubmit="createFirebaseManagedAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="text-xs font-bold text-slate-700">Vai trò<select id="managed-account-role" required class="mt-1 w-full border rounded-xl px-3 py-3 text-sm"><option value="teacher">Giáo viên</option></select></label>
-                        <label class="text-xs font-bold text-slate-700">Họ và tên<input id="managed-account-name" required maxlength="80" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Nguyễn Văn An"></label>
-                        <label class="text-xs font-bold text-slate-700">Tên đăng nhập (username)<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
+                        <label class="text-xs font-bold text-slate-700">Tên tài khoản (dùng để đăng nhập và hiển thị)<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
                         <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 8 ký tự)<input id="managed-account-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
                         <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" ${USE_SERVER_ACCOUNT_PROVISIONING ? '' : 'disabled'} class="px-5 py-3 rounded-xl ${USE_SERVER_ACCOUNT_PROVISIONING ? 'bg-blue-700 hover:bg-blue-800' : 'bg-slate-300 cursor-not-allowed'} text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">${USE_SERVER_ACCOUNT_PROVISIONING ? 'Admin cấp tài khoản giáo viên; giáo viên sẽ tự cấp tài khoản học sinh trong lớp mình.' : 'Chờ triển khai và kiểm thử Cloud Functions trước khi cấp tài khoản.'}</p></div>
                     </form>
