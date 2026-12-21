@@ -58,3 +58,5 @@ jobs:
         run: npm exec --prefix functions -- playwright install --with-deps chromium
       - name: Run browser smoke tests
         run: npm run test:browser --prefix functions
+      - name: Run Firebase Auth browser E2E with emulators
+        run: npm run test:browser:e2e --prefix functions
