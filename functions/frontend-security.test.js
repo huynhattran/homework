@@ -14,6 +14,7 @@ test("public frontend does not ship built-in demo credentials", () => {
   assert.doesNotMatch(html, /hocsinh\s*\/\s*123456/i);
   assert.match(html, /const DEFAULT_USERS = \[\];/);
   assert.match(html, /const DEFAULT_TEACHER_ACCOUNTS = \[\];/);
+  assert.match(html, /const DEFAULT_QUIZZES = \[\];/);
 });
 
 test("server-side quiz and account migrations remain opt-in until integration is complete", () => {
