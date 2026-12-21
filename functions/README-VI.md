@@ -77,3 +77,12 @@ Các endpoint chưa được deploy và frontend chưa gọi chúng. Không mở
 - Nếu truyền `classId`, backend xác minh lớp thuộc giáo viên hiện tại trước khi truy vấn.
 - Chỉ trả metadata cần cho màn hình quản lý đề: ID, tiêu đề, lớp, thời lượng, số câu, trạng thái công khai, thời điểm cập nhật và phiên bản schema. Không đọc hoặc trả nội dung answer key.
 - Kết quả sắp xếp theo `updatedAt` giảm dần, có cursor phân trang. Truy vấn có thêm bộ lọc lớp có thể cần composite index Firestore; khi triển khai, tạo index theo thông báo lỗi/index link do Firestore cung cấp.
+
+## API danh sách kết quả của giáo viên (mới, chưa nối frontend)
+
+- `GET /teacherSubmissions` — yêu cầu Firebase ID token của giáo viên đang hoạt động.
+- Query tùy chọn: `?quizId=<id-đề>&classId=<id-lớp>&studentUid=<uid>&limit=50&cursor=<submission-id>`; `limit` từ 1 đến 100.
+- Mỗi bộ lọc lớp, đề hoặc học sinh đều được kiểm tra quyền sở hữu trước khi truy vấn. Cursor cũng phải trỏ tới kết quả thuộc đúng giáo viên và khớp các bộ lọc đang dùng.
+- Chỉ trả kết quả của đề do giáo viên hiện tại sở hữu: thông tin học sinh, điểm, số câu đúng/sai, thời gian làm bài, thời điểm nộp và cờ đúng/sai theo từng câu. Không trả answer key, lời giải hay nội dung xác thực.
+- Truy vấn kết hợp nhiều bộ lọc có thể cần composite index Firestore. Tạo index theo link gợi ý trong lỗi Firestore khi triển khai; không nới Rules để né lỗi index.
+- Endpoint chưa deploy và chưa nối giao diện. Cần Emulator integration tests cho truy cập chéo giáo viên/lớp/đề/học sinh và kiểm tra phân trang trước production.
