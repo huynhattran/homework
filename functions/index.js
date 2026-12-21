@@ -422,6 +422,7 @@ export const teacherStudents = onRequest(async (req, res) => {
     let scanned = 0;
     let hasMore = false;
     let lastScanned = pageCursor;
+    let lastReturnedDoc = null;
     while (students.length <= limit) {
       let pageQuery = query.limit(200);
       if (lastScanned) pageQuery = pageQuery.startAfter(lastScanned);
@@ -440,6 +441,7 @@ export const teacherStudents = onRequest(async (req, res) => {
           classId: student.classId || null,
           mustChangePassword: student.mustChangePassword === true
         });
+        if (students.length <= limit) lastReturnedDoc = doc;
         if (students.length > limit) break;
       }
       if (students.length > limit) {
@@ -455,7 +457,7 @@ export const teacherStudents = onRequest(async (req, res) => {
       students: pageStudents,
       limit,
       scanned,
-      nextCursor: hasMore && lastScanned ? lastScanned.id : null
+      nextCursor: hasMore && lastReturnedDoc ? lastReturnedDoc.id : null
     });
   } catch (error) {
     console.error("teacherStudents failed", error);
