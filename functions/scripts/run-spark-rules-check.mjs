@@ -202,7 +202,7 @@ try {
 
   // Teacher may create a question only without answer-bearing properties.
   await assertSucceeds(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q2"), {
-    id: "q2", text: "Safe", options: { A: "A", B: "B" }, order: 2
+    text: "Safe", options: { A: "A", B: "B", C: "C", D: "D" }, order: 2
   }));
   await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q3"), {
     id: "q3", text: "Unsafe", options: { A: "A" }, answer: "A"
