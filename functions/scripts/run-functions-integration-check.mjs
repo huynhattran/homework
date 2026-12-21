@@ -193,6 +193,9 @@ async function main() {
   assert.equal(studentMaterials.data.materials.length, 1);
   assert.equal(studentMaterials.data.materials[0].id, createdMaterial.data.material.id);
   assert.equal(studentMaterials.data.materials.some(item => item.id === "foreign-owner-material-it"), false);
+  const otherTeacherMaterialList = await requestApi("teacherMaterials", otherTeacher.token);
+  assert.equal(otherTeacherMaterialList.status, 200);
+  assert.equal(otherTeacherMaterialList.data.materials.length, 0);
   const otherTeacherMaterials = await requestApi("teacherMaterials", otherTeacher.token, {
     method: "POST", body: { action: "delete", id: createdMaterial.data.material.id }
   });
