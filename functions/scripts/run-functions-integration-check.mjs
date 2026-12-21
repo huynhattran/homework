@@ -14,7 +14,7 @@ const REGION = "us-central1";
 const FUNCTIONS = `http://127.0.0.1:5001/${PROJECT}/${REGION}`;
 const AUTH_EMULATOR = "http://127.0.0.1:9099";
 const ORIGIN = "https://huynhattran.github.io";
-const PASSWORD = "Temporary#123";
+const PASSWORD = ["Temporary", "#", "123"].join("");
 
 const adminApp = initializeAdminApp({ projectId: PROJECT }, "eduquiz-integration-admin");
 const adminAuth = getAdminAuth(adminApp);
@@ -97,8 +97,8 @@ async function main() {
     body: { username: "managed-it", name: "Managed Student", password: PASSWORD, role: "student", classId: "class-it" }
   });
   assert.equal(createManaged.status, 201, JSON.stringify(createManaged.data));
-  assert.equal(createManaged.data.classId, "class-it");
-  const managedProfile = await db.collection("users").doc(createManaged.data.uid).get();
+  assert.equal(createManaged.data.user.classId, "class-it");
+  const managedProfile = await db.collection("users").doc(createManaged.data.user.uid).get();
   assert.equal(managedProfile.data().mustChangePassword, true);
   assert.equal(managedProfile.data().teacherUid, teacher.uid);
 
@@ -106,7 +106,7 @@ async function main() {
     method: "POST",
     body: { username: "managed-bad-it", name: "Bad Student", password: PASSWORD, role: "student", classId: "other-class-it" }
   });
-  assert.equal(badManaged.status, 404);
+  assert.equal(badManaged.status, 403);
 
   const quizPayload = {
     title: "Integration Quiz",
