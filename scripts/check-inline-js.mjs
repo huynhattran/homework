@@ -74,7 +74,7 @@ process.stdout.write("Firestore browser access policy: deny-by-default guard OK\
 
 const collectionNames = [...source.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
   .map(match => match[1]);
-if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories"].includes(name))) {
+if (collectionNames.length === 0 || [...new Set(collectionNames)].some(name => !["users", "categories", "quizzes", "submissions", "answer_keys"].includes(name))) {
   throw new Error("Spark-only frontend may access only own users/{uid} profile and scoped teacher categories.");
 }
 if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\(credential\.user\.uid\)\.get\(\)/.test(source)) {
@@ -83,7 +83,19 @@ if (!/firestoreDb\.collection\(\s*['"]users['"]\s*\)\.doc\(credential\.user\.uid
 if (!/firestoreDb\.collection\(\s*['"]categories['"]\s*\)\s*\n\s*\.where\(\s*['"]ownerUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
   throw new Error("Teacher categories must be queried by the authenticated ownerUid.");
 }
-if (/firestoreDb\.collection\(\s*['"](?:quizzes|submissions|answer_keys|usernames)['"]\s*\)/.test(source)) {
-  throw new Error("Direct Firestore access to protected business collections is not allowed yet.");
+if (!/firestoreDb\.collection\(\s*['"]quizzes['"]\s*\)\s*\.where\(\s*['"]teacherUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
+  throw new Error("Teacher quiz reads must be scoped to the authenticated teacher UID.");
 }
-process.stdout.write("Spark-only Firestore frontend access: own-profile reads and owner-scoped class operations only\n");
+if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]studentUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
+  throw new Error("Student submission reads must be scoped to the authenticated student UID.");
+}
+if (!/firestoreDb\.collection\(\s*['"]submissions['"]\s*\)\s*\.where\(\s*['"]teacherUid['"]\s*,\s*['"]==['"]\s*,\s*authUser\.uid\s*\)/.test(source)) {
+  throw new Error("Teacher submission reads must be scoped to the authenticated teacher UID.");
+}
+if (!/practiceOnly:\\s*true/.test(source) || !/client-practice-estimate/.test(source)) {
+  throw new Error("Client-scored submissions must be explicitly marked practice-only.");
+}
+if (/firestoreDb\.collection\(\s*['"]usernames['"]\s*\)/.test(source)) {
+  throw new Error("Browser access to username lookup collection is forbidden.");
+}
+process.stdout.write("Spark-only Firestore frontend access: scoped profile, class, quiz and practice submission operations only\\n");
