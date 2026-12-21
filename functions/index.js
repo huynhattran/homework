@@ -586,6 +586,37 @@ export const getStudentQuiz = onRequest(async (req, res) => {
   }
 });
 
+export function validateSubmissionInput(input, questionIds) {
+  const quizId = String(input.quizId ?? "").trim();
+  const answers = input.answers;
+  const timeTakenSec = Number(input.timeTakenSec);
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) ||
+      !answers || typeof answers !== "object" || Array.isArray(answers) ||
+      Object.keys(answers).length > 100 ||
+      !Number.isInteger(timeTakenSec) || timeTakenSec < 0 || timeTakenSec > 24 * 60 * 60) {
+    return { error: "Invalid submission" };
+  }
+
+  const allowedIds = new Set(questionIds);
+  const submittedIds = Object.keys(answers);
+  if (submittedIds.some((id) => !allowedIds.has(id))) {
+    return { error: "Submission contains unknown question ids" };
+  }
+
+  const safeAnswers = {};
+  for (const id of questionIds) {
+    const raw = answers[id] ?? "";
+    if (typeof raw !== "string") return { error: "Each answer must be a string" };
+    const selected = raw.trim().toUpperCase();
+    if (selected !== "" && !OPTION_KEYS.includes(selected)) {
+      return { error: "Each answer must be empty or A–D" };
+    }
+    safeAnswers[id] = selected;
+  }
+
+  return { quizId, safeAnswers, timeTakenSec };
+}
+
 export const submitStudentQuiz = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
@@ -595,12 +626,7 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const quizId = String(input.quizId ?? "").trim();
-  const answers = input.answers;
-  const timeTakenSec = Number(input.timeTakenSec);
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) ||
-      !answers || typeof answers !== "object" || Array.isArray(answers) ||
-      Object.keys(answers).length > 100 ||
-      !Number.isInteger(timeTakenSec) || timeTakenSec < 0 || timeTakenSec > 24 * 60 * 60) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) {
     return send(res, 400, { error: "Invalid submission" });
   }
 
@@ -618,6 +644,10 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     if (questionsSnap.empty || questionsSnap.size !== quiz.questionCount) {
       return send(res, 409, { error: "Quiz question data is incomplete" });
     }
+    const validatedSubmission = validateSubmissionInput(input, questionsSnap.docs.map((doc) => doc.id));
+    if (validatedSubmission.error) return send(res, 400, { error: validatedSubmission.error });
+    const { safeAnswers: submittedAnswers, timeTakenSec } = validatedSubmission;
+
     const keyRefs = questionsSnap.docs.map((doc) =>
       db.collection("answer_keys").doc(quizId).collection("items").doc(doc.id)
     );
@@ -630,8 +660,7 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
       const question = questionDoc.data();
       const keySnap = keySnaps[i];
       if (!keySnap.exists) return send(res, 409, { error: "Quiz answer key is incomplete" });
-      const selected = String(answers[questionDoc.id] ?? "").trim().toUpperCase();
-      const validSelected = OPTION_KEYS.includes(selected) ? selected : "";
+      const validSelected = submittedAnswers[questionDoc.id];
       if (validSelected && validSelected === keySnap.data().answer) correctCount++;
       safeAnswers[questionDoc.id] = validSelected;
       review.push({
@@ -658,7 +687,8 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
       wrongCount: totalQuestions - correctCount,
       totalQuestions,
       timeTakenSec,
-      userAnswers: safeAnswers,
+      timeTakenSource: "client-reported",
+      userAnswers: submittedAnswers,
       review,
       submittedAt: FieldValue.serverTimestamp(),
       gradingVersion: 1
