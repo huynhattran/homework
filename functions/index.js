@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 
@@ -586,6 +586,46 @@ export const getStudentQuiz = onRequest(async (req, res) => {
   }
 });
 
+export const startStudentQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const quizId = String(input.quizId ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) return send(res, 400, { error: "Invalid quiz id" });
+  try {
+    const quizRef = db.collection("quizzes").doc(quizId);
+    const quizSnap = await quizRef.get();
+    if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
+    const quiz = quizSnap.data();
+    if (quiz.published !== true || quiz.categoryId !== actor.profile.classId ||
+        quiz.teacherUid !== actor.profile.teacherUid ||
+        !Number.isInteger(quiz.duration) || quiz.duration < 1 || quiz.duration > 300) {
+      return send(res, 404, { error: "Quiz not found" });
+    }
+    const attemptRef = db.collection("quiz_attempts").doc(randomUUID());
+    const startedAt = Timestamp.now();
+    const expiresAt = Timestamp.fromMillis(startedAt.toMillis() + quiz.duration * 60000);
+    await attemptRef.create({
+      id: attemptRef.id, quizId, studentUid: actor.uid,
+      teacherUid: quiz.teacherUid, categoryId: quiz.categoryId,
+      status: "in_progress", startedAt, expiresAt,
+      durationMinutes: quiz.duration, createdAt: FieldValue.serverTimestamp()
+    });
+    return send(res, 201, { ok: true, attempt: {
+      id: attemptRef.id, quizId,
+      startedAt: startedAt.toDate().toISOString(),
+      expiresAt: expiresAt.toDate().toISOString(),
+      durationMinutes: quiz.duration
+    }});
+  } catch (error) {
+    console.error("startStudentQuiz failed", error);
+    return send(res, 500, { error: "Could not start quiz" });
+  }
+});
+
 export function validateSubmissionInput(input, questionIds) {
   const quizId = String(input.quizId ?? "").trim();
   const answers = input.answers;
@@ -626,11 +666,25 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
   if (actor.error) return send(res, actor.status, { error: actor.error });
 
   const quizId = String(input.quizId ?? "").trim();
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) {
-    return send(res, 400, { error: "Invalid submission" });
+  const attemptId = String(input.attemptId ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId) || !/^[a-f0-9-]{36}$/i.test(attemptId)) {
+    return send(res, 400, { error: "Invalid submission or missing attempt id" });
   }
 
   try {
+    const attemptRef = db.collection("quiz_attempts").doc(attemptId);
+    const attemptSnap = await attemptRef.get();
+    if (!attemptSnap.exists) return send(res, 404, { error: "Quiz attempt not found" });
+    const attempt = attemptSnap.data();
+    if (attempt.quizId !== quizId || attempt.studentUid !== actor.uid ||
+        attempt.teacherUid !== actor.profile.teacherUid ||
+        attempt.categoryId !== actor.profile.classId || attempt.status !== "in_progress") {
+      return send(res, 409, { error: "Quiz attempt is invalid or already submitted" });
+    }
+    const now = Timestamp.now();
+    if (!attempt.expiresAt || now.toMillis() > attempt.expiresAt.toMillis()) {
+      return send(res, 409, { error: "Quiz attempt has expired" });
+    }
     const quizRef = db.collection("quizzes").doc(quizId);
     const quizSnap = await quizRef.get();
     if (!quizSnap.exists) return send(res, 404, { error: "Quiz not found" });
@@ -673,25 +727,38 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
     const totalQuestions = questionsSnap.size;
     const score = Math.round((correctCount / totalQuestions) * 1000) / 1000 * 10;
     const submissionRef = db.collection("submissions").doc(randomUUID());
-    await submissionRef.create({
-      id: submissionRef.id,
-      quizId,
-      quizTitle: quiz.title,
-      categoryId: quiz.categoryId,
-      teacherUid: quiz.teacherUid,
-      studentUid: actor.uid,
-      username: actor.profile.username || "",
-      studentName: actor.profile.name || actor.profile.fullName || "",
-      score,
-      correctCount,
-      wrongCount: totalQuestions - correctCount,
-      totalQuestions,
-      timeTakenSec,
-      timeTakenSource: "client-reported",
-      userAnswers: submittedAnswers,
-      review,
-      submittedAt: FieldValue.serverTimestamp(),
-      gradingVersion: 1
+    const serverElapsedSec = Math.max(0, Math.floor((now.toMillis() - attempt.startedAt.toMillis()) / 1000));
+    await db.runTransaction(async (tx) => {
+      const freshAttempt = await tx.get(attemptRef);
+      if (!freshAttempt.exists || freshAttempt.data()?.status !== "in_progress" ||
+          freshAttempt.data()?.studentUid !== actor.uid || freshAttempt.data()?.quizId !== quizId) {
+        throw new Error("ATTEMPT_ALREADY_USED");
+      }
+      tx.create(submissionRef, {
+        id: submissionRef.id,
+        quizId,
+        quizTitle: quiz.title,
+        categoryId: quiz.categoryId,
+        teacherUid: quiz.teacherUid,
+        studentUid: actor.uid,
+        username: actor.profile.username || "",
+        studentName: actor.profile.name || actor.profile.fullName || "",
+        score,
+        correctCount,
+        wrongCount: totalQuestions - correctCount,
+        totalQuestions,
+        timeTakenSec: serverElapsedSec,
+        timeTakenSource: "server-attempt-clock",
+        userAnswers: submittedAnswers,
+        review,
+        submittedAt: FieldValue.serverTimestamp(),
+        gradingVersion: 1
+      });
+      tx.update(attemptRef, {
+        status: "submitted",
+        submittedAt: FieldValue.serverTimestamp(),
+        submissionId: submissionRef.id
+      });
     });
     return send(res, 201, {
       ok: true,
@@ -702,11 +769,14 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
         correctCount,
         wrongCount: totalQuestions - correctCount,
         totalQuestions,
-        timeTakenSec,
+        timeTakenSec: serverElapsedSec,
         review
       }
     });
   } catch (error) {
+    if (error.message === "ATTEMPT_ALREADY_USED") {
+      return send(res, 409, { error: "Quiz attempt has already been submitted" });
+    }
     console.error("submitStudentQuiz failed", error);
     return send(res, 500, { error: "Could not submit quiz" });
   }
