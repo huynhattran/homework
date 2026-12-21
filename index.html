@@ -1731,6 +1731,45 @@
             return String(username || '').trim().toLowerCase() + '@accounts.eduquiz.local';
         }
 
+        // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
+        // The endpoint URL is derived from Firebase config; region must match functions/index.js.
+        const FIREBASE_FUNCTIONS_REGION = 'us-central1';
+        const USE_SERVER_ACCOUNT_PROVISIONING = false;
+
+        async function createManagedUserViaFunction(input) {
+            const currentUser = firebaseAuth.currentUser;
+            if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+            const token = await currentUser.getIdToken();
+            const endpoint = `https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/createManagedUser`;
+            let response;
+            try {
+                response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(input)
+                });
+            } catch (error) {
+                throw new Error('Không thể kết nối backend cấp tài khoản. Hãy kiểm tra Cloud Functions đã được triển khai và cấu hình CORS.');
+            }
+
+            let result = {};
+            try { result = await response.json(); } catch (error) { /* Ignore non-JSON error responses. */ }
+            if (!response.ok) {
+                const messages = {
+                    400: 'Thông tin tài khoản không hợp lệ. Mật khẩu phải có ít nhất 8 ký tự.',
+                    401: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+                    403: 'Tài khoản hiện tại không có quyền cấp loại tài khoản này hoặc lớp không thuộc quyền quản lý.',
+                    409: 'Tên đăng nhập đã tồn tại. Hãy chọn tên khác.'
+                };
+                throw new Error(messages[response.status] || result.error || 'Backend không thể tạo tài khoản lúc này.');
+            }
+            if (!result.ok || !result.user?.uid) throw new Error('Backend trả về kết quả không hợp lệ.');
+            return result.user;
+        }
+
         async function createFirebaseManagedAccount(e) {
             if (e) e.preventDefault();
             if (state.role !== 'admin' || !firebaseAuth.currentUser || !state.currentUser?.uid) {
@@ -1743,8 +1782,8 @@
             const password = document.getElementById('managed-account-password')?.value || '';
             const button = document.getElementById('managed-account-submit');
             const status = document.getElementById('managed-account-status');
-            if (role !== 'teacher' || !name || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 6) {
-                if (status) status.textContent = 'Kiểm tra lại thông tin: username 3–30 ký tự a-z, 0-9, dấu chấm, gạch dưới hoặc gạch ngang; mật khẩu tối thiểu 6 ký tự.';
+            if (role !== 'teacher' || !name || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8) {
+                if (status) status.textContent = 'Kiểm tra lại thông tin: username 3–30 ký tự a-z, 0-9, dấu chấm, gạch dưới hoặc gạch ngang; mật khẩu tối thiểu 8 ký tự.';
                 return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo tài khoản…'; }
@@ -1752,25 +1791,30 @@
             let secondaryApp = null;
             let secondaryUser = null;
             try {
-                const adminUid = firebaseAuth.currentUser.uid;
-                const adminProfileSnap = await firestoreDb.collection('users').doc(adminUid).get();
-                const adminProfile = adminProfileSnap.exists ? adminProfileSnap.data() : null;
-                if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'active') throw new Error('Không xác minh được quyền Admin.');
-                const duplicate = await firestoreDb.collection('users').where('username', '==', username).limit(1).get();
-                if (!duplicate.empty) throw new Error('Tên đăng nhập đã tồn tại. Hãy chọn tên khác.');
-                const email = eduQuizInternalEmail(username);
-                secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
-                const secondaryAuth = secondaryApp.auth();
-                const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
-                secondaryUser = credential.user;
-                const uid = secondaryUser.uid;
-                await firestoreDb.collection('users').doc(uid).set({
-                    uid, username, name, role, status: 'active',
-                    authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    createdBy: adminUid
-                });
-                await secondaryAuth.signOut();
-                if (status) status.textContent = `Đã tạo tài khoản ${username} (${role === 'teacher' ? 'Giáo viên' : 'Học sinh'}). Có thể đăng nhập trên thiết bị khác.`;
+                if (USE_SERVER_ACCOUNT_PROVISIONING) {
+                    await createManagedUserViaFunction({ username, name, password, role });
+                } else {
+                    // Temporary compatibility path. Remove after the Functions endpoint is deployed and verified.
+                    const adminUid = firebaseAuth.currentUser.uid;
+                    const adminProfileSnap = await firestoreDb.collection('users').doc(adminUid).get();
+                    const adminProfile = adminProfileSnap.exists ? adminProfileSnap.data() : null;
+                    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'active') throw new Error('Không xác minh được quyền Admin.');
+                    const duplicate = await firestoreDb.collection('users').where('username', '==', username).limit(1).get();
+                    if (!duplicate.empty) throw new Error('Tên đăng nhập đã tồn tại. Hãy chọn tên khác.');
+                    const email = eduQuizInternalEmail(username);
+                    secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
+                    const secondaryAuth = secondaryApp.auth();
+                    const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
+                    secondaryUser = credential.user;
+                    const uid = secondaryUser.uid;
+                    await firestoreDb.collection('users').doc(uid).set({
+                        uid, username, name, role, status: 'active',
+                        authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        createdBy: adminUid
+                    });
+                    await secondaryAuth.signOut();
+                }
+                if (status) status.textContent = `Đã tạo tài khoản ${username} (Giáo viên). Có thể đăng nhập trên thiết bị khác.`;
                 document.getElementById('admin-create-account-form')?.reset();
                 showToast('Đã tạo tài khoản Firebase thành công.', 'success');
             } catch (err) {
@@ -1831,7 +1875,7 @@
                         <label class="text-xs font-bold text-slate-700">Vai trò<select id="managed-account-role" required class="mt-1 w-full border rounded-xl px-3 py-3 text-sm"><option value="teacher">Giáo viên</option></select></label>
                         <label class="text-xs font-bold text-slate-700">Họ và tên<input id="managed-account-name" required maxlength="80" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Nguyễn Văn An"></label>
                         <label class="text-xs font-bold text-slate-700">Tên đăng nhập<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
-                        <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 6 ký tự)<input id="managed-account-password" type="password" required minlength="6" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
+                        <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 8 ký tự)<input id="managed-account-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
                         <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">Admin cấp tài khoản giáo viên; giáo viên sẽ tự cấp tài khoản học sinh trong lớp mình.</p></div>
                     </form>
                 </div>
@@ -2062,25 +2106,36 @@
             const classId = document.getElementById('new-student-class')?.value || '';
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
-            if (!/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 6 || !ownedClass) {
-                showToast('Username phải 3–30 ký tự, mật khẩu ít nhất 6 ký tự và phải chọn lớp do mày tạo.', 'error'); return;
+            if (!/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8 || !ownedClass) {
+                showToast('Username phải 3–30 ký tự, mật khẩu ít nhất 8 ký tự và phải chọn lớp do mày tạo.', 'error'); return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
             let secondaryUser = null;
             try {
-                const secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
-                const secondaryAuth = secondaryApp.auth();
-                const email = eduQuizInternalEmail(username);
-                const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
-                secondaryUser = credential.user;
-                const profile = {
-                    uid: credential.user.uid, username, name: username, role: 'student', status: 'active',
-                    classId, teacherUid: state.currentUser.uid, createdBy: state.currentUser.uid,
-                    authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                };
-                await firestoreDb.collection('users').doc(credential.user.uid).set(profile);
-                await secondaryAuth.signOut();
-                state.users.push({ uid: credential.user.uid, username, name: username, classId, createdBy: state.currentUser.uid });
+                if (USE_SERVER_ACCOUNT_PROVISIONING) {
+                    const created = await createManagedUserViaFunction({
+                        username, name: username, password, role: 'student', classId
+                    });
+                    state.users.push({
+                        uid: created.uid, username: created.username, name: created.name || username,
+                        classId: created.classId || classId, createdBy: state.currentUser.uid
+                    });
+                } else {
+                    // Temporary compatibility path. Remove after the Functions endpoint is deployed and verified.
+                    const secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
+                    const secondaryAuth = secondaryApp.auth();
+                    const email = eduQuizInternalEmail(username);
+                    const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
+                    secondaryUser = credential.user;
+                    const profile = {
+                        uid: credential.user.uid, username, name: username, role: 'student', status: 'active',
+                        classId, teacherUid: state.currentUser.uid, createdBy: state.currentUser.uid,
+                        authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    await firestoreDb.collection('users').doc(credential.user.uid).set(profile);
+                    await secondaryAuth.signOut();
+                    state.users.push({ uid: credential.user.uid, username, name: username, classId, createdBy: state.currentUser.uid });
+                }
                 saveUsers();
                 document.getElementById('new-student-password').value = '';
                 showToast('Đã tạo tài khoản học sinh trên Firebase và xếp vào lớp.', 'success');
@@ -3763,7 +3818,7 @@
 
                         <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
                             <input id="new-student-username" required placeholder="Tên tài khoản học sinh" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                            <input id="new-student-password" required placeholder="Mật khẩu cấp" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                            <input id="new-student-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu cấp (ít nhất 8 ký tự)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
                             <select id="new-student-class" required class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
                                 ${ownedClasses.length > 0
                                     ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
