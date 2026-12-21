@@ -36,6 +36,15 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Frontend đã chuẩn bị adapter cho cả hai luồng cấp tài khoản (Admin tạo giáo viên; giáo viên tạo học sinh), đồng bộ mức mật khẩu tối thiểu 8 ký tự và kiểm tra cú pháp JavaScript trong CI. Cờ `USE_SERVER_ACCOUNT_PROVISIONING` đang tắt; khi tắt, frontend vẫn dùng luồng Firebase Auth cũ để duy trì tương thích. Không bật cờ hoặc gỡ luồng cũ trước khi deploy và smoke-test backend.
 - Đây chưa phải backend hoàn chỉnh cho quản lý lớp, đề thi, đáp án, nộp bài, chấm điểm và tài liệu. Không mở quyền Firestore công khai để làm giao diện hoạt động.
 
+
+## API danh sách học sinh (mới, chưa nối frontend)
+
+- `GET /teacherStudents` — yêu cầu ID token của giáo viên đang hoạt động.
+- Query tùy chọn: `?classId=<id-lớp>&limit=50`; giới hạn `limit` từ 1 đến 100.
+- Chỉ trả hồ sơ học sinh đang hoạt động có `teacherUid` và `createdBy` trùng UID giáo viên hiện tại. Nếu truyền `classId`, backend xác minh lớp đó thuộc giáo viên trước khi lọc.
+- Chỉ trả các trường cần cho danh sách: UID, username, tên, classId và cờ yêu cầu đổi mật khẩu; không trả email nội bộ hay dữ liệu xác thực.
+- Truy vấn hiện quét tối đa 200 hồ sơ có `teacherUid` phù hợp rồi lọc phía máy chủ. Nếu quy mô lớp vượt mức này, cần bổ sung phân trang có cursor trước khi sử dụng ở quy mô lớn.
+
 ## API quản lý lớp học (mới, chưa nối frontend)
 
 Backend hiện có thêm các endpoint sau, tất cả đều yêu cầu Firebase ID token của giáo viên đang hoạt động:
