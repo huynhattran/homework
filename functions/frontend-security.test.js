@@ -25,3 +25,11 @@ test("Firebase diagnostic uses the same internal username email domain", () => {
   assert.match(diagnostic, /@accounts\.eduquiz\.local/);
   assert.doesNotMatch(diagnostic, /@eduquiz\.invalid/);
 });
+
+test("teacher listing transports include submissions without enabling the migration", () => {
+  assert.match(html, /function getTeacherStudentsViaFunction/);
+  assert.match(html, /function getTeacherQuizzesViaFunction/);
+  assert.match(html, /function getTeacherSubmissionsViaFunction/);
+  assert.match(html, /callQuizFunction\('teacherSubmissions'/);
+  assert.match(html, /USE_SERVER_QUIZ_FLOW\s*=\s*false/);
+});
