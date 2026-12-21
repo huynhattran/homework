@@ -35,9 +35,10 @@ Nhánh: `backend/firebase-functions-foundation`
 
 ### CI
 
-Workflow thành công trên commit trước thay đổi regression test:
-- Run: https://github.com/huynhattran/homework/actions/runs/50763280776
-- Kết quả: production dependency audit, unit tests, Firestore Rules Emulator, Functions integration tests và kiểm tra cú pháp inline JavaScript đều thành công.
+Workflow CI thành công trên head commit hiện tại:
+- Commit: `554277b5ece51a38329a5b76755e0969b1227263`
+- Run: https://github.com/huynhattran/homework/actions/runs/50768412807
+- Tất cả bước đều pass: cài dependencies, production dependency audit, unit tests, Firestore Rules Emulator, Functions integration (bao gồm kiểm thử rate limit HTTP 429 bằng tài khoản riêng) và kiểm tra cú pháp inline JavaScript.
 
 ## Rủi ro và việc còn phải xử lý
 
@@ -60,7 +61,7 @@ Workflow thành công trên commit trước thay đổi regression test:
 - [x] Thêm regression test giới hạn truy cập Firestore từ browser.
 - [x] Bổ sung integration test rate limit theo endpoint trong Functions Emulator.
 - [x] Thêm frontend App Check SDK adapter, token header và regression test.
-- [x] CI chạy thành công trên commit `97d4fad35c63055f2b6bb7ec68959964a9284a8b`: dependency audit, unit tests (bao gồm kiểm thử TTL config), Firestore Rules Emulator, Functions integration và inline JavaScript syntax đều pass.
+- [x] CI chạy thành công trên head commit `554277b5ece51a38329a5b76755e0969b1227263`: dependency audit, unit tests (bao gồm kiểm thử TTL config), Firestore Rules Emulator, Functions integration (bao gồm rate limit HTTP 429) và inline JavaScript syntax đều pass.
 - [x] Khai báo TTL policy `_rate_limits.expiresAt` trong `firestore.indexes.json` và thêm regression test.
 - [ ] Deploy TTL policy lên Firebase và xác minh trạng thái active.
 - [ ] Chủ dự án cấu hình site key và smoke-test App Check trên môi trường thử nghiệm.
