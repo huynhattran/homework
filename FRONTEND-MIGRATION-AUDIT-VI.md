@@ -36,3 +36,11 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 ## Kết luận
 
 Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa nên bật trong production. Rủi ro lớn nhất hiện tại là frontend còn ghi/đọc Firestore trực tiếp trong khi Rules đang khóa mặc định, và backend mới chưa bao phủ các thao tác dữ liệu của ứng dụng.
+
+## Cập nhật kiểm toán tích hợp
+
+- Đã bổ sung transport adapter cho danh sách kết quả giáo viên; adapter chưa nối UI và không bật feature flag.
+- Đã bổ sung công cụ migration quiz cũ sang schema v2, có dry-run mặc định, backup trong Firestore, kiểm tra dữ liệu nghiêm ngặt và batch nguyên tử. Chưa chạy trên Firebase thật.
+- Đã bổ sung Firestore Rules Emulator tests cho quyền đọc hồ sơ cá nhân và deny toàn bộ collection đặc quyền/client writes. Đây là xác nhận Rules hiện tại vẫn khóa dữ liệu, không phải quy tắc production mới.
+- Đã bổ sung composite indexes cho truy vấn danh sách đề và submissions.
+- Đã sửa phân trang roster để không bỏ sót học sinh khi một trang có nhiều hơn giới hạn trả về.
