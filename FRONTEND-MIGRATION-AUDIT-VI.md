@@ -68,3 +68,5 @@ Frontend đã bỏ các đường ghi/đọc Firestore đặc quyền từ clien
 - API có rate limiting. App Check đã có chế độ enforce tùy chọn qua ENFORCE_APP_CHECK=true, nhưng chưa bật vì cần cấu hình App Check provider trong frontend.
 
 - Đã bổ sung luồng đổi mật khẩu Firebase: reauthenticateWithCredential và cập nhật mật khẩu qua Functions sau khi xác minh auth_time gần đây; tài khoản mới có cờ yêu cầu đổi mật khẩu lần đầu.
+
+- Đã nối danh sách và tạo/xóa hướng dẫn văn bản lớp học qua Functions cho giáo viên/học sinh. Upload tệp đính kèm được ẩn cho tới khi hoàn tất Firebase Storage; không lưu file cục bộ như thể đã đồng bộ cloud.
