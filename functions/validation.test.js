@@ -210,11 +210,11 @@ test("validates teacher quiz metadata and lifecycle actions", () => {
   }), { action: "update", title: "Bài kiểm tra mới", duration: 45 });
   assert.deepEqual(validateTeacherQuizMutation({ action: "publish" }), { action: "publish" });
   assert.deepEqual(validateTeacherQuizMutation({ action: "unpublish" }), { action: "unpublish" });
-  assert.deepEqual(validateTeacherQuizMutation({ action: "delete" }), { action: "delete" });
 });
 
 test("rejects invalid teacher quiz mutations", () => {
   assert.equal(validateTeacherQuizMutation({ action: "unknown" }).error, "Unknown quiz action");
+  assert.equal(validateTeacherQuizMutation({ action: "delete" }).error, "Unknown quiz action");
   assert.match(validateTeacherQuizMutation({ action: "update", title: " ", duration: 45 }).error, /title/i);
   assert.match(validateTeacherQuizMutation({ action: "update", title: "Quiz", duration: 0 }).error, /Duration/i);
   assert.match(validateTeacherQuizMutation({ action: "update", title: "x".repeat(161), duration: 45 }).error, /title/i);
