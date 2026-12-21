@@ -46,6 +46,7 @@ try {
       id: "q1", text: "Question?", options: { A: "One", B: "Two" }, order: 1
     });
     await setDoc(doc(db, "answer_keys", "quiz-a", "items", "q1"), { answer: "A" });
+    await setDoc(doc(db, "answer_keys", "quiz-b", "items", "q1"), { answer: "B" });
     await setDoc(doc(db, "submissions", "sub-a"), {
       studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
       quizId: "quiz-a", score: 8, userAnswers: { q1: "A" }
@@ -78,7 +79,7 @@ try {
   await assertFails(getDoc(doc(studentA, "categories", "class-b")));
   await assertFails(getDoc(doc(anon, "categories", "class-a")));
 
-  // Quiz and public question boundary; answer keys are always private.
+  // Quiz and public question boundary; answer keys are practice-only and class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a")));
   await assertFails(getDoc(doc(studentA, "quizzes", "quiz-b")));
   await assertSucceeds(getDoc(doc(studentA, "quizzes", "quiz-a", "questions", "q1")));
@@ -86,6 +87,10 @@ try {
   await assertSucceeds(getDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1")));
   await assertSucceeds(getDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q1")));
   await assertFails(getDoc(doc(studentB, "answer_keys", "quiz-a", "items", "q1")));
+  await assertFails(getDoc(doc(studentA, "answer_keys", "quiz-b", "items", "q1")));
+  await assertFails(getDoc(doc(anon, "answer_keys", "quiz-a", "items", "q1")));
+  await assertFails(setDoc(doc(teacherB, "answer_keys", "quiz-a", "items", "q9"), { answer: "A" }));
+  await assertFails(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q8"), { answer: "E" }));
   await assertSucceeds(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q2"), { answer: "B", explanation: "Practice only." }));
   await assertFails(setDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q4"), { answer: "A" }));
 
