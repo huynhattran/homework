@@ -7,6 +7,7 @@ on:
       - "index.html"
       - "scripts/**"
       - "firebase.json"
+      - "firestore.rules"
       - ".github/workflows/functions-tests.yml"
   push:
     branches:
@@ -31,9 +32,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Install dependencies
         run: npm install --prefix functions
       - name: Run unit tests
         run: npm test --prefix functions
+      - name: Run Firestore Rules Emulator tests
+        run: npm run test:rules --prefix functions
       - name: Check inline frontend JavaScript syntax
         run: node scripts/check-inline-js.mjs
