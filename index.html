@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0047AB">
+    <!-- Public reCAPTCHA Enterprise site key: set after registering this web app in Firebase App Check. -->
+    <meta name="firebase-app-check-site-key" content="">
     <meta name="color-scheme" content="light">
     <meta name="format-detection" content="telephone=no">
     <meta name="mobile-web-app-capable" content="yes">
@@ -449,6 +451,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
 
     <!-- MAIN APPLICATION JAVASCRIPT -->
     <script>
@@ -461,8 +464,24 @@
             appId: "1:444512611127:web:59c094c1278f88fe08c8b2"
         };
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const FIREBASE_APPCHECK_SITE_KEY = document.querySelector('meta[name="firebase-app-check-site-key"]')?.content?.trim() || '';
+        let firebaseAppCheck = null;
+        if (FIREBASE_APPCHECK_SITE_KEY && firebase.appCheck) {
+            firebaseAppCheck = firebase.appCheck();
+            firebaseAppCheck.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(FIREBASE_APPCHECK_SITE_KEY), true);
+        }
+        async function getFirebaseAppCheckToken() {
+            if (!firebaseAppCheck) return '';
+            const result = await firebaseAppCheck.getToken(false);
+            return result.token || '';
+        }
         const firebaseAuth = firebase.auth();
         const firestoreDb = firebase.firestore();
+        // Emulator wiring is opt-in and only enabled by the automated local E2E harness.
+        if (new URLSearchParams(window.location.search).get('firebaseEmulator') === '1') {
+            firebaseAuth.useEmulator('http://127.0.0.1:9099');
+            firestoreDb.useEmulator('127.0.0.1', 8080);
+        }
         // ================= 1. INITIAL DEFAULT DATA =================
         // Không tạo sẵn lớp mẫu; giáo viên tự tạo lớp theo nhu cầu.
         const DEFAULT_CATEGORIES = [];
@@ -471,92 +490,11 @@
             return (Array.isArray(items) ? items : []).filter(c => !DEFAULT_SAMPLE_CLASS_IDS.has(String(c?.id || '')));
         }
 
-        const DEFAULT_USERS = [
-            { username: 'hocsinh', name: 'Nguyễn Văn An', password: '123456', createdAt: '2026-01-01' }
-        ];
+        // No built-in demo credentials: public deployments must use Firebase Auth accounts.
+        const DEFAULT_USERS = [];
+        const DEFAULT_TEACHER_ACCOUNTS = [];
 
-        const DEFAULT_TEACHER_ACCOUNTS = [
-            { username: 'giaovien', name: 'Giáo Viên Quản Lý', password: '123456' }
-        ];
-
-        const DEFAULT_QUIZZES = [
-            {
-                id: 'quiz_tienganh_11',
-                categoryId: 'cat_11',
-                title: 'Đề Ôn Tập Tiếng Anh Trình Độ B1',
-                subject: 'Tiếng Anh',
-                duration: 15,
-                questions: [
-                    {
-                        id: 'q_eng_1',
-                        text: 'She _____ to school by bus every morning.',
-                        options: { A: 'goes', B: 'went', C: 'has gone', D: 'is going' },
-                        answer: 'A',
-                        explanation: 'Dấu hiệu "every morning" biểu thị thói quen ở hiện tại -> Dùng thì Hiện tại đơn (goes).'
-                    },
-                    {
-                        id: 'q_eng_2',
-                        text: 'If I _____ enough money, I would buy a new laptop.',
-                        options: { A: 'had', B: 'have', C: 'will have', D: 'had had' },
-                        answer: 'A',
-                        explanation: 'Câu điều kiện loại 2 giả định điều không có thật ở hiện tại: Mệnh đề IF dùng Quá khứ đơn (had).'
-                    },
-                    {
-                        id: 'q_eng_3',
-                        text: 'Find the synonym of the word "IMPORTANT":',
-                        options: { A: 'Crucial', B: 'Trivial', C: 'Minor', D: 'Useless' },
-                        answer: 'A',
-                        explanation: '"Crucial" mang nghĩa quan trọng, cốt yếu, đồng nghĩa với "Important".'
-                    },
-                    {
-                        id: 'q_eng_4',
-                        text: 'This castle _____ in the 15th century.',
-                        options: { A: 'was built', B: 'built', C: 'is built', D: 'has built' },
-                        answer: 'A',
-                        explanation: 'Thời điểm trong quá khứ ("15th century") dạng bị động: was/were + V3 (was built).'
-                    }
-                ]
-            },
-            {
-                id: 'quiz_tinhoc_10',
-                categoryId: 'cat_10',
-                title: 'Kiểm Tra Tin Học Văn Phòng Chuẩn Quốc Gia',
-                subject: 'Tin Học',
-                duration: 10,
-                questions: [
-                    {
-                        id: 'q_tin_1',
-                        text: 'Trong Microsoft Word, tổ hợp phím nào dùng để sao chép (Copy) đoạn văn bản?',
-                        options: { A: 'Ctrl + C', B: 'Ctrl + V', C: 'Ctrl + X', D: 'Ctrl + Z' },
-                        answer: 'A',
-                        explanation: 'Ctrl + C là phím tắt dùng để Copy (sao chép).'
-                    },
-                    {
-                        id: 'q_tin_2',
-                        text: 'Hàm nào trong Microsoft Excel dùng để tính tổng các ô chứa giá trị số?',
-                        options: { A: 'SUM', B: 'AVERAGE', C: 'COUNT', D: 'MAX' },
-                        answer: 'A',
-                        explanation: 'Hàm SUM dùng để tính tổng các số trong một dải ô.'
-                    }
-                ]
-            },
-            {
-                id: 'quiz_su_12',
-                categoryId: 'cat_12',
-                title: 'Ôn Tập Lịch Sử Việt Nam Trọng Tâm',
-                subject: 'Lịch Sử',
-                duration: 15,
-                questions: [
-                    {
-                        id: 'q_su_1',
-                        text: 'Chiến thắng Điện Biên Phủ vang dội lừng lẫy năm châu diễn ra vào năm nào?',
-                        options: { A: '1954', B: '1945', C: '1975', D: '1968' },
-                        answer: 'A',
-                        explanation: 'Chiến thắng Điện Biên Phủ kết thúc thắng lợi ngày 7/5/1954.'
-                    }
-                ]
-            }
-        ];
+        const DEFAULT_QUIZZES = [];
 
         const STORAGE_KEYS = {
             CATEGORIES: 'eduquiz_categories',
@@ -838,6 +776,23 @@
         }
 
         window.onload = async function() {
+            // Spark-only public holding mode: do not restore accounts or read student/class data.
+            if (SPARK_ONLY_PUBLIC_MODE) {
+                try { if (firebaseAuth.currentUser) await firebaseAuth.signOut(); } catch (error) {
+                    console.warn('Could not clear previous Firebase session:', error);
+                }
+                PersistStore.removeItem(STORAGE_KEYS.SESSION);
+                state.role = 'student';
+                state.isTeacherAuthenticated = false;
+                state.currentUser = null;
+                state.currentView = 'auth_gate';
+                state.authGateStep = 'role_select';
+                renderAppHeader();
+                renderCurrentView();
+                initHistoryStack();
+                return;
+            }
+
             await PersistStore.hydrateFromBackup();
             initPersistentData();
             let firebaseUser = null;
@@ -849,7 +804,7 @@
                     if (profile.status === 'active' && ['admin', 'teacher', 'student'].includes(profile.role)) {
                         state.role = profile.role;
                         state.isTeacherAuthenticated = profile.role === 'teacher';
-                        state.currentUser = { uid: firebaseUser.uid, email: firebaseUser.email || '', username: profile.username || firebaseUser.email || '', name: profile.name || profile.username || 'Người dùng', role: profile.role, classId: profile.classId || null };
+                        state.currentUser = { uid: firebaseUser.uid, email: firebaseUser.email || '', username: profile.username || firebaseUser.email || '', name: profile.name || profile.username || 'Người dùng', role: profile.role, classId: profile.classId || null, teacherUid: profile.teacherUid || null, mustChangePassword: profile.mustChangePassword === true };
                         state.currentView = profile.role === 'admin' ? 'admin_dashboard' : (profile.role === 'teacher' ? 'teacher_home' : 'student_home');
                         if (profile.role === 'teacher') await loadTeacherCloudData();
                         if (profile.role === 'student') await loadStudentCloudData(state.currentUser);
@@ -979,35 +934,22 @@
             state.quizzes = Array.isArray(q) ? q : JSON.parse(JSON.stringify(DEFAULT_QUIZZES));
 
             const u = PersistStore.getItem(STORAGE_KEYS.USERS, null);
-            state.users = (Array.isArray(u) && u.length > 0) ? u : JSON.parse(JSON.stringify(DEFAULT_USERS));
+            state.users = (Array.isArray(u) && u.length > 0)
+                ? u.map(item => {
+                    const { password, ...safeProfile } = item || {};
+                    return safeProfile;
+                })
+                : JSON.parse(JSON.stringify(DEFAULT_USERS));
+            saveUsers();
 
-            const t = PersistStore.getItem(STORAGE_KEYS.TEACHERS, null);
-            state.teacherAccounts = (Array.isArray(t) && t.length > 0) ? t : JSON.parse(JSON.stringify(DEFAULT_TEACHER_ACCOUNTS));
+            state.teacherAccounts = [];
+            PersistStore.removeItem(STORAGE_KEYS.TEACHERS);
 
             const materials = PersistStore.getItem(STORAGE_KEYS.MATERIALS, null);
             state.classMaterials = Array.isArray(materials) ? materials : [];
 
             const s = PersistStore.getItem(STORAGE_KEYS.SUBMISSIONS, null);
-            if (Array.isArray(s)) {
-                state.submissions = s;
-            } else {
-                state.submissions = [
-                    {
-                        id: 'sub_demo',
-                        quizId: 'quiz_tienganh_11',
-                        quizTitle: 'Đề Ôn Tập Tiếng Anh Trình Độ B1',
-                        username: 'hocsinh',
-                        studentName: 'Nguyễn Văn An',
-                        score: 10.0,
-                        correctCount: 4,
-                        wrongCount: 0,
-                        totalQuestions: 4,
-                        timeTakenSec: 210,
-                        submittedAt: new Date(Date.now() - 3600000).toLocaleString('vi-VN'),
-                        userAnswers: { q_eng_1: 'A', q_eng_2: 'A', q_eng_3: 'A', q_eng_4: 'A' }
-                    }
-                ];
-            }
+            state.submissions = Array.isArray(s) ? s : [];
 
             const draft = PersistStore.getItem(STORAGE_KEYS.AUTH_DRAFT, null);
             if (draft && typeof draft === 'object') {
@@ -1061,47 +1003,8 @@
         }
 
         function restorePersistentSession() {
-            const session = PersistStore.getItem(STORAGE_KEYS.SESSION, null);
-            if (session && session.user && session.user.username) {
-                if (session.role === 'teacher' && session.isTeacherAuthenticated) {
-                    state.role = 'teacher';
-                    state.isTeacherAuthenticated = true;
-                    state.currentUser = session.user;
-                    const savedEditorDraft = PersistStore.getItem(STORAGE_KEYS.EDITOR_DRAFT, null);
-                    if (savedEditorDraft && savedEditorDraft.editorQuiz && Array.isArray(savedEditorDraft.editorQuiz.questions)) {
-                        state.editorQuiz = savedEditorDraft.editorQuiz;
-                        if (savedEditorDraft.selectedClassCategory) {
-                            state.selectedClassCategory = savedEditorDraft.selectedClassCategory;
-                        }
-                        if (savedEditorDraft.workflowState) {
-                            window.__restoredEditorWorkflow = savedEditorDraft.workflowState;
-                        }
-                        state.currentView = 'teacher_editor';
-                        return;
-                    }
-                    state.currentView = 'teacher_home';
-                    return;
-                }
-                if (session.role === 'student' || !session.role) {
-                    // Đảm bảo tài khoản vẫn tồn tại trong danh sách tài khoản đã lưu
-                    const exists = state.users.find(u => u.username.toLowerCase() === session.user.username.toLowerCase());
-                    if (!exists) {
-                        PersistStore.removeItem(STORAGE_KEYS.SESSION);
-                        state.currentUser = null;
-                        state.currentView = 'auth_gate';
-                        return;
-                    }
-                    state.role = 'student';
-                    state.isTeacherAuthenticated = false;
-                    state.currentUser = exists
-                        ? { username: exists.username, name: exists.username, role: 'student', classId: exists.classId || null }
-                        : { username: session.user.username, name: session.user.name || session.user.username, role: 'student' };
-                    state.currentView = 'student_home';
-                    return;
-                }
-            }
-
-            // Chưa có phiên đăng nhập -> Hiển thị giao diện lựa chọn vai trò
+            // LocalStorage is never an authentication source. Only Firebase Auth may restore a session.
+            PersistStore.removeItem(STORAGE_KEYS.SESSION);
             state.role = 'student';
             state.isTeacherAuthenticated = false;
             state.currentUser = null;
@@ -1110,6 +1013,11 @@
 
         // ================= 5. CENTRAL VIEW ROUTER ENGINE =================
         function navigateView(viewName, params = {}, skipHistory = false) {
+            if (SPARK_ONLY_PUBLIC_MODE && viewName !== 'auth_gate') {
+                showToast('Chế độ miễn phí hiện chỉ hiển thị trang giới thiệu. Các chức năng lớp học đang tạm khóa để bảo vệ dữ liệu.', 'info');
+                viewName = 'auth_gate';
+                state.authGateStep = 'role_select';
+            }
             // Bảo vệ quyền truy cập: chưa đăng nhập thì luôn đưa về cổng đăng nhập
             if (viewName !== 'auth_gate' && !state.currentUser) {
                 viewName = 'auth_gate';
@@ -1185,9 +1093,32 @@
             }
         }
 
+        function renderPasswordChangeRequiredView(container) {
+            container.innerHTML = `
+                <div class="max-w-md mx-auto my-10 bg-white rounded-3xl border border-amber-200 p-7 sm:p-8 shadow-sm space-y-5">
+                    <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-700 mx-auto flex items-center justify-center text-2xl"><i class="fa-solid fa-key"></i></div>
+                    <div class="text-center space-y-2">
+                        <h1 class="text-xl font-extrabold text-slate-900">Đổi mật khẩu lần đầu</h1>
+                        <p class="text-sm text-slate-600">Tài khoản được cấp mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục sử dụng.</p>
+                    </div>
+                    <form onsubmit="handleChangeTeacherPassword(event)" class="space-y-4">
+                        <div><label class="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu hiện tại</label><input id="tp-current" type="password" autocomplete="current-password" required class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm"></div>
+                        <div><label class="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu mới (8–128 ký tự)</label><input id="tp-new" type="password" minlength="8" maxlength="128" autocomplete="new-password" required class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm"></div>
+                        <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-xl">Đổi mật khẩu và tiếp tục</button>
+                    </form>
+                    <button type="button" onclick="handleLogout()" class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-rose-600">Đăng xuất</button>
+                </div>
+            `;
+        }
+
         function renderCurrentView() {
             const container = document.getElementById('app-container');
             if (!container) return;
+
+            if (state.currentUser?.mustChangePassword && state.currentView !== 'auth_gate') {
+                renderPasswordChangeRequiredView(container);
+                return;
+            }
 
             if (state.currentView !== 'auth_gate' && !state.currentUser) {
                 state.currentView = 'auth_gate';
@@ -1345,6 +1276,9 @@
                         </div>
                         <span class="text-xs font-semibold text-slate-800 max-w-[120px] truncate">${escapeHtml(displayName)}</span>
                     </div>
+                    <button type="button" onclick="openModal('change_teacher_password')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition text-xs font-semibold" title="Đổi mật khẩu">
+                        <i class="fa-solid fa-key"></i><span class="hidden lg:inline">Mật khẩu</span>
+                    </button>
                     <button type="button" onclick="handleLogout()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition text-xs font-semibold" title="Đăng xuất">
                         <i class="fa-solid fa-right-from-bracket"></i>
                         <span class="hidden sm:inline">Đăng xuất</span>
@@ -1354,6 +1288,30 @@
         }
 
         function renderAuthGateView(container) {
+            if (SPARK_ONLY_PUBLIC_MODE) {
+                container.innerHTML = `
+                    <section class="max-w-3xl mx-auto my-10 bg-white rounded-3xl border border-slate-200 p-7 sm:p-10 shadow-sm space-y-6">
+                        <div class="text-center space-y-3">
+                            <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-700 mx-auto flex items-center justify-center text-3xl">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                            </div>
+                            <p class="text-xs font-bold tracking-[0.2em] text-brand-600 uppercase">EduQuiz Pro</p>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800">Nền tảng luyện tập trực tuyến</h1>
+                            <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">Website đang được chuẩn bị cho phiên bản miễn phí. Chúng tôi ưu tiên bảo vệ dữ liệu học sinh và đáp án.</p>
+                        </div>
+                        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5 space-y-2">
+                            <h2 class="font-bold text-amber-900 flex items-center gap-2"><i class="fa-solid fa-shield-halved"></i> Chế độ phát hành an toàn</h2>
+                            <p class="text-sm text-amber-900">Đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm đang tạm khóa. Bản hosting tĩnh miễn phí không thể bảo vệ đáp án bí mật hoặc xác thực điểm thi chính thức nếu không có máy chủ đáng tin cậy.</p>
+                        </div>
+                        <div class="grid sm:grid-cols-2 gap-3 text-sm">
+                            <div class="rounded-xl bg-slate-50 p-4"><p class="font-semibold text-slate-800">Miễn phí</p><p class="text-slate-600 mt-1">Không yêu cầu thẻ thanh toán, Cloud Billing hoặc gói Firebase Blaze.</p></div>
+                            <div class="rounded-xl bg-slate-50 p-4"><p class="font-semibold text-slate-800">Bảo vệ dữ liệu</p><p class="text-slate-600 mt-1">Không mở quyền truy cập trình duyệt vào dữ liệu lớp học hoặc đáp án riêng tư.</p></div>
+                        </div>
+                        <p class="text-center text-xs text-slate-400">Phiên bản luyện tập công khai sẽ được mở sau khi có nội dung phù hợp để xuất bản an toàn.</p>
+                    </section>
+                `;
+                return;
+            }
             let innerHtml = '';
 
             if (state.authGateStep === 'role_select') {
@@ -1548,10 +1506,6 @@
                                 Đăng Nhập Giáo Viên
                             </button>
                         </form>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between">
-                            <span>Tài khoản mẫu trên máy:</span>
-                            <span class="font-mono font-semibold text-slate-700">giaovien / 123456</span>
-                        </div>
                     </div>
                 `;
             }
@@ -1637,98 +1591,230 @@
         }
 
         async function initializeEduQuizDatabase() {
-            const status = document.getElementById('admin-db-status');
-            const button = document.getElementById('admin-db-init-btn');
-            if (!state.currentUser || state.role !== 'admin' || !firebaseAuth.currentUser) {
-                if (status) status.textContent = 'Phiên Admin không hợp lệ. Hãy đăng xuất và đăng nhập lại.';
-                return;
-            }
-            if (!confirm('Tiến hành tạo cấu trúc Firestore và chuyển danh mục, đề thi, bài nộp từ trình duyệt này lên cloud? Dữ liệu đã có trên cloud sẽ không bị ghi đè.')) return;
-            if (button) { button.disabled = true; button.textContent = 'Đang khởi tạo…'; }
-            if (status) status.textContent = 'Đang kiểm tra quyền Admin và dữ liệu hiện có…';
-            try {
-                const uid = firebaseAuth.currentUser.uid;
-                const profileSnap = await firestoreDb.collection('users').doc(uid).get();
-                const profile = profileSnap.exists ? profileSnap.data() : null;
-                if (!profile || profile.role !== 'admin' || profile.status !== 'active') throw new Error('Không xác minh được quyền Admin.');
-
-                const schemaRef = firestoreDb.collection('_system').doc('schema');
-                const schemaSnap = await schemaRef.get();
-                const now = firebase.firestore.FieldValue.serverTimestamp();
-                const collections = [
-                    { name: 'categories', items: state.categories || [] },
-                    { name: 'quizzes', items: state.quizzes || [] },
-                    { name: 'submissions', items: state.submissions || [] }
-                ];
-                let created = 0, skipped = 0, questionCount = 0, answerCount = 0;
-                let batch = firestoreDb.batch();
-                let ops = 0;
-                const commitIfNeeded = async (force=false) => {
-                    if (ops >= 400 || (force && ops > 0)) { await batch.commit(); batch = firestoreDb.batch(); ops = 0; }
-                };
-                const queueCreate = async (ref, data) => {
-                    const existing = await ref.get();
-                    if (existing.exists) { skipped++; return false; }
-                    const clean = removeSensitiveFields(data);
-                    const bytes = new Blob([JSON.stringify(clean)]).size;
-                    if (bytes > 850000) throw new Error('Một tài liệu quá lớn để lưu an toàn trong Firestore: ' + ref.path);
-                    batch.set(ref, { ...clean, _migratedAt: now, _migratedBy: uid });
-                    ops++; created++;
-                    if (ops >= 400) await commitIfNeeded();
-                    return true;
-                };
-
-                for (const category of collections[0].items) {
-                    const id = dbSafeId(category.id, 'category_' + created);
-                    await queueCreate(firestoreDb.collection('categories').doc(id), category);
-                }
-                for (const quiz of collections[1].items) {
-                    const quizId = dbSafeId(quiz.id, 'quiz_' + created);
-                    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
-                    const quizMeta = { ...quiz };
-                    delete quizMeta.questions;
-                    await queueCreate(firestoreDb.collection('quizzes').doc(quizId), quizMeta);
-                    for (let i = 0; i < questions.length; i++) {
-                        const q = questions[i] || {};
-                        const qId = dbSafeId(q.id, 'q_' + (i + 1));
-                        const publicQuestion = { ...q };
-                        delete publicQuestion.answer;
-                        delete publicQuestion.correctAnswer;
-                        delete publicQuestion.explanation;
-                        await queueCreate(firestoreDb.collection('quizzes').doc(quizId).collection('questions').doc(qId), { ...publicQuestion, order: i + 1 });
-                        const key = {};
-                        if (q.answer !== undefined) key.answer = q.answer;
-                        if (q.correctAnswer !== undefined) key.correctAnswer = q.correctAnswer;
-                        if (q.explanation !== undefined) key.explanation = q.explanation;
-                        if (Object.keys(key).length) {
-                            await queueCreate(firestoreDb.collection('answer_keys').doc(quizId).collection('items').doc(qId), key);
-                            answerCount++;
-                        }
-                        questionCount++;
-                    }
-                }
-                for (const submission of collections[2].items) {
-                    const id = dbSafeId(submission.id, 'submission_' + created);
-                    await queueCreate(firestoreDb.collection('submissions').doc(id), submission);
-                }
-                await commitIfNeeded(true);
-                if (!schemaSnap.exists) {
-                    await schemaRef.set({ app: 'EduQuiz Pro', schemaVersion: 1, initializedAt: now, initializedBy: uid, collections: ['users', 'categories', 'classes', 'quizzes', 'answer_keys', 'submissions', 'classMaterials'] }, { merge: false });
-                }
-                if (status) status.textContent = `Hoàn tất. Đã tạo ${created} tài liệu; bỏ qua ${skipped} tài liệu đã tồn tại; xử lý ${questionCount} câu hỏi và tách ${answerCount} mục đáp án. Tài khoản và tài liệu đính kèm chưa được chuyển.`;
-                showToast('Đã khởi tạo cấu trúc và đồng bộ dữ liệu an toàn lên Firestore.', 'success');
-            } catch (err) {
-                console.error('Database initialization failed:', err);
-                if (status) status.textContent = 'Chưa hoàn tất: ' + (err.message || 'Lỗi không xác định') + '. Dữ liệu cũ trên thiết bị vẫn được giữ nguyên.';
-                showToast('Khởi tạo database chưa hoàn tất.', 'error');
-            } finally {
-                if (button) { button.disabled = false; button.textContent = 'Khởi tạo / đồng bộ dữ liệu lên Firestore'; }
-            }
+            showToast('Migration trên trình duyệt đã bị vô hiệu hóa. Hãy dùng công cụ CLI có dry-run và xác nhận project.', 'info');
         }
 
         // Firebase account provisioning: use a secondary Auth instance so creating a user never signs out the Admin.
         function eduQuizInternalEmail(username) {
             return String(username || '').trim().toLowerCase() + '@accounts.eduquiz.local';
+        }
+
+        // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
+        // The endpoint URL is derived from Firebase config; region must match functions/index.js.
+        const FIREBASE_FUNCTIONS_REGION = 'us-central1';
+        // Spark-only release: enable Firebase Auth + Firestore client flows.
+        // Before publishing, deploy firestore.spark.rules and the indexes; keep account provisioning manual.
+        const SPARK_ONLY_PUBLIC_MODE = false;
+        const USE_SERVER_ACCOUNT_PROVISIONING = false;
+
+        // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
+        const USE_SERVER_QUIZ_FLOW = false;
+        const USE_SERVER_DATA_FLOW = false;
+        // First Spark client slice: teacher-owned class list and metadata only.
+        const USE_SPARK_CLIENT_CLASS_FLOW = true;
+
+        async function callQuizFunction(functionName, { method = 'POST', query = null, body = null, forceRefresh = false } = {}) {
+            const currentUser = firebaseAuth.currentUser;
+            if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+            const token = await currentUser.getIdToken(forceRefresh);
+            const appCheckToken = await getFirebaseAppCheckToken();
+            const endpoint = new URL(`https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/${functionName}`);
+            if (query && typeof query === 'object') {
+                Object.entries(query).forEach(([key, value]) => {
+                    if (value !== undefined && value !== null) endpoint.searchParams.set(key, String(value));
+                });
+            }
+            const response = await fetch(endpoint.toString(), {
+                method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}),
+                    ...(body ? { 'Content-Type': 'application/json' } : {})
+                },
+                ...(body ? { body: JSON.stringify(body) } : {})
+            });
+            let result = {};
+            try { result = await response.json(); } catch (error) { /* Ignore non-JSON error responses. */ }
+            if (!response.ok) throw new Error(result.error || `Backend lỗi (${response.status}).`);
+            return result;
+        }
+
+        async function getStudentClassViaFunction() {
+            return callQuizFunction('studentClass', { method: 'GET' });
+        }
+
+        async function getTeacherMaterialsViaFunction({ classId = null } = {}) {
+            return callQuizFunction('teacherMaterials', { method: 'GET', query: { classId } });
+        }
+
+        async function manageTeacherMaterialViaFunction(action, details = {}) {
+            return callQuizFunction('teacherMaterials', { body: { action, ...details } });
+        }
+
+        async function getStudentMaterialsViaFunction() {
+            return callQuizFunction('studentMaterials', { method: 'GET' });
+        }
+
+        async function changeOwnPasswordViaFunction(newPassword) {
+            return callQuizFunction('changeOwnPassword', {
+                body: { newPassword },
+                forceRefresh: true
+            });
+        }
+
+        async function getAllFunctionPages(fetchPage, key) {
+            const rows = [];
+            let cursor = null;
+            for (let page = 0; page < 100; page++) {
+                const result = await fetchPage({ limit: 100, cursor });
+                rows.push(...(Array.isArray(result[key]) ? result[key] : []));
+                cursor = result.nextCursor || null;
+                if (!cursor) break;
+            }
+            return rows;
+        }
+
+        async function getStudentQuizViaFunction(quizId) {
+            return callQuizFunction('getStudentQuiz', { method: 'GET', query: { quizId } });
+        }
+
+        async function getTeacherStudentsViaFunction({ classId = null, limit = 50, cursor = null } = {}) {
+            return callQuizFunction('teacherStudents', {
+                method: 'GET',
+                query: { classId, limit, cursor }
+            });
+        }
+
+        async function getTeacherClassesViaFunction() {
+            return callQuizFunction('teacherClasses', { method: 'GET' });
+        }
+
+        async function manageTeacherClassViaFunction(action, details = {}) {
+            if (!['create', 'update', 'delete'].includes(action)) {
+                throw new Error('Thao tác lớp học không hợp lệ.');
+            }
+            return callQuizFunction('teacherClasses', {
+                body: { action, ...details }
+            });
+        }
+
+        async function moveStudentToClassViaFunction(studentUid, classId) {
+            return callQuizFunction('moveStudentToClass', {
+                body: { studentUid, classId }
+            });
+        }
+
+        async function getTeacherQuizzesViaFunction({ classId = null, limit = 50, cursor = null } = {}) {
+            return callQuizFunction('teacherQuizzes', {
+                method: 'GET',
+                query: { classId, limit, cursor }
+            });
+        }
+
+        async function getTeacherSubmissionsViaFunction({
+            quizId = null, classId = null, studentUid = null, limit = 50, cursor = null
+        } = {}) {
+            return callQuizFunction('teacherSubmissions', {
+                method: 'GET',
+                query: { quizId, classId, studentUid, limit, cursor }
+            });
+        }
+
+        async function createTeacherQuizViaFunction(quiz) {
+            return callQuizFunction('createTeacherQuiz', { body: quiz });
+        }
+
+        async function getTeacherQuizViaFunction(quizId) {
+            return callQuizFunction('getTeacherQuiz', { method: 'GET', query: { quizId } });
+        }
+
+        async function updateTeacherQuizViaFunction(quizId, quiz) {
+            return callQuizFunction('updateTeacherQuiz', {
+                body: {
+                    quizId,
+                    title: quiz.title,
+                    categoryId: quiz.categoryId,
+                    subject: quiz.subject || '',
+                    duration: Number(quiz.duration),
+                    shuffleQuestions: quiz.shuffleQuestions !== false,
+                    shuffleOptions: quiz.shuffleOptions !== false,
+                    questions: (quiz.questions || []).map((q, index) => ({
+                        id: String(q.id || 'q_' + (index + 1)),
+                        text: q.text || q.question || '',
+                        options: q.options || {},
+                        answer: q.answer || q.correctAnswer || '',
+                        explanation: q.explanation || '',
+                        image: q.image || null
+                    }))
+                }
+            });
+        }
+
+        async function manageTeacherQuizViaFunction(quizId, action, details = {}) {
+            if (!['update', 'publish', 'unpublish'].includes(action)) {
+                throw new Error('Thao tác đề thi không hợp lệ.');
+            }
+            return callQuizFunction('manageTeacherQuiz', {
+                body: { quizId, action, ...details }
+            });
+        }
+
+        async function getStudentQuizzesViaFunction({ limit = 50, cursor = null } = {}) {
+            return callQuizFunction('studentQuizzes', {
+                method: 'GET',
+                query: { limit, cursor }
+            });
+        }
+
+        async function getStudentSubmissionsViaFunction({ limit = 50, cursor = null } = {}) {
+            return callQuizFunction('studentSubmissions', {
+                method: 'GET',
+                query: { limit, cursor }
+            });
+        }
+
+        async function startStudentQuizViaFunction(quizId) {
+            return callQuizFunction('startStudentQuiz', { body: { quizId } });
+        }
+
+        async function submitStudentQuizViaFunction(quizId, attemptId, answers) {
+            return callQuizFunction('submitStudentQuiz', { body: { quizId, attemptId, answers } });
+        }
+
+        async function createManagedUserViaFunction(input) {
+            const currentUser = firebaseAuth.currentUser;
+            if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+            const token = await currentUser.getIdToken();
+            const appCheckToken = await getFirebaseAppCheckToken();
+            const endpoint = `https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/createManagedUser`;
+            let response;
+            try {
+                response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        ...(appCheckToken ? { 'X-Firebase-AppCheck': appCheckToken } : {}),
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(input)
+                });
+            } catch (error) {
+                throw new Error('Không thể kết nối backend cấp tài khoản. Hãy kiểm tra Cloud Functions đã được triển khai và cấu hình CORS.');
+            }
+
+            let result = {};
+            try { result = await response.json(); } catch (error) { /* Ignore non-JSON error responses. */ }
+            if (!response.ok) {
+                const messages = {
+                    400: 'Thông tin tài khoản không hợp lệ. Mật khẩu phải có ít nhất 8 ký tự.',
+                    401: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+                    403: 'Tài khoản hiện tại không có quyền cấp loại tài khoản này hoặc lớp không thuộc quyền quản lý.',
+                    409: 'Tên đăng nhập đã tồn tại. Hãy chọn tên khác.'
+                };
+                throw new Error(messages[response.status] || result.error || 'Backend không thể tạo tài khoản lúc này.');
+            }
+            if (!result.ok || !result.user?.uid) throw new Error('Backend trả về kết quả không hợp lệ.');
+            return result.user;
         }
 
         async function createFirebaseManagedAccount(e) {
@@ -1738,13 +1824,13 @@
                 return;
             }
             const role = document.getElementById('managed-account-role')?.value;
-            const name = (document.getElementById('managed-account-name')?.value || '').trim();
             const username = (document.getElementById('managed-account-username')?.value || '').trim().toLowerCase();
+            const name = username;
             const password = document.getElementById('managed-account-password')?.value || '';
             const button = document.getElementById('managed-account-submit');
             const status = document.getElementById('managed-account-status');
-            if (role !== 'teacher' || !name || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 6) {
-                if (status) status.textContent = 'Kiểm tra lại thông tin: username 3–30 ký tự a-z, 0-9, dấu chấm, gạch dưới hoặc gạch ngang; mật khẩu tối thiểu 6 ký tự.';
+            if (role !== 'teacher' || !/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8) {
+                if (status) status.textContent = 'Kiểm tra lại thông tin: username 3–30 ký tự a-z, 0-9, dấu chấm, gạch dưới hoặc gạch ngang; mật khẩu tối thiểu 8 ký tự.';
                 return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo tài khoản…'; }
@@ -1752,25 +1838,11 @@
             let secondaryApp = null;
             let secondaryUser = null;
             try {
-                const adminUid = firebaseAuth.currentUser.uid;
-                const adminProfileSnap = await firestoreDb.collection('users').doc(adminUid).get();
-                const adminProfile = adminProfileSnap.exists ? adminProfileSnap.data() : null;
-                if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'active') throw new Error('Không xác minh được quyền Admin.');
-                const duplicate = await firestoreDb.collection('users').where('username', '==', username).limit(1).get();
-                if (!duplicate.empty) throw new Error('Tên đăng nhập đã tồn tại. Hãy chọn tên khác.');
-                const email = eduQuizInternalEmail(username);
-                secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
-                const secondaryAuth = secondaryApp.auth();
-                const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
-                secondaryUser = credential.user;
-                const uid = secondaryUser.uid;
-                await firestoreDb.collection('users').doc(uid).set({
-                    uid, username, name, role, status: 'active',
-                    authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    createdBy: adminUid
-                });
-                await secondaryAuth.signOut();
-                if (status) status.textContent = `Đã tạo tài khoản ${username} (${role === 'teacher' ? 'Giáo viên' : 'Học sinh'}). Có thể đăng nhập trên thiết bị khác.`;
+                if (!USE_SERVER_ACCOUNT_PROVISIONING) {
+                    throw new Error('Backend cấp tài khoản chưa được triển khai. Không thể tạo tài khoản an toàn từ trình duyệt.');
+                }
+                await createManagedUserViaFunction({ username, name, password, role });
+                if (status) status.textContent = `Đã tạo tài khoản ${username} (Giáo viên). Có thể đăng nhập trên thiết bị khác.`;
                 document.getElementById('admin-create-account-form')?.reset();
                 showToast('Đã tạo tài khoản Firebase thành công.', 'success');
             } catch (err) {
@@ -1811,6 +1883,9 @@
                 renderCurrentView();
                 pushAppHistory(false);
             } catch (err) {
+                if (firebaseAuth.currentUser) {
+                    try { await firebaseAuth.signOut(); } catch (signOutError) { console.warn('Admin sign-out after failed login:', signOutError); }
+                }
                 console.error('Admin login failed:', err);
                 state.authErrorMsg = err.code === 'auth/invalid-credential' ? 'Email hoặc mật khẩu không đúng.' : (err.message || 'Không thể đăng nhập Admin.');
                 renderCurrentView();
@@ -1823,19 +1898,18 @@
         function renderAdminDashboardView(container) {
             container.innerHTML = `<div class="max-w-4xl mx-auto p-4 sm:p-6 space-y-5">
                 <div class="bg-slate-900 text-white rounded-3xl p-6"><div class="text-xs text-slate-300">EDUQUIZ PRO / ADMIN</div><h1 class="text-2xl font-extrabold mt-2">Xin chào, ${escapeHtml(state.currentUser?.name || 'Quản trị viên')}</h1><p class="text-sm text-slate-300 mt-2">Đăng nhập Firebase Authentication thành công.</p></div>
-                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900"><strong>Giai đoạn 1 hoàn tất:</strong> vai trò Admin đã xác thực bằng Firebase và đọc hồ sơ Firestore. Dữ liệu lớp học, đề thi và bài nộp chưa được chuyển lên cloud; không dùng màn hình này để quản lý dữ liệu thật cho đến khi hoàn tất các giai đoạn tiếp theo.</div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900"><strong>Chế độ an toàn:</strong> Admin đã xác thực bằng Firebase. Backend Functions chưa được triển khai nên nút cấp tài khoản đang khóa; không ghi hồ sơ hoặc dữ liệu đặc quyền trực tiếp từ trình duyệt.</div>
                 <div class="bg-white border border-slate-200 rounded-2xl p-5"><h2 class="font-bold text-slate-800">Thông tin tài khoản</h2><p class="text-sm text-slate-600 mt-2">Email: ${escapeHtml(state.currentUser?.email || '')}</p><p class="text-xs text-slate-500 mt-1 break-all">UID: ${escapeHtml(state.currentUser?.uid || '')}</p></div>
                 <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
                     <div><h2 class="font-bold text-slate-800">Cấp tài khoản giáo viên</h2><p class="text-sm text-slate-600 mt-1">Người dùng đăng nhập bằng tên tài khoản và mật khẩu. Hệ thống tự tạo email nội bộ cho Firebase; không cần email thật.</p></div>
                     <form id="admin-create-account-form" onsubmit="createFirebaseManagedAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="text-xs font-bold text-slate-700">Vai trò<select id="managed-account-role" required class="mt-1 w-full border rounded-xl px-3 py-3 text-sm"><option value="teacher">Giáo viên</option></select></label>
-                        <label class="text-xs font-bold text-slate-700">Họ và tên<input id="managed-account-name" required maxlength="80" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Nguyễn Văn An"></label>
-                        <label class="text-xs font-bold text-slate-700">Tên đăng nhập<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
-                        <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 6 ký tự)<input id="managed-account-password" type="password" required minlength="6" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
-                        <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">Admin cấp tài khoản giáo viên; giáo viên sẽ tự cấp tài khoản học sinh trong lớp mình.</p></div>
+                        <label class="text-xs font-bold text-slate-700">Tên tài khoản (dùng để đăng nhập và hiển thị)<input id="managed-account-username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="nguyenvana"></label>
+                        <label class="text-xs font-bold text-slate-700">Mật khẩu (ít nhất 8 ký tự)<input id="managed-account-password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full border rounded-xl px-3 py-3 text-sm" placeholder="Tạo mật khẩu"></label>
+                        <div class="sm:col-span-2"><button id="managed-account-submit" type="submit" ${USE_SERVER_ACCOUNT_PROVISIONING ? '' : 'disabled'} class="px-5 py-3 rounded-xl ${USE_SERVER_ACCOUNT_PROVISIONING ? 'bg-blue-700 hover:bg-blue-800' : 'bg-slate-300 cursor-not-allowed'} text-white font-bold text-sm">Tạo tài khoản trên Firebase</button><p id="managed-account-status" class="text-xs text-slate-500 mt-2" aria-live="polite">${USE_SERVER_ACCOUNT_PROVISIONING ? 'Admin cấp tài khoản giáo viên; giáo viên sẽ tự cấp tài khoản học sinh trong lớp mình.' : 'Chờ triển khai và kiểm thử Cloud Functions trước khi cấp tài khoản.'}</p></div>
                     </form>
                 </div>
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"><div><h2 class="font-bold text-slate-800">Khởi tạo database EduQuiz Pro</h2><p class="text-sm text-slate-600 mt-1">Tạo cấu trúc Firestore và chuyển danh mục, đề thi, bài nộp đang có trên thiết bị này lên cloud. Dữ liệu đã tồn tại trên cloud sẽ được giữ nguyên.</p></div><div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">An toàn dữ liệu: không chuyển mật khẩu học sinh/giáo viên; đáp án được tách riêng; tài liệu có dataUrl và hồ sơ tài khoản cũ được giữ nguyên trên thiết bị để tránh lộ thông tin hoặc vượt giới hạn Firestore.</div><button id="admin-db-init-btn" onclick="initializeEduQuizDatabase()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm">Khởi tạo / đồng bộ dữ liệu lên Firestore</button><p id="admin-db-status" class="text-sm text-slate-600" aria-live="polite">Chưa chạy khởi tạo trong phiên này.</p></div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"><div><h2 class="font-bold text-slate-800">Di chuyển dữ liệu lên máy chủ</h2><p class="text-sm text-slate-600 mt-1">Đã khóa thao tác migration từ trình duyệt. Việc chuyển đề cũ phải dùng công cụ CLI có chế độ dry-run, xác nhận đúng Firebase project và sao lưu trước khi áp dụng.</p></div><div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">Không chạy migration từ trình duyệt hoặc mở Firestore Rules để cấp quyền ghi. Xem functions/README-VI.md và FIRESTORE-DATA-MIGRATION-PLAN-VI.md. Chưa chạy apply trên dữ liệu thật.</div></div>
                 <button onclick="handleLogout()" class="px-5 py-3 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm">Đăng xuất Admin</button>
             </div>`;
         }
@@ -1859,15 +1933,14 @@
                     throw new Error('Tài khoản không tồn tại, không phải học sinh hoặc đã bị khóa.');
                 }
                 state.authErrorMsg = ''; state.role = 'student'; state.isTeacherAuthenticated = false;
-                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'student', classId: profile.classId || null };
+                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'student', classId: profile.classId || null, teacherUid: profile.teacherUid || null, mustChangePassword: profile.mustChangePassword === true };
                 // Tải lớp được phân công từ Firestore: máy mới không có danh mục lưu trong localStorage.
-                if (profile.classId) {
-                    const classSnap = await firestoreDb.collection('categories').doc(profile.classId).get();
-                    if (classSnap.exists) {
-                        const cloudClass = { id: classSnap.id, ...classSnap.data() };
-                        const existingIndex = state.categories.findIndex(c => c.id === cloudClass.id);
-                        if (existingIndex >= 0) state.categories[existingIndex] = { ...state.categories[existingIndex], ...cloudClass };
-                        else state.categories.push(cloudClass);
+                if (profile.classId && USE_SERVER_DATA_FLOW) {
+                    const classResult = await getStudentClassViaFunction();
+                    if (classResult.class) {
+                        const existingIndex = state.categories.findIndex(c => c.id === classResult.class.id);
+                        if (existingIndex >= 0) state.categories[existingIndex] = { ...state.categories[existingIndex], ...classResult.class };
+                        else state.categories.push(classResult.class);
                         saveCategories();
                     }
                 }
@@ -1876,13 +1949,13 @@
                 showToast(`Chào mừng ${state.currentUser.name} đã đăng nhập!`, 'success');
                 navigateView('student_home');
             } catch (err) {
-                console.warn('Firebase student login failed:', err);
-                const legacy = state.users.find(u => (u.username || '').toLowerCase() === username && u.password === password);
-                if (legacy && err.code !== 'auth/wrong-password' && err.code !== 'auth/invalid-credential') {
-                    state.authErrorMsg = 'Tài khoản cũ chưa được chuyển lên Firebase. Hãy nhờ Admin cấp tài khoản cloud mới.';
-                } else {
-                    state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.' : (err.message || 'Không thể đăng nhập.');
+                if (firebaseAuth.currentUser) {
+                    try { await firebaseAuth.signOut(); } catch (signOutError) { console.warn('Student sign-out after failed login:', signOutError); }
                 }
+                console.warn('Firebase student login failed:', err);
+                state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
+                    ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
+                    : (err.message || 'Không thể đăng nhập.');
                 renderCurrentView();
             }
         }
@@ -1907,16 +1980,19 @@
                     throw new Error('Tài khoản không tồn tại, không phải giáo viên hoặc đã bị khóa.');
                 }
                 state.authErrorMsg = ''; state.role = 'teacher'; state.isTeacherAuthenticated = true;
-                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'teacher' };
+                state.currentUser = { uid: credential.user.uid, username: profile.username || username, name: profile.name || username, role: 'teacher', mustChangePassword: profile.mustChangePassword === true };
                 await loadTeacherCloudData();
                 state.selectedClassCategory = null; state.authDraft.teacherLoginUser = username; saveAuthDraft(); saveActiveSession();
                 showToast(`Đã đăng nhập Cổng Giáo Viên (${state.currentUser.name})!`, 'success');
                 navigateView('teacher_home');
             } catch (err) {
+                if (firebaseAuth.currentUser) {
+                    try { await firebaseAuth.signOut(); } catch (signOutError) { console.warn('Teacher sign-out after failed login:', signOutError); }
+                }
                 console.warn('Firebase teacher login failed:', err);
-                const legacy = state.teacherAccounts.find(t => (t.username || '').toLowerCase() === username && t.password === password);
-                if (legacy && err.code !== 'auth/wrong-password' && err.code !== 'auth/invalid-credential') state.authErrorMsg = 'Tài khoản giáo viên cũ chưa được chuyển lên Firebase. Hãy nhờ Admin cấp tài khoản cloud mới.';
-                else state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.' : (err.message || 'Không thể đăng nhập.');
+                state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
+                    ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
+                    : (err.message || 'Không thể đăng nhập.');
                 renderCurrentView();
             }
         }
@@ -1941,32 +2017,49 @@
             initHistoryStack();
         }
 
-        function handleChangeTeacherPassword(e) {
+        async function handleChangeTeacherPassword(e) {
             if (e) e.preventDefault();
             const curEl = document.getElementById('tp-current');
             const newEl = document.getElementById('tp-new');
             if (!curEl || !newEl) return;
-
             const currentPwd = curEl.value;
-            const newPwd = newEl.value.trim();
-
-            if (!newPwd) {
-                showToast('Mật khẩu mới không được để trống!', 'error');
+            const newPwd = newEl.value;
+            const user = firebaseAuth.currentUser;
+            if (!user || !user.email) {
+                showToast('Phiên đăng nhập Firebase không hợp lệ.', 'error');
                 return;
             }
-
-            const idx = state.teacherAccounts.findIndex(
-                t => t.username.toLowerCase() === (state.currentUser?.username || 'giaovien').toLowerCase()
-            );
-            if (idx < 0 || state.teacherAccounts[idx].password !== currentPwd) {
-                showToast('Mật khẩu hiện tại chưa đúng!', 'error');
+            if (newPwd.length < 8 || newPwd.length > 128) {
+                showToast('Mật khẩu mới phải có từ 8 đến 128 ký tự.', 'error');
                 return;
             }
-
-            state.teacherAccounts[idx].password = newPwd;
-            saveTeacherAccounts();
-            closeModal();
-            showToast('Đã cập nhật mật khẩu giáo viên thành công!', 'success');
+            const mustChangePassword = state.currentUser?.mustChangePassword === true;
+            if (mustChangePassword && !USE_SERVER_ACCOUNT_PROVISIONING) {
+                showToast('Backend xác nhận đổi mật khẩu lần đầu chưa được triển khai. Hãy thử lại sau khi máy chủ sẵn sàng.', 'error');
+                return;
+            }
+            try {
+                const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPwd);
+                await user.reauthenticateWithCredential(credential);
+                if (USE_SERVER_ACCOUNT_PROVISIONING) {
+                    await changeOwnPasswordViaFunction(newPwd);
+                } else if (mustChangePassword) {
+                    throw new Error('Backend đổi mật khẩu lần đầu chưa sẵn sàng.');
+                } else {
+                    await user.updatePassword(newPwd);
+                }
+                if (state.currentUser) state.currentUser.mustChangePassword = false;
+                saveActiveSession();
+                closeModal();
+                showToast('Đã đổi mật khẩu Firebase thành công.', 'success');
+                renderCurrentView();
+            } catch (error) {
+                console.error('Password change failed:', error);
+                const message = error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
+                    ? 'Mật khẩu hiện tại chưa đúng.'
+                    : (error.code === 'auth/weak-password' ? 'Mật khẩu mới chưa đủ mạnh.' : (error.message || 'Không thể đổi mật khẩu.'));
+                showToast(message, 'error');
+            }
         }
 
         // ================= 7. VIEW RENDERING FUNCTIONS =================
@@ -1981,24 +2074,97 @@
         }
 
         async function loadStudentCloudData(profile = state.currentUser) {
-            if (state.role !== 'student' || !profile?.uid || !firebaseAuth.currentUser) return;
+            if (state.role !== 'student' || !profile?.uid || !firebaseAuth.currentUser ||
+                profile.uid !== firebaseAuth.currentUser.uid) return;
+            // Never reuse another account's cached class, quiz, submission or material data.
+            state.categories = [];
+            state.users = [];
+            state.quizzes = [];
+            state.submissions = [];
+            state.classMaterials = [];
             const classId = profile.classId || state.currentUser?.classId;
-            if (!classId) return;
-            const [quizSnap, submissionSnap] = await Promise.all([
-                firestoreDb.collection('quizzes').where('categoryId', '==', classId).get(),
-                firestoreDb.collection('submissions').where('studentUid', '==', profile.uid).get()
-            ]);
-            const cloudQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .filter(q => q.teacherUid && Array.isArray(q.questions));
-            const cloudSubmissions = submissionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-            // Replace cached quizzes for this class so a quiz deleted by the teacher
-            // does not remain visible on a student's other device.
-            state.quizzes = [
-                ...(state.quizzes || []).filter(q => q.categoryId !== classId),
-                ...cloudQuizzes
-            ];
-            state.submissions = mergeCloudRecords(state.submissions, cloudSubmissions);
-            saveQuizzes(); saveSubmissions();
+            if (!classId) {
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
+
+            if (USE_SERVER_DATA_FLOW) {
+                const [classResult, quizRows, submissionRows, materialResult] = await Promise.all([
+                    getStudentClassViaFunction(),
+                    getAllFunctionPages((opts) => getStudentQuizzesViaFunction(opts), 'quizzes'),
+                    getAllFunctionPages((opts) => getStudentSubmissionsViaFunction(opts), 'submissions'),
+                    getStudentMaterialsViaFunction()
+                ]);
+                state.categories = (state.categories || []).filter(c => c.id !== classId);
+                if (classResult.class) state.categories.push(classResult.class);
+                const cloudQuizzes = quizRows.map(q => ({
+                    ...q, categoryId: classId, teacherUid: profile.teacherUid || '',
+                    subject: q.subject || 'Tổng hợp', schemaVersion: 2, questions: []
+                }));
+                state.quizzes = [
+                    ...(state.quizzes || []).filter(q => q.categoryId !== classId),
+                    ...cloudQuizzes
+                ];
+                const cloudSubmissions = submissionRows.map(row => {
+                    const reviewById = new Map((row.review || []).map(item => [item.questionId, item]));
+                    return {
+                        ...row,
+                        studentUid: profile.uid,
+                        studentName: profile.name || profile.username,
+                        submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
+                        questionsSnapshot: (row.questionsSnapshot || []).map(q => ({
+                            ...q, answer: reviewById.get(q.id)?.correctAnswer || '', explanation: ''
+                        }))
+                    };
+                });
+                state.submissions = cloudSubmissions;
+                state.classMaterials = materialResult.materials || [];
+                saveCategories(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
+
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                const [classSnap, quizRows, submissionRows, materialRows] = await Promise.all([
+                    firestoreDb.collection('categories').doc(String(classId)).get(),
+                    getStudentQuizzesFromFirestore(profile),
+                    getStudentSubmissionsFromFirestore(profile),
+                    getStudentMaterialsFromFirestore(profile)
+                ]);
+                if (classSnap.exists) {
+                    const classData = classSnap.data() || {};
+                    if (classData.ownerUid !== profile.teacherUid) throw new Error('Lớp được phân công không khớp giáo viên.');
+                    state.categories = (state.categories || []).filter(item => item.id !== classId);
+                    state.categories.push({ id: classSnap.id, ...classData });
+                }
+                state.quizzes = (state.quizzes || []).filter(q => q.categoryId !== classId).concat(quizRows);
+                state.submissions = (state.submissions || []).filter(row => row.studentUid !== profile.uid)
+                    .concat(submissionRows.map(row => {
+                        const quiz = quizRows.find(item => item.id === row.quizId);
+                        const submitted = row.submittedAt?.toDate ? row.submittedAt.toDate() :
+                            (row.submittedAt ? new Date(row.submittedAt) : null);
+                        const total = Number(row.totalQuestions || 0);
+                        const correct = Math.round((Number(row.score || 0) / 10) * total);
+                        return {
+                            ...row, username: profile.username || profile.name || 'Học sinh',
+                            studentName: profile.name || profile.username || 'Học sinh',
+                            quizTitle: quiz?.title || 'Bài luyện tập', totalQuestions: total,
+                            correctCount: correct, wrongCount: Math.max(0, total - correct),
+                            timeTakenSec: 0, submittedAt: submitted ? submitted.toLocaleString('vi-VN') : '',
+                            questionsSnapshot: []
+                        };
+                    }));
+                state.classMaterials = materialRows.map(row => ({
+                    ...row, classId, title: String(row.title || row.name || ''),
+                    description: String(row.description || ''), dataUrl: null
+                }));
+                saveCategories(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
+            state.quizzes = (state.quizzes || []).filter(q => q.categoryId !== classId);
+            state.submissions = (state.submissions || []).filter(row => row.studentUid !== profile.uid);
+            state.classMaterials = [];
+            saveQuizzes(); saveSubmissions(); saveClassMaterials();
+            showToast('Dữ liệu lớp và kết quả chưa khả dụng vì backend bảo mật chưa được triển khai.', 'info');
         }
 
         async function syncTeacherQuizToCloud(quiz) {
@@ -2007,51 +2173,551 @@
             }
             const ownedClass = state.categories.find(c => c.id === quiz.categoryId && c.ownerUid === state.currentUser.uid);
             if (!ownedClass) throw new Error('Chỉ được giao bài trong lớp do chính giáo viên này tạo.');
-            // Keep local state aware that this quiz is now owned/synced by this teacher.
-            quiz.teacherUid = state.currentUser.uid;
-            quiz.ownerUid = state.currentUser.uid;
-            const payload = {
-                ...quiz,
-                id: quiz.id,
-                categoryId: ownedClass.id,
-                teacherUid: state.currentUser.uid,
-                ownerUid: state.currentUser.uid,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+
+            if (USE_SERVER_QUIZ_FLOW) {
+                const existing = quiz.schemaVersion === 2 && quiz.teacherUid === state.currentUser.uid;
+                if (existing) {
+                    if (quiz.hasAttempts === true) {
+                        throw new Error('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới để bảo toàn lịch sử.');
+                    }
+                    const updated = await updateTeacherQuizViaFunction(quiz.id, quiz);
+                    quiz.questionCount = updated.quiz.questionCount;
+                    quiz.hasAttempts = false;
+                    return updated.quiz;
+                }
+                const created = await createTeacherQuizViaFunction({
+                    title: quiz.title,
+                    categoryId: ownedClass.id,
+                    subject: quiz.subject || '',
+                    duration: Number(quiz.duration),
+                    shuffleQuestions: quiz.shuffleQuestions !== false,
+                    shuffleOptions: quiz.shuffleOptions !== false,
+                    questions: (quiz.questions || []).map((q, index) => ({
+                        id: String(q.id || 'q_' + (index + 1)),
+                        text: q.text || q.question || '',
+                        options: q.options || {},
+                        answer: q.answer || q.correctAnswer || '',
+                        explanation: q.explanation || '',
+                        image: q.image || null
+                    }))
+                });
+                quiz.id = created.quiz.id;
+                quiz.teacherUid = state.currentUser.uid;
+                quiz.ownerUid = state.currentUser.uid;
+                quiz.schemaVersion = 2;
+                quiz.questionCount = created.quiz.questionCount;
+                quiz.published = true;
+                quiz.hasAttempts = false;
+                return created.quiz;
+            }
+
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                if (quiz.id && state.quizzes.some(item => item.id === quiz.id && item.sparkReady === true)) {
+                    throw new Error('Bản Spark hiện chỉ cho tạo đề mới; chưa hỗ trợ sửa đề đã lưu để tránh làm sai lịch sử.');
+                }
+                const created = await createTeacherQuizInFirestore(quiz);
+                quiz.id = created.id;
+                quiz.teacherUid = created.teacherUid;
+                quiz.ownerUid = created.ownerUid;
+                quiz.schemaVersion = 2;
+                quiz.sparkReady = true;
+                quiz.questionCount = created.questionCount;
+                quiz.published = true;
+                quiz.hasAttempts = false;
+                return created;
+            }
+            throw new Error('Backend tạo đề thi chưa được triển khai. Không thể ghi đề có đáp án trực tiếp từ trình duyệt.');
+        }
+
+        // Create a new Spark quiz in three safe stages: unpublished metadata,
+        // answer-free questions + practice keys, then publish. Legacy quiz edits/deletes stay disabled.
+        async function createTeacherQuizInFirestore(quiz) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const ownedClass = (state.categories || []).find(item =>
+                item.id === quiz.categoryId && item.ownerUid === authUser.uid);
+            const sourceQuestions = Array.isArray(quiz.questions) ? quiz.questions : [];
+            if (!ownedClass || !String(quiz.title || '').trim() ||
+                !sourceQuestions.length || sourceQuestions.length > 100) {
+                throw new Error('Đề phải có tên, lớp do bạn quản lý và từ 1 đến 100 câu.');
+            }
+            const normalized = sourceQuestions.map((question, index) => {
+                const id = 'q_' + (index + 1);
+                const text = String(question.text || question.question || '').trim();
+                const options = question.options || {};
+                const answer = String(question.answer || question.correctAnswer || '').toUpperCase();
+                if (!text || text.length > 2000 ||
+                    !['A', 'B', 'C', 'D'].every(key =>
+                        typeof options[key] === 'string' && options[key].trim() && options[key].length <= 500) ||
+                    !['A', 'B', 'C', 'D'].includes(answer) ||
+                    String(question.explanation || '').length > 3000 ||
+                    (question.image != null && (typeof question.image !== 'string' ||
+                        question.image.length > 2048 || !/^https:\/\//i.test(question.image)))) {
+                    throw new Error('Câu ' + (index + 1) + ' thiếu nội dung, phương án, đáp án hoặc có dữ liệu không hợp lệ.');
+                }
+                return {
+                    id, question: {
+                        text, options: { A: options.A, B: options.B, C: options.C, D: options.D },
+                        ...(question.image ? { image: question.image } : {}), order: index
+                    },
+                    key: { answer, explanation: String(question.explanation || '') }
+                };
+            });
+            const quizRef = firestoreDb.collection('quizzes').doc();
+            const metadata = {
+                title: String(quiz.title).trim().slice(0, 160),
+                categoryId: ownedClass.id, teacherUid: authUser.uid, ownerUid: authUser.uid,
+                duration: Math.max(1, Math.min(300, Number(quiz.duration) || 15)),
+                published: false, questionCount: normalized.length,
+                subject: String(quiz.subject || '').trim().slice(0, 80),
+                schemaVersion: 2, sparkReady: true,
+                shuffleQuestions: quiz.shuffleQuestions !== false,
+                shuffleOptions: quiz.shuffleOptions !== false,
+                hasAttempts: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
             };
-            await firestoreDb.collection('quizzes').doc(String(quiz.id)).set(payload, { merge: true });
+            await quizRef.set(metadata);
+            const batch = firestoreDb.batch();
+            normalized.forEach(item => {
+                batch.set(quizRef.collection('questions').doc(item.id), item.question);
+                batch.set(firestoreDb.collection('answer_keys').doc(quizRef.id)
+                    .collection('items').doc(item.id), item.key);
+            });
+            await batch.commit();
+            await quizRef.update({
+                published: true,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            return {
+                id: quizRef.id, ...metadata, published: true,
+                updatedAt: new Date().toISOString(), questions: []
+            };
+        }
+
+        // Spark-only quiz readers. These helpers are intentionally dormant while
+        // SPARK_ONLY_PUBLIC_MODE is enabled; callers must keep UI behind auth.
+        async function getTeacherQuizzesFromFirestore() {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('quizzes')
+                .where('teacherUid', '==', authUser.uid)
+                .get();
+            return snapshot.docs.map(doc => {
+                const data = doc.data() || {};
+                if (data.sparkReady !== true || data.schemaVersion !== 2) return null;
+                if (data.ownerUid !== authUser.uid || data.teacherUid !== authUser.uid ||
+                    !Number.isInteger(data.questionCount) ||
+                    data.questionCount < 1 || data.questionCount > 100) {
+                    throw new Error('Metadata đề không hợp lệ hoặc không thuộc giáo viên hiện tại.');
+                }
+                return {
+                    id: doc.id, title: String(data.title || ''),
+                    categoryId: String(data.categoryId || ''),
+                    teacherUid: data.teacherUid, ownerUid: data.ownerUid,
+                    duration: Number(data.duration || 0), published: data.published === true,
+                    questionCount: data.questionCount, subject: String(data.subject || ''),
+                    schemaVersion: 2, sparkReady: true, shuffleQuestions: data.shuffleQuestions !== false,
+                    shuffleOptions: data.shuffleOptions !== false, hasAttempts: data.hasAttempts === true,
+                    questions: []
+                };
+            }).filter(Boolean);
+        }
+
+        async function getStudentQuizzesFromFirestore(profile = state.currentUser) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'student' || !profile?.uid ||
+                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên học sinh chưa được xác thực.');
+            }
+            if (!profile.classId || !profile.teacherUid) return [];
+            const snapshot = await firestoreDb.collection('quizzes')
+                .where('published', '==', true)
+                .where('schemaVersion', '==', 2)
+                .where('sparkReady', '==', true)
+                .where('categoryId', '==', profile.classId)
+                .where('teacherUid', '==', profile.teacherUid)
+                .get();
+            return snapshot.docs.map(doc => {
+                const data = doc.data() || {};
+                if (data.published !== true || data.schemaVersion !== 2 || data.sparkReady !== true ||
+                    data.categoryId !== profile.classId || data.teacherUid !== profile.teacherUid ||
+                    Object.keys(data).some(key => ['questions', 'answer', 'correctAnswer', 'explanation'].includes(key))) {
+                    throw new Error('Đề không đáp ứng cấu trúc Spark an toàn.');
+                }
+                return {
+                    id: doc.id, title: String(data.title || ''),
+                    categoryId: data.categoryId, teacherUid: data.teacherUid,
+                    duration: Number(data.duration || 0), published: true,
+                    questionCount: Number(data.questionCount || 0),
+                    subject: String(data.subject || ''), schemaVersion: 2, sparkReady: true,
+                    shuffleQuestions: data.shuffleQuestions !== false,
+                    shuffleOptions: data.shuffleOptions !== false, questions: []
+                };
+            });
+        }
+
+        async function getQuizQuestionsFromFirestore(quizId, { includePracticeAnswers = false } = {}) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || !quizId) throw new Error('Thiếu phiên đăng nhập hoặc mã đề.');
+            const quizSnap = await firestoreDb.collection('quizzes').doc(String(quizId)).get();
+            if (!quizSnap.exists) throw new Error('Không tìm thấy đề.');
+            const quiz = quizSnap.data() || {};
+            const isTeacherOwner = state.role === 'teacher' &&
+                state.currentUser?.uid === authUser.uid && quiz.teacherUid === authUser.uid;
+            const isAssignedStudent = state.role === 'student' &&
+                state.currentUser?.uid === authUser.uid && quiz.published === true &&
+                quiz.schemaVersion === 2 && quiz.sparkReady === true && quiz.categoryId === state.currentUser?.classId &&
+                quiz.teacherUid === state.currentUser?.teacherUid;
+            if (!isTeacherOwner && !isAssignedStudent) throw new Error('Bạn không có quyền xem đề này.');
+            if (quiz.schemaVersion !== 2 ||
+                ['questions', 'answer', 'correctAnswer', 'explanation'].some(key => Object.prototype.hasOwnProperty.call(quiz, key))) {
+                throw new Error('Đề cũ hoặc chứa dữ liệu đáp án không được hỗ trợ trên Spark.');
+            }
+            const questionSnap = await quizSnap.ref.collection('questions').get();
+            const questions = questionSnap.docs.map(doc => {
+                const data = doc.data() || {};
+                if (['answer', 'correctAnswer', 'explanation'].some(key => Object.prototype.hasOwnProperty.call(data, key))) {
+                    throw new Error('Phát hiện trường đáp án trong dữ liệu câu hỏi; đã dừng tải đề.');
+                }
+                const questionId = String(doc.id || '');
+                const questionText = String(data.text || data.question || '').trim();
+                const options = data.options;
+                if (!/^[A-Za-z0-9_-]{1,128}$/.test(questionId) ||
+                    !questionText || questionText.length > 2000 ||
+                    !options || typeof options !== 'object' ||
+                    !['A', 'B', 'C', 'D'].every(key =>
+                        typeof options[key] === 'string' && options[key].trim().length > 0 && options[key].length <= 500) ||
+                    Object.keys(options).some(key => !['A', 'B', 'C', 'D'].includes(key)) ||
+                    (data.image != null && (typeof data.image !== 'string' ||
+                        data.image.length > 2048 || !/^https:\/\//i.test(data.image)))) {
+                    throw new Error('Cấu trúc câu hỏi không hợp lệ; đã dừng tải đề.');
+                }
+                return {
+                    id: questionId, text: questionText,
+                    options: { A: options.A, B: options.B, C: options.C, D: options.D },
+                    image: data.image || null,
+                    order: Number.isInteger(data.order) && data.order >= 0 ? data.order : 0
+                };
+            });
+            if (!questions.length || questions.length > 100 ||
+                questions.length !== Number(quiz.questionCount) ||
+                new Set(questions.map(question => question.id)).size !== questions.length) {
+                throw new Error('Số lượng hoặc mã câu hỏi không hợp lệ.');
+            }
+            if (!includePracticeAnswers) return { quiz: { ...quiz, id: quizSnap.id }, questions };
+
+            // Spark-only answer access is explicitly practice-only: assigned students
+            // can inspect these documents in browser tools; never use for secure exams.
+            const keySnap = await firestoreDb.collection('answer_keys').doc(quizSnap.id)
+                .collection('items').get();
+            const answerKeys = {};
+            keySnap.docs.forEach(doc => {
+                const data = doc.data() || {};
+                if (!['A', 'B', 'C', 'D'].includes(data.answer)) {
+                    throw new Error('Đáp án luyện tập không hợp lệ.');
+                }
+                answerKeys[doc.id] = { answer: data.answer, explanation: String(data.explanation || '') };
+            });
+            if (Object.keys(answerKeys).length !== questions.length ||
+                questions.some(question => !answerKeys[question.id])) {
+                throw new Error('Dữ liệu đáp án không đầy đủ; không thể chấm bài luyện tập.');
+            }
+            return { quiz: { ...quiz, id: quizSnap.id }, questions, answerKeys, practiceOnly: true };
+        }
+
+        // Read-only class material metadata on Spark; file upload/storage is intentionally not included.
+        async function getTeacherMaterialsFromFirestore(classId = null) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            let query = firestoreDb.collection('class_materials')
+                .where('teacherUid', '==', authUser.uid);
+            if (classId) {
+                const ownedClass = (state.categories || []).find(item =>
+                    item.id === classId && item.ownerUid === authUser.uid);
+                if (!ownedClass) throw new Error('Lớp không thuộc giáo viên hiện tại.');
+                query = query.where('classId', '==', classId);
+            }
+            const snapshot = await query.get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        async function getStudentMaterialsFromFirestore(profile = state.currentUser) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'student' || !profile?.uid ||
+                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid ||
+                typeof profile.classId !== 'string' || typeof profile.teacherUid !== 'string') {
+                throw new Error('Hồ sơ học sinh hoặc phiên đăng nhập không hợp lệ.');
+            }
+            const snapshot = await firestoreDb.collection('class_materials')
+                .where('classId', '==', profile.classId)
+                .where('teacherUid', '==', profile.teacherUid)
+                .get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        // Spark-only submissions are practice records: the browser computes the score.
+        // They are never authoritative exam results and cannot be edited after creation.
+        async function getStudentSubmissionsFromFirestore(profile = state.currentUser) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'student' || !profile?.uid ||
+                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên học sinh chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('submissions')
+                .where('studentUid', '==', authUser.uid)
+                .where('categoryId', '==', profile.classId || '')
+                .get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        async function getTeacherSubmissionsFromFirestore(classId) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const ownedClass = (state.categories || []).find(item =>
+                item.id === classId && item.ownerUid === authUser.uid);
+            if (!ownedClass) throw new Error('Không tìm thấy lớp thuộc giáo viên hiện tại.');
+            const snapshot = await firestoreDb.collection('submissions')
+                .where('teacherUid', '==', authUser.uid)
+                .where('categoryId', '==', classId)
+                .get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        async function submitPracticeSubmissionToFirestore({ quiz, questions, answerKeys, userAnswers, timeTakenSec = 0 }) {
+            const authUser = firebaseAuth.currentUser;
+            const profile = state.currentUser;
+            if (!authUser || state.role !== 'student' || profile?.uid !== authUser.uid) {
+                throw new Error('Chỉ học sinh đang đăng nhập mới có thể nộp bài luyện tập.');
+            }
+            if (!quiz || quiz.published !== true || quiz.schemaVersion !== 2 || quiz.sparkReady !== true ||
+                quiz.categoryId !== profile.classId || quiz.teacherUid !== profile.teacherUid) {
+                throw new Error('Đề không thuộc lớp được phân công hoặc chưa xuất bản.');
+            }
+            if (!Array.isArray(questions) || !questions.length || questions.length > 100 ||
+                !answerKeys || typeof answerKeys !== 'object' || Array.isArray(answerKeys) ||
+                !userAnswers || typeof userAnswers !== 'object' || Array.isArray(userAnswers)) {
+                throw new Error('Dữ liệu bài luyện tập không hợp lệ.');
+            }
+            const questionIds = new Set();
+            let correctCount = 0;
+            const normalizedAnswers = {};
+            for (const question of questions) {
+                const questionId = String(question?.id || '');
+                const text = String(question?.text || '').trim();
+                const options = question?.options;
+                if (!/^[A-Za-z0-9_-]{1,128}$/.test(questionId) || questionIds.has(questionId) ||
+                    !text || text.length > 2000 ||
+                    !options || typeof options !== 'object' ||
+                    !['A', 'B', 'C', 'D'].every(key =>
+                        typeof options[key] === 'string' && options[key].trim().length > 0 && options[key].length <= 500) ||
+                    Object.keys(options).some(key => !['A', 'B', 'C', 'D'].includes(key)) ||
+                    ['answer', 'correctAnswer', 'explanation'].some(key =>
+                        Object.prototype.hasOwnProperty.call(question, key)) ||
+                    (question.image != null && (typeof question.image !== 'string' ||
+                        question.image.length > 2048 || !/^https:\/\//i.test(question.image)))) {
+                    throw new Error('Cấu trúc câu hỏi luyện tập không hợp lệ.');
+                }
+                questionIds.add(questionId);
+                const key = answerKeys[questionId];
+                if (!key || !['A', 'B', 'C', 'D'].includes(key.answer) ||
+                    String(key.explanation || '').length > 3000) {
+                    throw new Error('Thiếu hoặc sai đáp án luyện tập.');
+                }
+                const rawSelected = userAnswers[questionId];
+                if (rawSelected != null && rawSelected !== '' &&
+                    !['A', 'B', 'C', 'D'].includes(rawSelected)) {
+                    throw new Error('Lựa chọn trả lời không hợp lệ.');
+                }
+                const selected = rawSelected || '';
+                if (selected && selected === key.answer) correctCount++;
+                normalizedAnswers[questionId] = selected;
+            }
+            if (Object.keys(answerKeys).length !== questions.length ||
+                Object.keys(userAnswers).some(id => !questionIds.has(id))) {
+                throw new Error('Dữ liệu đáp án hoặc lựa chọn không khớp bộ câu hỏi.');
+            }
+            const totalQuestions = questions.length;
+            const score = Math.round((correctCount / totalQuestions) * 1000) / 1000 * 10;
+            const safeTime = Number(timeTakenSec);
+            const boundedTime = Number.isFinite(safeTime) ? Math.max(0, Math.min(86400, Math.floor(safeTime))) : 0;
+            const submissionRef = firestoreDb.collection('submissions').doc();
+            const submission = {
+                quizId: String(quiz.id || ''),
+                categoryId: quiz.categoryId,
+                teacherUid: quiz.teacherUid,
+                studentUid: authUser.uid,
+                score,
+                userAnswers: normalizedAnswers,
+                totalQuestions,
+                submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                practiceOnly: true
+            };
+            await submissionRef.set(submission);
+            return { id: submissionRef.id, ...submission, timeTakenSec: boundedTime, correctCount };
         }
 
         async function deleteTeacherQuizFromCloud(quizId) {
-            if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) return;
-            await firestoreDb.collection('quizzes').doc(String(quizId)).delete();
+            throw new Error('Chức năng xóa đề từ trình duyệt đã bị khóa để bảo vệ lịch sử bài làm.');
+        }
+
+        async function getTeacherStudentsFromFirestore() {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('users')
+                .where('role', '==', 'student')
+                .where('status', '==', 'active')
+                .where('teacherUid', '==', authUser.uid)
+                .where('createdBy', '==', authUser.uid)
+                .get();
+            return snapshot.docs.map(doc => {
+                const profile = doc.data() || {};
+                return {
+                    uid: doc.id,
+                    username: String(profile.username || ''),
+                    name: String(profile.name || profile.username || ''),
+                    classId: profile.classId || null,
+                    createdBy: authUser.uid
+                };
+            });
+        }
+
+        async function getTeacherClassesFromFirestore() {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('categories')
+                .where('ownerUid', '==', authUser.uid)
+                .get();
+            return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        }
+
+        async function createTeacherClassInFirestore({ name, icon = 'fa-folder' }) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const cleanName = String(name || '').trim();
+            if (!cleanName || cleanName.length > 120) throw new Error('Tên lớp phải có từ 1 đến 120 ký tự.');
+            const ref = firestoreDb.collection('categories').doc();
+            const data = {
+                name: cleanName,
+                icon: String(icon || 'fa-folder'),
+                ownerUid: authUser.uid,
+                createdBy: authUser.uid,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            await ref.set(data);
+            return { id: ref.id, ...data, createdAt: new Date().toISOString() };
+        }
+
+        async function updateTeacherClassInFirestore({ id, name, icon = 'fa-folder' }) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const cleanName = String(name || '').trim();
+            if (!id || !cleanName || cleanName.length > 120) throw new Error('Thông tin lớp không hợp lệ.');
+            const ref = firestoreDb.collection('categories').doc(String(id));
+            await ref.update({
+                name: cleanName,
+                icon: String(icon || 'fa-folder'),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            return { id: String(id), name: cleanName, icon: String(icon || 'fa-folder'), ownerUid: authUser.uid, createdBy: authUser.uid };
         }
 
         async function loadTeacherCloudData() {
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) return;
             const uid = state.currentUser.uid;
-            const [categorySnap, studentSnap, quizSnap, submissionSnap] = await Promise.all([
-                firestoreDb.collection('categories').get(),
-                firestoreDb.collection('users').where('createdBy', '==', uid).get(),
-                firestoreDb.collection('quizzes').where('teacherUid', '==', uid).get(),
-                firestoreDb.collection('submissions').where('teacherUid', '==', uid).get()
-            ]);
-            const cloudCategories = categorySnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => !DEFAULT_SAMPLE_CLASS_IDS.has(String(c.id)));
-            state.categories = removeDefaultSampleClasses(state.categories);
-            const categoryMap = new Map((state.categories || []).map(c => [c.id, c]));
-            cloudCategories.forEach(c => categoryMap.set(c.id, { ...categoryMap.get(c.id), ...c }));
-            state.categories = Array.from(categoryMap.values());
-            const ownStudents = studentSnap.docs.map(d => ({ id: d.id, uid: d.id, ...d.data() }))
-                .filter(u => u.role === 'student' && u.status === 'active');
-            state.users = ownStudents.map(u => ({
-                uid: u.uid, username: u.username, name: u.name || u.username,
-                classId: u.classId || null, createdBy: u.createdBy
-            }));
-            const cloudQuizzes = quizSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .filter(q => Array.isArray(q.questions));
-            const cloudSubmissions = submissionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-            state.quizzes = mergeCloudRecords(state.quizzes, cloudQuizzes);
-            state.submissions = mergeCloudRecords(state.submissions, cloudSubmissions);
-            saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions();
+
+            if (USE_SERVER_DATA_FLOW) {
+                const [classRows, studentRows, quizRows, submissionRows, materialResult] = await Promise.all([
+                    getTeacherClassesViaFunction().then(result => result.classes || []),
+                    getAllFunctionPages((opts) => getTeacherStudentsViaFunction(opts), 'students'),
+                    getAllFunctionPages((opts) => getTeacherQuizzesViaFunction(opts), 'quizzes'),
+                    getAllFunctionPages((opts) => getTeacherSubmissionsViaFunction(opts), 'submissions'),
+                    getTeacherMaterialsViaFunction()
+                ]);
+                state.categories = classRows.map(c => ({ ...c, ownerUid: uid }));
+                state.users = studentRows.map(u => ({
+                    uid: u.uid, username: u.username, name: u.name || u.username,
+                    classId: u.classId || null, createdBy: uid
+                }));
+                state.quizzes = quizRows.map(q => ({
+                    ...q, teacherUid: uid, ownerUid: uid, subject: q.subject || 'Tổng hợp',
+                    questions: [], schemaVersion: q.schemaVersion || 2
+                }));
+                state.submissions = submissionRows.map(row => {
+                        const reviewById = new Map((row.review || []).map(item => [item.questionId, item]));
+                        return {
+                            ...row,
+                            submittedAt: row.submittedAt ? new Date(row.submittedAt).toLocaleString('vi-VN') : '',
+                            studentName: row.studentName || row.username,
+                            questionsSnapshot: (row.questionsSnapshot || []).map(q => ({
+                                ...q, answer: reviewById.get(q.id)?.correctAnswer || '', explanation: ''
+                            }))
+                        };
+                    });
+                state.classMaterials = materialResult.materials || [];
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                return;
+            }
+
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                const classRows = await getTeacherClassesFromFirestore();
+                state.categories = classRows;
+                const [studentRows, quizRows, materialRows] = await Promise.all([
+                    getTeacherStudentsFromFirestore(),
+                    getTeacherQuizzesFromFirestore(),
+                    getTeacherMaterialsFromFirestore()
+                ]);
+                const submissionGroups = await Promise.all(classRows.map(item =>
+                    getTeacherSubmissionsFromFirestore(item.id)
+                ));
+                state.users = studentRows;
+                state.quizzes = quizRows;
+                state.classMaterials = materialRows.map(row => ({
+                    ...row, classId: row.classId, title: String(row.title || row.name || ''),
+                    description: String(row.description || ''), uploadedAt: row.uploadedAt || row.createdAt || null
+                }));
+                state.submissions = submissionGroups.flat().map(row => {
+                    const student = studentRows.find(item => item.uid === row.studentUid);
+                    const quiz = quizRows.find(item => item.id === row.quizId);
+                    const submitted = row.submittedAt?.toDate ? row.submittedAt.toDate() :
+                        (row.submittedAt ? new Date(row.submittedAt) : null);
+                    return {
+                        ...row, username: student?.username || 'Học sinh',
+                        studentName: student?.name || student?.username || 'Học sinh',
+                        quizTitle: quiz?.title || 'Bài luyện tập',
+                        score: Number(row.score || 0), totalQuestions: Number(row.totalQuestions || 0),
+                        correctCount: Math.round((Number(row.score || 0) / 10) * Number(row.totalQuestions || 0)),
+                        wrongCount: Math.max(0, Number(row.totalQuestions || 0) -
+                            Math.round((Number(row.score || 0) / 10) * Number(row.totalQuestions || 0))),
+                        timeTakenSec: 0, submittedAt: submitted ? submitted.toLocaleString('vi-VN') : ''
+                    };
+                });
+                saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+                showToast('Đã tải lớp, học sinh, đề và bài luyện tập từ Firebase Spark. Điểm chỉ mang tính tham khảo.', 'info');
+                return;
+            }
+
+            state.categories = [];
+            state.users = [];
+            state.quizzes = [];
+            state.submissions = [];
+            state.classMaterials = [];
+            saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
+            showToast('Dữ liệu quản lý chưa khả dụng vì backend bảo mật chưa được triển khai.', 'info');
         }
 
         async function createManagedStudent(e) {
@@ -2062,25 +2728,22 @@
             const classId = document.getElementById('new-student-class')?.value || '';
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
-            if (!/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 6 || !ownedClass) {
-                showToast('Username phải 3–30 ký tự, mật khẩu ít nhất 6 ký tự và phải chọn lớp do mày tạo.', 'error'); return;
+            if (!/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8 || !ownedClass) {
+                showToast('Tên đăng nhập phải 3–30 ký tự (chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang), mật khẩu ít nhất 8 ký tự và phải chọn lớp do bạn tạo.', 'error'); return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
             let secondaryUser = null;
             try {
-                const secondaryApp = firebase.apps.find(app => app.name === 'EduQuizAccountProvisioner') || firebase.initializeApp(firebaseConfig, 'EduQuizAccountProvisioner');
-                const secondaryAuth = secondaryApp.auth();
-                const email = eduQuizInternalEmail(username);
-                const credential = await secondaryAuth.createUserWithEmailAndPassword(email, password);
-                secondaryUser = credential.user;
-                const profile = {
-                    uid: credential.user.uid, username, name: username, role: 'student', status: 'active',
-                    classId, teacherUid: state.currentUser.uid, createdBy: state.currentUser.uid,
-                    authProvider: 'password', createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                };
-                await firestoreDb.collection('users').doc(credential.user.uid).set(profile);
-                await secondaryAuth.signOut();
-                state.users.push({ uid: credential.user.uid, username, name: username, classId, createdBy: state.currentUser.uid });
+                if (!USE_SERVER_ACCOUNT_PROVISIONING) {
+                    throw new Error('Backend cấp tài khoản chưa được triển khai. Không thể tạo tài khoản an toàn từ trình duyệt.');
+                }
+                const created = await createManagedUserViaFunction({
+                    username, name: username, password, role: 'student', classId
+                });
+                state.users.push({
+                    uid: created.uid, username: created.username, name: created.name || username,
+                    classId: created.classId || classId, createdBy: state.currentUser.uid
+                });
                 saveUsers();
                 document.getElementById('new-student-password').value = '';
                 showToast('Đã tạo tài khoản học sinh trên Firebase và xếp vào lớp.', 'success');
@@ -2101,7 +2764,8 @@
             const targetClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
             if (!student?.uid || !targetClass) { showToast('Chỉ được xếp học sinh vào lớp do mày quản lý.', 'error'); renderCurrentView(); return; }
             try {
-                await firestoreDb.collection('users').doc(student.uid).update({ classId, teacherUid: state.currentUser.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
+                await moveStudentToClassViaFunction(student.uid, classId);
                 student.classId = classId; saveUsers();
                 showToast('Đã chuyển lớp và đồng bộ lên Firebase.', 'success');
             } catch (err) { console.error(err); showToast('Không thể chuyển lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
@@ -2111,58 +2775,55 @@
             state.teacherClassTab = tab === 'assignments' ? 'assignments' : 'quizzes';
             renderCurrentView();
         }
-        function uploadClassMaterial(e) {
+        async function uploadClassMaterial(e) {
             if (e) e.preventDefault();
             const cat = state.selectedClassCategory;
             if (!cat) return;
-            const titleInput = document.getElementById('class-assignment-title');
-            const descInput = document.getElementById('class-assignment-desc');
-            const dueInput = document.getElementById('class-assignment-due');
-            const input = document.getElementById('class-material-file');
-            const file = input && input.files && input.files[0];
-            const customTitle = titleInput ? titleInput.value.trim() : '';
-            const description = descInput ? descInput.value.trim() : '';
-            const dueDate = dueInput ? dueInput.value.trim() : '';
+            const title = document.getElementById('class-assignment-title')?.value.trim() || '';
+            const description = document.getElementById('class-assignment-desc')?.value.trim() || '';
+            const dueDate = document.getElementById('class-assignment-due')?.value.trim() || '';
+            const file = document.getElementById('class-material-file')?.files?.[0] || null;
 
-            if (!customTitle && !file) {
-                showToast('Vui lòng nhập tên bài tập hoặc chọn tệp đính kèm!', 'error');
+            if (!USE_SERVER_DATA_FLOW) {
+                showToast('Backend quản lý bài tập chưa được triển khai.', 'error');
                 return;
             }
-            if (file && file.size > 8 * 1024 * 1024) {
-                showToast('File tối đa 8 MB để tránh đầy bộ nhớ trình duyệt.', 'error');
+            if (file) {
+                showToast('Tệp đính kèm chưa được bật vì dự án chưa cấu hình Firebase Storage. Hãy bỏ tệp và lưu hướng dẫn dạng văn bản.', 'error');
                 return;
             }
-            const finalizeSave = (fileDataUrl = '', fileName = '', fileType = '') => {
-                state.classMaterials.push({
-                    id: 'mat_' + Date.now(),
-                    classId: cat.id,
-                    title: customTitle || fileName || 'Bài tập lớp học',
-                    name: fileName || customTitle || 'Bài tập lớp học',
-                    description: description,
-                    dueDate: dueDate,
-                    type: fileType || 'text/plain',
-                    dataUrl: fileDataUrl,
-                    uploadedAt: new Date().toISOString(),
-                    uploadedBy: state.currentUser?.username || 'giaovien'
+            if (!title) {
+                showToast('Vui lòng nhập tiêu đề bài tập.', 'error');
+                return;
+            }
+            try {
+                const result = await manageTeacherMaterialViaFunction('create', {
+                    classId: cat.id, title, description, dueDate
                 });
+                state.classMaterials = [result.material, ...(state.classMaterials || [])];
                 saveClassMaterials();
                 closeModal();
-                showToast('Đã thêm bài tập cho lớp thành công!', 'success');
+                showToast('Đã giao hướng dẫn bài tập cho lớp.', 'success');
                 renderCurrentView();
-            };
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = () => finalizeSave(reader.result, file.name, file.type || 'application/octet-stream');
-                reader.readAsDataURL(file);
-            } else {
-                finalizeSave('', '', 'text/plain');
+            } catch (error) {
+                showToast(error.message || 'Không thể lưu bài tập lên máy chủ.', 'error');
             }
         }
-        function deleteClassMaterial(id) {
-            state.classMaterials = state.classMaterials.filter(m => m.id !== id);
-            saveClassMaterials();
-            showToast('Đã xóa bài tập khỏi lớp.', 'info');
-            renderCurrentView();
+
+        async function deleteClassMaterial(id) {
+            if (!USE_SERVER_DATA_FLOW) {
+                showToast('Backend quản lý bài tập chưa được triển khai.', 'error');
+                return;
+            }
+            try {
+                await manageTeacherMaterialViaFunction('delete', { id });
+                state.classMaterials = (state.classMaterials || []).filter(material => material.id !== id);
+                saveClassMaterials();
+                showToast('Đã xóa bài tập khỏi lớp.', 'success');
+                renderCurrentView();
+            } catch (error) {
+                showToast(error.message || 'Không thể xóa bài tập.', 'error');
+            }
         }
 
         // Lớp được lấy trực tiếp từ phân công mới nhất của giáo viên trong danh sách tài khoản.
@@ -2259,7 +2920,7 @@
                                 ${escapeHtml(quiz.title)}
                             </h3>
                             <div class="flex items-center gap-3 text-xs text-slate-500 pt-0.5">
-                                <span class="inline-flex items-center gap-1"><i class="fa-regular fa-circle-question text-slate-400"></i>${quiz.questions ? quiz.questions.length : 0} câu</span>
+                                <span class="inline-flex items-center gap-1"><i class="fa-regular fa-circle-question text-slate-400"></i>${quiz.questionCount || quiz.questions?.length || 0} câu</span>
                                 <span class="text-slate-300">•</span>
                                 <span class="inline-flex items-center gap-1"><i class="fa-regular fa-clock text-slate-400"></i>${quiz.duration} phút</span>
                                 ${quizAttempts.length > 0 ? `<span class="text-slate-300">•</span><span>${quizAttempts.length} lần làm</span>` : ''}
@@ -2286,7 +2947,7 @@
                                     : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Chưa được xếp lớp</span>`}
                             </div>
                             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800">Xin chào, ${escapeHtml(state.currentUser?.username || state.currentUser?.name)}</h1>
-                            <p class="text-xs sm:text-sm text-slate-500">Chọn bài kiểm tra bên dưới để bắt đầu luyện tập. Điểm số được lưu tự động sau khi nộp bài.</p>
+                            <p class="text-xs sm:text-sm text-slate-500">Chọn bài kiểm tra bên dưới để bắt đầu luyện tập. Kết quả Spark được lưu để tham khảo, không phải điểm thi chính thức.</p>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2.5 sm:gap-3 shrink-0">
@@ -2367,15 +3028,30 @@
             return Array.isArray(state.activeQuizVariant) ? state.activeQuizVariant : (quiz?.questions || []);
         }
 
-        function startStudentQuizFlow(quizId) {
+        async function startStudentQuizFlow(quizId) {
             state.activeQuizId = quizId;
-            if (state.currentUser && state.role === 'student') {
-                const requestedQuiz = state.quizzes.find(q => q.id === quizId);
-                if (!canStudentAccessQuiz(requestedQuiz)) { showToast('Bài kiểm tra này không thuộc lớp bạn được phân công.', 'error'); navigateView('student_home'); return; }
-            }
             if (!state.currentUser) {
                 state.authGateStep = 'student';
                 navigateView('auth_gate');
+                return;
+            }
+            if (state.role === 'student' && firebaseAuth.currentUser && USE_SPARK_CLIENT_CLASS_FLOW) {
+                try {
+                    const loaded = await getQuizQuestionsFromFirestore(quizId);
+                    const quiz = { ...loaded.quiz, questions: loaded.questions };
+                    if (quiz.sparkReady !== true || quiz.published !== true) throw new Error('Đề chưa sẵn sàng cho chế độ luyện tập Spark.');
+                    const index = state.quizzes.findIndex(item => item.id === quizId);
+                    if (index < 0) throw new Error('Đề không thuộc danh sách lớp được phân công.');
+                    state.quizzes[index] = quiz;
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải đề luyện tập.', 'error');
+                    return;
+                }
+            }
+            const requestedQuiz = state.quizzes.find(q => q.id === quizId);
+            if (state.role === 'student' && !canStudentAccessQuiz(requestedQuiz)) {
+                showToast('Bài kiểm tra này không thuộc lớp bạn được phân công.', 'error');
+                navigateView('student_home');
                 return;
             }
             navigateView('quiz_preview');
@@ -2470,9 +3146,9 @@
                                 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 leading-snug">${escapeHtml(quiz.title)}</h2>
                             </div>
 
-                            <button type="button" onclick="launchQuizTaking()" class="shrink-0 px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center justify-center gap-2">
+                            <button type="button" onclick="launchQuizTaking()" ${USE_SERVER_QUIZ_FLOW && attempts.length > 0 ? 'disabled' : ''} class="shrink-0 px-6 py-3 ${USE_SERVER_QUIZ_FLOW && attempts.length > 0 ? 'bg-slate-300 cursor-not-allowed' : 'bg-brand-600 hover:bg-brand-700'} text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-play text-xs"></i>
-                                <span>${attempts.length > 0 ? 'Làm lại bài thi' : 'Bắt đầu làm bài'}</span>
+                                <span>${USE_SERVER_QUIZ_FLOW && attempts.length > 0 ? 'Đã hoàn thành' : (USE_SERVER_QUIZ_FLOW ? 'Bắt đầu / tiếp tục' : (attempts.length > 0 ? 'Làm lại bài thi' : 'Bắt đầu làm bài'))}</span>
                             </button>
                         </div>
 
@@ -2480,7 +3156,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
                                 <span class="text-[11px] text-slate-500 font-medium block">Số câu hỏi</span>
-                                <strong class="text-slate-800 text-base font-bold mt-0.5 block">${quiz.questions ? quiz.questions.length : 0} câu</strong>
+                                <strong class="text-slate-800 text-base font-bold mt-0.5 block">${quiz.questionCount || quiz.questions?.length || 0} câu</strong>
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
                                 <span class="text-[11px] text-slate-500 font-medium block">Thời gian</span>
@@ -2629,17 +3305,71 @@
             }
         }
 
-        function launchQuizTaking() {
-            state.userAnswers = {};
+        async function launchQuizTaking() {
             state.flaggedQuestions = {};
             state.navFilterMode = 'all';
             state.isMobileNavOpen = false;
-            const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
+            let quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (!quiz) return;
-            state.activeQuizVariant = createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
 
-            state.quizEndAt = Date.now() + quiz.duration * 60 * 1000;
-            state.secondsLeft = quiz.duration * 60;
+            if (USE_SPARK_CLIENT_CLASS_FLOW && state.role === 'student' && firebaseAuth.currentUser) {
+                try {
+                    const practiceData = await getQuizQuestionsFromFirestore(quiz.id, { includePracticeAnswers: true });
+                    if (!practiceData.practiceOnly) throw new Error('Đề không ở chế độ luyện tập.');
+                    quiz = {
+                        ...quiz, ...practiceData.quiz,
+                        questions: practiceData.questions.map(question => ({
+                            ...question,
+                            answer: practiceData.answerKeys[question.id].answer,
+                            explanation: practiceData.answerKeys[question.id].explanation || ''
+                        }))
+                    };
+                    const quizIndex = state.quizzes.findIndex(item => item.id === quiz.id);
+                    if (quizIndex >= 0) state.quizzes[quizIndex] = quiz;
+                    state.userAnswers = {};
+                    state.activeQuizVariant = createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
+                    state.quizEndAt = Date.now() + Math.max(1, Number(quiz.duration) || 15) * 60 * 1000;
+                    state.secondsLeft = Math.max(1, Number(quiz.duration) || 15) * 60;
+                    state.activeQuizAttemptId = null;
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải dữ liệu luyện tập.', 'error');
+                    return;
+                }
+            } else if (USE_SERVER_QUIZ_FLOW) {
+                try {
+                    const quizResult = await getStudentQuizViaFunction(quiz.id);
+                    const serverQuiz = quizResult.quiz;
+                    const attemptResult = await startStudentQuizViaFunction(quiz.id);
+                    quiz = {
+                        ...quiz, ...serverQuiz,
+                        teacherUid: state.currentUser?.teacherUid || quiz.teacherUid,
+                        schemaVersion: 2,
+                        questions: (serverQuiz.questions || []).map(q => ({ ...q, answer: '', explanation: '' }))
+                    };
+                    const quizIndex = state.quizzes.findIndex(q => q.id === quiz.id);
+                    if (quizIndex >= 0) state.quizzes[quizIndex] = quiz;
+                    state.activeQuizAttemptId = attemptResult.attempt.id;
+                    const saved = PersistStore.getItem(STORAGE_KEYS.INPROGRESS);
+                    const canResumeLocal = saved && saved.quizId === quiz.id &&
+                        saved.username === state.currentUser?.username;
+                    state.userAnswers = canResumeLocal ? { ...(saved.answers || {}) } : {};
+                    state.flaggedQuestions = canResumeLocal ? { ...(saved.flagged || {}) } : {};
+                    state.activeQuizVariant = canResumeLocal && Array.isArray(saved.variant) && saved.variant.length
+                        ? saved.variant : createQuizVariant(quiz, false, false);
+                    state.quizEndAt = Date.parse(attemptResult.attempt.expiresAt);
+                    state.secondsLeft = Math.max(0, Math.ceil((state.quizEndAt - Date.now()) / 1000));
+                } catch (error) {
+                    showToast(error.message || 'Không thể bắt đầu bài thi.', 'error');
+                    return;
+                }
+            } else {
+                state.userAnswers = {};
+                state.activeQuizVariant = createQuizVariant(quiz, quiz.shuffleQuestions !== false, quiz.shuffleOptions !== false);
+                state.quizEndAt = Date.now() + quiz.duration * 60 * 1000;
+                state.secondsLeft = quiz.duration * 60;
+                state.activeQuizAttemptId = null;
+            }
+
             saveQuizProgress();
             navigateView('quiz_taking');
             startQuizTimer();
@@ -3165,64 +3895,138 @@
         }
 
         async function processQuizSubmit() {
-            if (state.currentView !== 'quiz_taking') return; // tránh nộp trùng
-            const remainingSec = getQuizRemainingSeconds();
-            stopQuizTimer();
-            clearQuizProgress();
-            closeModal();
-
+            if (state.currentView !== 'quiz_taking') return;
+            if (state.role === 'student' && firebaseAuth.currentUser && !USE_SERVER_QUIZ_FLOW && !USE_SPARK_CLIENT_CLASS_FLOW) {
+                stopQuizTimer(); clearQuizProgress();
+                showToast('Đã khóa nộp bài từ trình duyệt. Hệ thống cần backend chấm điểm an toàn.', 'error');
+                navigateView('student_home');
+                return;
+            }
             const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (!quiz) return;
+            stopQuizTimer();
+            closeModal();
 
+            if (USE_SERVER_QUIZ_FLOW) {
+                try {
+                    const result = await submitStudentQuizViaFunction(
+                        quiz.id, state.activeQuizAttemptId, { ...state.userAnswers }
+                    );
+                    const serverSubmission = result.submission;
+                    const reviewById = new Map((serverSubmission.review || []).map(item => [item.questionId, item]));
+                    const variantQuestions = getActiveQuizQuestions(quiz);
+                    const questionsSnapshot = variantQuestions.map(q => ({
+                        ...q,
+                        answer: reviewById.get(q.id)?.correctAnswer || '',
+                        explanation: ''
+                    }));
+                    const submission = {
+                        id: serverSubmission.id,
+                        quizId: quiz.id,
+                        quizTitle: quiz.title,
+                        studentUid: state.currentUser?.uid || '',
+                        teacherUid: quiz.teacherUid || state.currentUser?.teacherUid || '',
+                        categoryId: quiz.categoryId,
+                        username: state.currentUser?.username || '',
+                        studentName: state.currentUser?.name || state.currentUser?.username || '',
+                        score: serverSubmission.score,
+                        correctCount: serverSubmission.correctCount,
+                        wrongCount: serverSubmission.wrongCount,
+                        totalQuestions: serverSubmission.totalQuestions,
+                        timeTakenSec: serverSubmission.timeTakenSec,
+                        submittedAt: new Date().toLocaleString('vi-VN'),
+                        userAnswers: { ...state.userAnswers },
+                        questionsSnapshot,
+                        review: serverSubmission.review || [],
+                        verifiedByServer: true
+                    };
+                    state.submissions = (state.submissions || []).filter(item => item.id !== submission.id);
+                    state.submissions.push(submission);
+                    state.activeSubmission = submission;
+                    saveSubmissions();
+                    clearQuizProgress();
+                    state.activeQuizAttemptId = null;
+                    showToast('Bài đã được máy chủ chấm điểm và lưu kết quả.', 'success');
+                    navigateView('quiz_result');
+                    return;
+                } catch (error) {
+                    state.quizEndAt = state.quizEndAt || Date.now() + 1000;
+                    state.secondsLeft = Math.max(0, Math.ceil((state.quizEndAt - Date.now()) / 1000));
+                    saveQuizProgress();
+                    if (state.secondsLeft > 0) startQuizTimer();
+                    showToast(error.message || 'Không thể nộp bài lên máy chủ. Bài làm vẫn được giữ trên thiết bị.', 'error');
+                    return;
+                }
+            }
+
+            const remainingSec = getQuizRemainingSeconds();
+            if (USE_SPARK_CLIENT_CLASS_FLOW && state.role === 'student' && firebaseAuth.currentUser) {
+                try {
+                    const variantQuestions = getActiveQuizQuestions(quiz);
+                    const elapsed = Math.max(0, (Number(quiz.duration) || 15) * 60 - remainingSec);
+                    const saved = await submitPracticeSubmissionToFirestore({
+                        quiz, questions: variantQuestions,
+                        answerKeys: Object.fromEntries(variantQuestions.map(q => [q.id, {
+                            answer: q.answer, explanation: q.explanation || ''
+                        }])),
+                        userAnswers: { ...state.userAnswers }, timeTakenSec: elapsed
+                    });
+                    const submission = {
+                        id: saved.id, quizId: quiz.id, quizTitle: quiz.title,
+                        studentUid: state.currentUser.uid, teacherUid: quiz.teacherUid,
+                        categoryId: quiz.categoryId, username: state.currentUser.username || '',
+                        studentName: state.currentUser.name || state.currentUser.username || '',
+                        score: saved.score, correctCount: saved.correctCount,
+                        wrongCount: Math.max(0, saved.totalQuestions - saved.correctCount),
+                        totalQuestions: saved.totalQuestions, timeTakenSec: saved.timeTakenSec || elapsed,
+                        submittedAt: new Date().toLocaleString('vi-VN'),
+                        userAnswers: { ...state.userAnswers },
+                        questionsSnapshot: JSON.parse(JSON.stringify(variantQuestions)),
+                        practiceOnly: true, verifiedByServer: false
+                    };
+                    state.submissions.push(submission);
+                    state.activeSubmission = submission;
+                    saveSubmissions(); clearQuizProgress();
+                    showToast('Đã lưu kết quả luyện tập. Điểm do trình duyệt tự chấm, không phải điểm thi chính thức.', 'info');
+                    navigateView('quiz_result');
+                    return;
+                } catch (error) {
+                    state.quizEndAt = Date.now() + 30000;
+                    state.secondsLeft = 30;
+                    saveQuizProgress(); startQuizTimer();
+                    showToast(error.message || 'Không thể lưu bài luyện tập. Bài làm vẫn còn trên thiết bị.', 'error');
+                    return;
+                }
+            }
+            clearQuizProgress();
             const variantQuestions = getActiveQuizQuestions(quiz);
             let correctCount = 0;
             variantQuestions.forEach(q => {
-                if (state.userAnswers[q.id] && state.userAnswers[q.id].toUpperCase() === q.answer.toUpperCase()) {
-                    correctCount++;
-                }
+                if (state.userAnswers[q.id] && state.userAnswers[q.id].toUpperCase() === q.answer.toUpperCase()) correctCount++;
             });
-
             const total = variantQuestions.length;
             const wrongCount = total - correctCount;
             const score = total > 0 ? (correctCount / total) * 10 : 0;
             const timeTaken = Math.max(0, (quiz.duration * 60) - remainingSec);
-
             const submission = {
                 id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                quizId: quiz.id,
-                quizTitle: quiz.title,
+                quizId: quiz.id, quizTitle: quiz.title,
                 studentUid: state.currentUser?.uid || '',
                 teacherUid: quiz.teacherUid || state.currentUser?.teacherUid || '',
                 categoryId: quiz.categoryId,
-                username: state.currentUser?.username || 'hocsinh',
+                username: state.currentUser?.username || '',
                 studentName: state.currentUser?.username || state.currentUser?.name || 'Học sinh',
-                score: score,
-                correctCount: correctCount,
-                wrongCount: wrongCount,
-                totalQuestions: total,
+                score, correctCount, wrongCount, totalQuestions: total,
                 timeTakenSec: timeTaken,
                 submittedAt: new Date().toLocaleString('vi-VN'),
                 userAnswers: { ...state.userAnswers },
                 questionsSnapshot: JSON.parse(JSON.stringify(variantQuestions))
             };
-
             state.submissions.push(submission);
             saveSubmissions();
-
             state.activeSubmission = submission;
-            if (firebaseAuth.currentUser && state.role === 'student' && submission.studentUid && submission.teacherUid) {
-                try {
-                    await firestoreDb.collection('submissions').doc(submission.id).set({
-                        ...submission,
-                        submittedAt: submission.submittedAt,
-                        submittedAtServer: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                    showToast('Đã nộp bài và đồng bộ kết quả lên Firebase.', 'success');
-                } catch (err) {
-                    console.error('Submission cloud sync failed:', err);
-                    showToast('Bài đã chấm trên máy này nhưng chưa đồng bộ kết quả lên cloud: ' + (err.message || 'lỗi Firestore'), 'error');
-                }
-            }
+            // Local-only guest attempts are never written to protected Firestore collections.
+
             navigateView('quiz_result');
         }
 
@@ -3234,7 +4038,11 @@
                 return;
             }
 
-            const quiz = state.quizzes.find(q => q.id === sub.quizId);
+            const quiz = state.quizzes.find(q => q.id === sub.quizId) || (
+                Array.isArray(sub.questionsSnapshot) && sub.questionsSnapshot.length
+                    ? { id: sub.quizId, title: sub.quizTitle, questions: sub.questionsSnapshot }
+                    : null
+            );
             const timeMin = Math.floor(sub.timeTakenSec / 60);
             const timeSec = sub.timeTakenSec % 60;
 
@@ -3300,9 +4108,7 @@
                 <button type="button" onclick="navigateView('student_home')" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm rounded-xl transition">
                     <i class="fa-solid fa-house mr-1.5"></i> Về danh sách đề
                 </button>
-                <button type="button" onclick="navigateView('quiz_preview')" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition">
-                    <i class="fa-solid fa-rotate-right mr-1.5"></i> Làm lại đề này
-                </button>
+                ${USE_SERVER_QUIZ_FLOW ? '' : '<button type="button" onclick="navigateView(&quot;quiz_preview&quot;)" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition"><i class="fa-solid fa-rotate-right mr-1.5"></i> Làm lại đề này</button>'}
                 <button type="button" onclick="navigateView('student_history')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs sm:text-sm rounded-xl transition">
                     <i class="fa-solid fa-clock-rotate-left mr-1.5"></i> Lịch sử làm bài
                 </button>
@@ -3321,9 +4127,10 @@
                         </div>
 
                         <div class="py-4 px-6 bg-slate-50 rounded-2xl max-w-xs mx-auto border border-slate-200/80">
-                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Điểm đạt được</span>
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">${sub.practiceOnly ? 'Điểm luyện tập (tham khảo)' : 'Điểm đạt được'}</span>
                             <div class="text-4xl sm:text-5xl font-black text-brand-600 mt-1 tabular-nums">${sub.score.toFixed(1)}<span class="text-base font-bold text-slate-400"> / 10</span></div>
                         </div>
+                        ${sub.practiceOnly ? '<p class="max-w-xl mx-auto rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Đây là kết quả luyện tập do trình duyệt tự chấm. Học sinh có thể xem đáp án trong trình duyệt và dữ liệu gửi lên có thể bị thay đổi; không dùng làm điểm thi hoặc đánh giá chính thức.</p>' : ''}
 
                         <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
                             <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
@@ -3442,10 +4249,28 @@
             `;
         }
 
-        function viewPastSubmissionDetail(subId) {
-            const sub = state.submissions.find(s => s.id === subId);
+        async function viewPastSubmissionDetail(subId) {
+            const sub = state.submissions.find(item => item.id === subId);
             if (!sub) return;
-            state.activeSubmission = sub;
+            if (USE_SPARK_CLIENT_CLASS_FLOW && firebaseAuth.currentUser &&
+                (!Array.isArray(sub.questionsSnapshot) || !sub.questionsSnapshot.length)) {
+                try {
+                    const loaded = await getQuizQuestionsFromFirestore(sub.quizId, { includePracticeAnswers: true });
+                    const questionsSnapshot = loaded.questions.map(question => ({
+                        ...question,
+                        answer: loaded.answerKeys[question.id]?.answer || '',
+                        explanation: loaded.answerKeys[question.id]?.explanation || ''
+                    }));
+                    const quizIndex = state.quizzes.findIndex(item => item.id === sub.quizId);
+                    if (quizIndex >= 0) state.quizzes[quizIndex] = { ...state.quizzes[quizIndex], ...loaded.quiz, questions: questionsSnapshot };
+                    state.activeSubmission = { ...sub, questionsSnapshot };
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải chi tiết bài luyện tập.', 'error');
+                    return;
+                }
+            } else {
+                state.activeSubmission = sub;
+            }
             state.activeQuizId = sub.quizId;
             navigateView('quiz_result');
         }
@@ -3723,10 +4548,12 @@
                                     : `<span class="text-xs text-slate-400">Chưa xếp lớp</span>`}
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <select onchange="moveManagedStudent('${u.username}', this.value)" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white max-w-[180px]">
-                                    <option value="">Chuyển lớp...</option>
-                                    ${ownedClasses.map(c => `<option value="${c.id}" ${u.classId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-                                </select>
+                                ${USE_SERVER_DATA_FLOW ? `
+                                    <select onchange="moveManagedStudent('${u.username}', this.value)" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white max-w-[180px]">
+                                        <option value="">Chuyển lớp...</option>
+                                        ${ownedClasses.map(c => `<option value="${c.id}" ${u.classId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                                    </select>
+                                ` : '<span class="text-xs text-slate-400">Chỉ xem</span>'}
                             </td>
                         </tr>
                     `;
@@ -3761,19 +4588,16 @@
                             </div>
                         </div>
 
-                        <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <input id="new-student-username" required placeholder="Tên tài khoản học sinh" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                            <input id="new-student-password" required placeholder="Mật khẩu cấp" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                            <select id="new-student-class" required class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                                ${ownedClasses.length > 0
-                                    ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
-                                    : '<option value="">Hãy tạo lớp trước...</option>'}
-                            </select>
-                            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-user-plus"></i>
-                                <span>Cấp tài khoản</span>
-                            </button>
-                        </form>
+                        ${USE_SPARK_CLIENT_CLASS_FLOW
+                            ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900">Trên Firebase Spark, tài khoản và hồ sơ học sinh phải được chủ dự án cấp thủ công trong Firebase Console. Giao diện không tự tạo tài khoản hoặc sửa vai trò/lớp để bảo vệ dữ liệu.</div>'
+                            : `<form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                <input id="new-student-username" required placeholder="Tên đăng nhập học sinh (username)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                <input id="new-student-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu cấp (ít nhất 8 ký tự)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                <select id="new-student-class" required class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                    ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
+                                </select>
+                                <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>Cấp tài khoản</span></button>
+                            </form>`}
 
                         <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
                             <table class="w-full text-left border-collapse">
@@ -3803,6 +4627,39 @@
         }
 
         // VIEW 7: TEACHER CLASS QUIZZES & ASSIGNMENTS LIST (BÀI KIỂM TRA & BÀI TẬP TRONG LỚP)
+        async function toggleTeacherQuizPublished(quizId) {
+            if (!USE_SERVER_QUIZ_FLOW) {
+                showToast('Backend quản lý đề chưa được triển khai.', 'error');
+                return;
+            }
+            const quiz = state.quizzes.find(item => item.id === quizId);
+            if (!quiz) return;
+            const action = quiz.published === true ? 'unpublish' : 'publish';
+            try {
+                const result = await manageTeacherQuizViaFunction(quizId, action);
+                quiz.published = result.published === true;
+                saveQuizzes();
+                showToast(action === 'publish' ? 'Đã công khai đề.' : 'Đã ẩn đề.', 'success');
+                renderTeacherClassQuizzesView(document.getElementById('app-container'));
+            } catch (error) {
+                showToast(error.message || 'Không thể đổi trạng thái đề.', 'error');
+            }
+        }
+
+        function renderQuizLifecycleButton(quiz) {
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                return '<span class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">Spark · chỉ đọc</span>';
+            }
+            if (USE_SERVER_QUIZ_FLOW) {
+                const action = quiz.published === true ? 'Ẩn đề' : 'Công khai';
+                const style = quiz.published === true
+                    ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+                return `<button type="button" onclick="toggleTeacherQuizPublished('${quiz.id}')" class="px-2.5 py-1.5 ${style} rounded-lg text-xs font-semibold transition" title="${action}">${action}</button>`;
+            }
+            return `<button type="button" onclick="openModal('delete_quiz', '${quiz.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Xóa đề"><i class="fa-solid fa-trash-can text-xs"></i></button>`;
+        }
+
         function renderTeacherClassQuizzesView(container) {
             const cat = state.selectedClassCategory || state.categories[0];
             if (!cat) {
@@ -3822,7 +4679,7 @@
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-3.5 px-5 font-bold text-slate-800">${escapeHtml(quiz.title)}</td>
                             <td class="py-3.5 px-5"><span class="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-md text-xs font-semibold">${escapeHtml(quiz.subject || 'Tổng hợp')}</span></td>
-                            <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.questions ? quiz.questions.length : 0} câu</td>
+                            <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.questionCount || quiz.questions?.length || 0} câu</td>
                             <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.duration} phút</td>
                             <td class="py-3.5 px-5 text-center">
                                 <button type="button" onclick="openQuizScoreboardView('${quiz.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-semibold transition border border-amber-200">
@@ -3832,15 +4689,13 @@
                             </td>
                             <td class="py-3.5 px-5 text-right">
                                 <div class="inline-flex items-center gap-1">
-                                    <button type="button" onclick="openTeacherEditorView('${quiz.id}')" class="px-2.5 py-1.5 text-brand-600 hover:bg-brand-50 rounded-lg text-xs font-semibold transition" title="Chỉnh sửa đề">
-                                        <i class="fa-solid fa-pen-to-square sm:mr-1"></i><span class="hidden sm:inline">Sửa</span>
-                                    </button>
+                                    ${USE_SPARK_CLIENT_CLASS_FLOW
+                                        ? '<span class="px-2.5 py-1.5 text-slate-400 text-xs">Không sửa đề đã xuất bản</span>'
+                                        : `<button type="button" onclick="openTeacherEditorView('${quiz.id}')" class="px-2.5 py-1.5 text-brand-600 hover:bg-brand-50 rounded-lg text-xs font-semibold transition" title="Chỉnh sửa đề"><i class="fa-solid fa-pen-to-square sm:mr-1"></i><span class="hidden sm:inline">Sửa</span></button>`}
                                     <button type="button" onclick="exportQuizPdf('${quiz.id}')" class="px-2.5 py-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition" title="Trộn đề và xuất PDF">
                                         <i class="fa-solid fa-file-pdf sm:mr-1"></i><span class="hidden sm:inline">PDF</span>
                                     </button>
-                                    <button type="button" onclick="openModal('delete_quiz', '${quiz.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Xóa đề">
-                                        <i class="fa-solid fa-trash-can text-xs"></i>
-                                    </button>
+                                    ${renderQuizLifecycleButton(quiz)}
                                 </div>
                             </td>
                         </tr>
@@ -3881,10 +4736,9 @@
                                         ` : ''}
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                                        <button type="button" onclick="deleteClassMaterial('${m.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition inline-flex items-center gap-1" title="Xóa bài tập">
-                                            <i class="fa-solid fa-trash-can text-[11px]"></i>
-                                            <span>Xóa</span>
-                                        </button>
+                                        ${USE_SPARK_CLIENT_CLASS_FLOW
+                                            ? '<span class="text-[11px] text-slate-400">Chỉ đọc</span>'
+                                            : `<button type="button" onclick="deleteClassMaterial('${m.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition inline-flex items-center gap-1" title="Xóa bài tập"><i class="fa-solid fa-trash-can text-[11px]"></i><span>Xóa</span></button>`}
                                     </div>
                                 </div>
                             `;
@@ -3926,39 +4780,18 @@
             ` : `
                 <!-- Bài tập & Tài liệu Section -->
                 <div class="space-y-4">
-                    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3.5">
-                        <div>
-                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-                                <i class="fa-solid fa-book-open text-amber-600"></i>
-                                <span>Thêm bài tập mới cho lớp ${escapeHtml(cat.name)}</span>
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Học sinh thuộc lớp sẽ nhìn thấy nội dung bài tập, hạn nộp và tải được tệp đính kèm (nếu có).</p>
-                        </div>
-                        <form onsubmit="uploadClassMaterial(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <div class="lg:col-span-4">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên bài tập *</label>
-                                <input type="text" id="class-assignment-title" placeholder="VD: Bài tập về nhà Unit 3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-4">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Yêu cầu / Hướng dẫn</label>
-                                <input type="text" id="class-assignment-desc" placeholder="VD: Hoàn thành bài 1-4 trang 25..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-2">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hạn nộp</label>
-                                <input type="date" id="class-assignment-due" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-2 flex items-end">
-                                <button type="submit" class="w-full px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition inline-flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-plus"></i>
-                                    <span>Giao bài tập</span>
-                                </button>
-                            </div>
-                            <div class="sm:col-span-2 lg:col-span-12 pt-1 flex flex-wrap items-center gap-2">
-                                <span class="text-[11px] font-semibold text-slate-600"><i class="fa-solid fa-paperclip mr-1 text-slate-400"></i>Đính kèm tệp (tùy chọn, tối đa 8MB):</span>
-                                <input type="file" id="class-material-file" class="text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-white file:text-slate-700 file:font-semibold hover:file:bg-slate-100">
-                            </div>
-                        </form>
-                    </div>
+                    ${USE_SPARK_CLIENT_CLASS_FLOW
+                        ? `<div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-sm text-sky-900"><strong>Chế độ Spark:</strong> tài liệu hiện chỉ đọc metadata đã có. Tạo, sửa, xóa hoặc tải tệp chưa được bật; không sử dụng Firebase Storage.</div>`
+                        : `<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3.5">
+                            <div><h3 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-book-open text-amber-600"></i><span>Thêm bài tập mới cho lớp ${escapeHtml(cat.name)}</span></h3><p class="text-xs text-slate-500 mt-0.5">Học sinh thuộc lớp sẽ nhìn thấy nội dung bài tập, hạn nộp và tải được tệp đính kèm (nếu có).</p></div>
+                            <form onsubmit="uploadClassMaterial(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                <div class="lg:col-span-4"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên bài tập *</label><input type="text" id="class-assignment-title" placeholder="VD: Bài tập về nhà Unit 3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-4"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Yêu cầu / Hướng dẫn</label><input type="text" id="class-assignment-desc" placeholder="VD: Hoàn thành bài 1-4 trang 25..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-2"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Hạn nộp</label><input type="date" id="class-assignment-due" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-2 flex items-end"><button type="submit" class="w-full px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition inline-flex items-center justify-center gap-1.5"><i class="fa-solid fa-plus"></i><span>Giao bài tập</span></button></div>
+                                <div class="sm:col-span-2 lg:col-span-12 pt-1"><p class="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">Tệp đính kèm sẽ được mở sau khi cấu hình Firebase Storage. Hiện tại chỉ hỗ trợ giao hướng dẫn dạng văn bản.</p></div>
+                            </form>
+                        </div>`}
 
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                         <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
@@ -4081,7 +4914,7 @@
         }
 
         // VIEW 8: TEACHER QUIZ EDITOR
-        function openTeacherEditorView(quizId) {
+        async function openTeacherEditorView(quizId) {
             pendingAnswerQuestionIds = [];
             editorWorkflow = {
                 stagedExamFile: null,
@@ -4095,7 +4928,30 @@
             };
             if (quizId) {
                 const q = state.quizzes.find(item => item.id === quizId);
-                state.editorQuiz = JSON.parse(JSON.stringify(q));
+                if (!q) { showToast('Không tìm thấy đề kiểm tra.', 'error'); return; }
+                if (USE_SERVER_QUIZ_FLOW && q.schemaVersion !== 2) {
+                    showToast('Đề cũ cần được migration sang schema v2 trước khi chỉnh sửa.', 'error');
+                    return;
+                }
+                if (USE_SERVER_QUIZ_FLOW && q.hasAttempts === true) {
+                    showToast('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới.', 'error');
+                    return;
+                }
+                if (USE_SERVER_QUIZ_FLOW && (!Array.isArray(q.questions) || q.questions.length === 0)) {
+                    try {
+                        const result = await getTeacherQuizViaFunction(quizId);
+                        if (result.quiz.hasAttempts) {
+                            showToast('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới.', 'error');
+                            return;
+                        }
+                        state.editorQuiz = result.quiz;
+                    } catch (error) {
+                        showToast(error.message || 'Không thể tải nội dung đề từ máy chủ.', 'error');
+                        return;
+                    }
+                } else {
+                    state.editorQuiz = JSON.parse(JSON.stringify(q));
+                }
                 (state.editorQuiz.questions || []).forEach((item, idx) => {
                     if (!item.questionNumber) item.questionNumber = idx + 1;
                 });
@@ -6067,6 +6923,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             clearEditorDraft();
 
             const existingIdx = state.quizzes.findIndex(q => q.id === state.editorQuiz.id);
+            const previousQuiz = existingIdx >= 0 ? JSON.parse(JSON.stringify(state.quizzes[existingIdx])) : null;
             if (existingIdx >= 0) {
                 state.quizzes[existingIdx] = state.editorQuiz;
             } else {
@@ -6076,10 +6933,18 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             saveQuizzes();
             try {
                 await syncTeacherQuizToCloud(state.editorQuiz);
+                saveQuizzes();
                 showToast('Đã xuất bản bài kiểm tra và đồng bộ lên Firebase thành công!', 'success');
             } catch (err) {
                 console.error('Quiz cloud sync failed:', err);
-                showToast('Đề đã lưu trên thiết bị này nhưng chưa đồng bộ cloud: ' + (err.message || 'lỗi Firestore'), 'error');
+                if (USE_SERVER_QUIZ_FLOW || USE_SPARK_CLIENT_CLASS_FLOW) {
+                    if (existingIdx >= 0 && previousQuiz) state.quizzes[existingIdx] = previousQuiz;
+                    else state.quizzes = state.quizzes.filter(q => q.id !== state.editorQuiz.id);
+                    saveQuizzes();
+                    showToast('Máy chủ từ chối thay đổi. Dữ liệu đề trên thiết bị đã được khôi phục: ' + (err.message || 'lỗi backend'), 'error');
+                    return;
+                }
+                showToast('Đề chỉ lưu trên thiết bị này; chưa đồng bộ cloud: ' + (err.message || 'backend chưa sẵn sàng'), 'error');
             }
 
             const cat = state.categories.find(c => c.id === categoryId);
@@ -6088,8 +6953,25 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
         }
 
         // VIEW 9: TEACHER SCOREBOARD
-        function exportQuizPdf(quizId) {
-            const quiz = state.quizzes.find(q => q.id === quizId);
+        async function exportQuizPdf(quizId) {
+            let quiz = state.quizzes.find(q => q.id === quizId);
+            if ((USE_SERVER_QUIZ_FLOW || USE_SPARK_CLIENT_CLASS_FLOW) && quiz &&
+                (!Array.isArray(quiz.questions) || !quiz.questions.length)) {
+                try {
+                    if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                        const loaded = await getQuizQuestionsFromFirestore(quizId, { includePracticeAnswers: true });
+                        quiz = { ...quiz, ...loaded.quiz, questions: loaded.questions.map(question => ({
+                            ...question, answer: loaded.answerKeys[question.id]?.answer || ''
+                        })) };
+                    } else {
+                        const result = await getTeacherQuizViaFunction(quizId);
+                        quiz = { ...quiz, ...result.quiz };
+                    }
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải nội dung đề để xuất PDF.', 'error');
+                    return;
+                }
+            }
             if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) {
                 showToast('Bài kiểm tra chưa có câu hỏi để xuất PDF.', 'error'); return;
             }
@@ -6176,7 +7058,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                         </button>
                         <div class="text-right">
                             <h2 class="text-lg sm:text-xl font-extrabold text-slate-800">${escapeHtml(quiz.title)}</h2>
-                            <p class="text-xs text-slate-500">Xếp hạng tự động theo điểm số và thời gian hoàn thành</p>
+                            <p class="text-xs text-slate-500">${USE_SPARK_CLIENT_CLASS_FLOW ? 'Kết quả luyện tập do trình duyệt tự chấm; không dùng làm điểm thi chính thức.' : 'Xếp hạng tự động theo điểm số và thời gian hoàn thành'}</p>
                         </div>
                     </div>
 
@@ -6334,8 +7216,8 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                             <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 mx-auto flex items-center justify-center text-2xl font-bold">
                                 <i class="fa-solid fa-key"></i>
                             </div>
-                            <h3 class="text-xl font-bold text-slate-800">Đổi Mật Khẩu Giáo Viên</h3>
-                            <p class="text-xs text-slate-500">Mật khẩu mới sẽ được lưu cố định trên thiết bị</p>
+                            <h3 class="text-xl font-bold text-slate-800">Đổi mật khẩu tài khoản</h3>
+                            <p class="text-xs text-slate-500">Mật khẩu được cập nhật trực tiếp trong Firebase Authentication.</p>
                         </div>
                         <form onsubmit="handleChangeTeacherPassword(event)" class="space-y-4">
                             <div>
@@ -6437,9 +7319,16 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             if (state.role !== 'teacher' || !state.currentUser?.uid || !firebaseAuth.currentUser) { showToast('Chỉ giáo viên đã đăng nhập mới tạo lớp được.', 'error'); return; }
             const newCat = { id: 'cat_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name, icon: 'fa-folder', ownerUid: state.currentUser.uid, createdBy: state.currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
             try {
-                await firestoreDb.collection('categories').doc(newCat.id).set(newCat);
-                newCat.createdAt = new Date().toISOString();
-                state.categories.push(newCat); saveCategories(); closeModal();
+                let savedClass;
+                if (USE_SERVER_DATA_FLOW) {
+                    const result = await manageTeacherClassViaFunction('create', { id: newCat.id, name, icon: newCat.icon });
+                    savedClass = { ...newCat, ...(result.class || {}), createdAt: new Date().toISOString() };
+                } else if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                    savedClass = await createTeacherClassInFirestore({ name, icon: newCat.icon });
+                } else {
+                    throw new Error('Chức năng tạo lớp chưa được bật.');
+                }
+                state.categories.push(savedClass); saveCategories(); closeModal();
                 showToast(`Đã tạo lớp "${name}" và lưu lên Firebase!`, 'success');
                 renderCurrentView();
             } catch (err) { console.error(err); showToast('Không thể tạo lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
@@ -6452,8 +7341,14 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             const cat = state.categories.find(c => c.id === catId);
             if (!cat || cat.ownerUid !== state.currentUser?.uid) { showToast('Mày chỉ được sửa lớp do mình tạo.', 'error'); return; }
             try {
-                await firestoreDb.collection('categories').doc(catId).update({ name, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-                cat.name = name; saveCategories(); closeModal(); showToast('Đã cập nhật lớp trên Firebase!', 'success');
+                if (USE_SERVER_DATA_FLOW) {
+                    await manageTeacherClassViaFunction('update', { id: catId, name, icon: cat.icon || 'fa-folder' });
+                } else if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                    await updateTeacherClassInFirestore({ id: catId, name, icon: cat.icon || 'fa-folder' });
+                } else {
+                    throw new Error('Chức năng sửa lớp chưa được bật.');
+                }
+                cat.name = name; cat.updatedAt = new Date().toISOString(); saveCategories(); closeModal(); showToast('Đã cập nhật lớp trên Firebase!', 'success');
                 renderCurrentView();
             } catch (err) { console.error(err); showToast('Không thể sửa lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
         }
@@ -6464,7 +7359,8 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             try {
                 const students = state.users.filter(u => u.classId === catId);
                 if (students.length) { showToast('Lớp còn học sinh. Hãy chuyển học sinh sang lớp khác trước khi xóa.', 'error'); return; }
-                await firestoreDb.collection('categories').doc(catId).delete();
+                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
+                await manageTeacherClassViaFunction('delete', { id: catId });
                 state.categories = state.categories.filter(c => c.id !== catId);
                 saveCategories(); closeModal(); showToast('Đã xóa lớp trên Firebase!', 'success');
                 renderCurrentView();
@@ -6477,6 +7373,11 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                 showToast('Mày chỉ được xóa bài kiểm tra do mình tạo.', 'error'); return;
             }
             try {
+                if (USE_SERVER_QUIZ_FLOW && quiz?.schemaVersion === 2) {
+                    showToast('Đề đã đồng bộ không thể xóa trong phiên bản này để bảo toàn lịch sử bài làm. Bạn có thể ngừng công khai đề.', 'error');
+                    closeModal();
+                    return;
+                }
                 if (quiz?.teacherUid === state.currentUser?.uid) await deleteTeacherQuizFromCloud(quizId);
                 state.quizzes = state.quizzes.filter(q => q.id !== quizId);
                 saveQuizzes();
