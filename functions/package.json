@@ -8,7 +8,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
-    "test:rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz \"node functions/scripts/test-firestore-rules.mjs\""
+    "test:rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz \"node functions/scripts/run-firestore-rules-check.mjs\""
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
