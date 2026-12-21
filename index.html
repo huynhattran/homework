@@ -2283,12 +2283,12 @@
                 .get();
             return snapshot.docs.map(doc => {
                 const data = doc.data() || {};
+                if (data.sparkReady !== true || data.schemaVersion !== 2) return null;
                 if (data.ownerUid !== authUser.uid || data.teacherUid !== authUser.uid ||
-                    data.schemaVersion !== 2 || !Number.isInteger(data.questionCount) ||
+                    !Number.isInteger(data.questionCount) ||
                     data.questionCount < 1 || data.questionCount > 100) {
                     throw new Error('Metadata đề không hợp lệ hoặc không thuộc giáo viên hiện tại.');
                 }
-                if (data.sparkReady !== true) return null;
                 return {
                     id: doc.id, title: String(data.title || ''),
                     categoryId: String(data.categoryId || ''),
@@ -4696,10 +4696,9 @@
                                         ` : ''}
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                                        <button type="button" onclick="deleteClassMaterial('${m.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition inline-flex items-center gap-1" title="Xóa bài tập">
-                                            <i class="fa-solid fa-trash-can text-[11px]"></i>
-                                            <span>Xóa</span>
-                                        </button>
+                                        ${USE_SPARK_CLIENT_CLASS_FLOW
+                                            ? '<span class="text-[11px] text-slate-400">Chỉ đọc</span>'
+                                            : `<button type="button" onclick="deleteClassMaterial('${m.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition inline-flex items-center gap-1" title="Xóa bài tập"><i class="fa-solid fa-trash-can text-[11px]"></i><span>Xóa</span></button>`}
                                     </div>
                                 </div>
                             `;
@@ -4741,38 +4740,18 @@
             ` : `
                 <!-- Bài tập & Tài liệu Section -->
                 <div class="space-y-4">
-                    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3.5">
-                        <div>
-                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-                                <i class="fa-solid fa-book-open text-amber-600"></i>
-                                <span>Thêm bài tập mới cho lớp ${escapeHtml(cat.name)}</span>
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Học sinh thuộc lớp sẽ nhìn thấy nội dung bài tập, hạn nộp và tải được tệp đính kèm (nếu có).</p>
-                        </div>
-                        <form onsubmit="uploadClassMaterial(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <div class="lg:col-span-4">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên bài tập *</label>
-                                <input type="text" id="class-assignment-title" placeholder="VD: Bài tập về nhà Unit 3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-4">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Yêu cầu / Hướng dẫn</label>
-                                <input type="text" id="class-assignment-desc" placeholder="VD: Hoàn thành bài 1-4 trang 25..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-2">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hạn nộp</label>
-                                <input type="date" id="class-assignment-due" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-2 flex items-end">
-                                <button type="submit" class="w-full px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition inline-flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-plus"></i>
-                                    <span>Giao bài tập</span>
-                                </button>
-                            </div>
-                            <div class="sm:col-span-2 lg:col-span-12 pt-1">
-                                <p class="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">Tệp đính kèm sẽ được mở sau khi cấu hình Firebase Storage. Hiện tại chỉ hỗ trợ giao hướng dẫn dạng văn bản.</p>
-                            </div>
-                        </form>
-                    </div>
+                    ${USE_SPARK_CLIENT_CLASS_FLOW
+                        ? `<div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-sm text-sky-900"><strong>Chế độ Spark:</strong> tài liệu hiện chỉ đọc metadata đã có. Tạo, sửa, xóa hoặc tải tệp chưa được bật; không sử dụng Firebase Storage.</div>`
+                        : `<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3.5">
+                            <div><h3 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-book-open text-amber-600"></i><span>Thêm bài tập mới cho lớp ${escapeHtml(cat.name)}</span></h3><p class="text-xs text-slate-500 mt-0.5">Học sinh thuộc lớp sẽ nhìn thấy nội dung bài tập, hạn nộp và tải được tệp đính kèm (nếu có).</p></div>
+                            <form onsubmit="uploadClassMaterial(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                <div class="lg:col-span-4"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên bài tập *</label><input type="text" id="class-assignment-title" placeholder="VD: Bài tập về nhà Unit 3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-4"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Yêu cầu / Hướng dẫn</label><input type="text" id="class-assignment-desc" placeholder="VD: Hoàn thành bài 1-4 trang 25..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-2"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Hạn nộp</label><input type="date" id="class-assignment-due" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-2 flex items-end"><button type="submit" class="w-full px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition inline-flex items-center justify-center gap-1.5"><i class="fa-solid fa-plus"></i><span>Giao bài tập</span></button></div>
+                                <div class="sm:col-span-2 lg:col-span-12 pt-1"><p class="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">Tệp đính kèm sẽ được mở sau khi cấu hình Firebase Storage. Hiện tại chỉ hỗ trợ giao hướng dẫn dạng văn bản.</p></div>
+                            </form>
+                        </div>`}
 
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                         <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
