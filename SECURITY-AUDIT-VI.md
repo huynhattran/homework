@@ -1,0 +1,65 @@
+# Rà soát bảo mật giai đoạn 1
+
+Ngày rà soát: 21/12/2026  
+Nhánh: `backend/firebase-functions-foundation`
+
+## Kết luận
+
+**Chưa được công khai hoặc bật các feature flag production.** Nền tảng backend có các kiểm tra xác thực và phân quyền quan trọng, nhưng App Check chưa được enforce, Functions chưa deploy, dữ liệu chưa migration và chưa có smoke-test trên project thử nghiệm.
+
+## Những gì đã xác minh
+
+### Firestore Rules
+
+- Người dùng đăng nhập chỉ đọc được document hồ sơ `users/{uid}` của chính mình.
+- Không cho client ghi hồ sơ, kể cả tự sửa role/status.
+- Client không được đọc/ghi `usernames`, lớp học, đề thi, câu hỏi, answer keys, submissions hoặc class materials.
+- Bộ kiểm thử Rules Emulator seed dữ liệu thử và xác nhận các trường hợp đọc hồ sơ người khác, liệt kê hồ sơ, tự nâng quyền, truy cập chéo collection và client write đều bị từ chối.
+- Đây là cấu hình đóng an toàn trong giai đoạn chuyển đổi, chưa phải Rules production mở quyền cho các luồng ứng dụng.
+
+### Frontend
+
+- Rà soát `index.html` trên nhánh hiện tại cho thấy các lệnh Firestore trực tiếp chỉ đọc document `users/{uid}`; không có truy vấn trực tiếp các collection đặc quyền hoặc ghi Firestore từ trình duyệt.
+- Các luồng dữ liệu lớp, học sinh, đề thi, kết quả và tài liệu đã có transport adapter gọi Functions.
+- `USE_SERVER_DATA_FLOW`, `USE_SERVER_QUIZ_FLOW` và `USE_SERVER_ACCOUNT_PROVISIONING` vẫn tắt. Các luồng lưu trữ cục bộ/logic đề cũ vẫn tồn tại; không được coi dữ liệu local hoặc điểm do client tính là dữ liệu cloud đã xác minh.
+- Đã bổ sung regression test để ngăn frontend thêm truy cập Firestore trực tiếp ngoài collection hồ sơ người dùng.
+
+### Firebase Functions
+
+- Endpoint bảo vệ yêu cầu Firebase ID token hợp lệ, kiểm tra thu hồi token, hồ sơ tồn tại/đang active và role cho phép.
+- Các API dữ liệu áp dụng kiểm tra quyền sở hữu lớp, giáo viên, học sinh, đề thi và kết quả ở phía máy chủ.
+- Câu hỏi công khai được tách khỏi answer key; học sinh không nhận answer key trước khi nộp.
+- Chấm điểm và đồng hồ làm bài do máy chủ quyết định; dữ liệu điểm/thời gian từ client không được tin cậy.
+- CORS allowlist giới hạn origin trình duyệt vào GitHub Pages của repo và localhost phục vụ phát triển. CORS không thay thế xác thực; request không có Origin vẫn phải qua kiểm tra token ở các API được bảo vệ.
+
+### CI
+
+Workflow thành công trên commit trước thay đổi regression test:
+- Run: https://github.com/huynhattran/homework/actions/runs/50763280776
+- Kết quả: production dependency audit, unit tests, Firestore Rules Emulator, Functions integration tests và kiểm tra cú pháp inline JavaScript đều thành công.
+
+## Rủi ro và việc còn phải xử lý
+
+1. **App Check chưa bật:** `ENFORCE_APP_CHECK` mặc định không bật. Cần chủ dự án cấu hình App Check provider/site key cho frontend, gửi token hợp lệ và smoke-test trước khi bật enforce.
+2. **Rate limit chưa phải chống lạm dụng toàn diện:** giới hạn hiện theo UID và endpoint trong cửa sổ phút; không phải IP/global limit. Cần giám sát, xác định ngưỡng vận hành và đánh giá chi phí Firestore.
+3. **TTL chưa được xác minh:** document rate-limit có `expiresAt`, nhưng chưa xác minh TTL policy trong Firebase Console. Cần chủ dự án kiểm tra trước khi vận hành lâu dài.
+4. **Backend chưa triển khai:** chưa có kiểm thử end-to-end trên endpoint production/staging.
+5. **Dữ liệu legacy chưa migration:** công cụ chỉ dry-run mặc định; chưa đọc/ghi dữ liệu Firebase thật. Cần dry-run, sao lưu và phê duyệt của chủ dự án.
+6. **Vị trí Firestore chưa xác minh:** cần đối chiếu region thực tế với `FUNCTIONS_REGION`.
+7. **Rules hiện tại khóa các collection nghiệp vụ:** không được nới Rules cho client để sửa lỗi giao diện. Khi cần, phải thiết kế Rules tối thiểu theo từng luồng, có emulator test và review riêng.
+8. **Luồng cũ/local:** phải hoàn tất tích hợp UI server-backed và kiểm thử để bảo đảm client không dùng dữ liệu local hoặc kết quả client-side làm nguồn dữ liệu chính thức.
+9. **Giám sát vận hành:** cần cấu hình cảnh báo lỗi Functions, quota, chi phí và bất thường truy cập trước khi mở cho người dùng thật.
+
+## Điều kiện đóng giai đoạn 1
+
+- [x] Xác minh Rules hiện tại là deny-by-default ngoài hồ sơ cá nhân.
+- [x] Rà soát quyền truy cập Firestore trực tiếp trong frontend.
+- [x] Xác minh các API được bảo vệ bằng ID token, trạng thái tài khoản và role.
+- [x] Xác minh các endpoint nhạy cảm có rate limit và App Check hook.
+- [x] Thêm regression test giới hạn truy cập Firestore từ browser.
+- [ ] CI chạy thành công trên commit mới có regression test.
+- [ ] Cấu hình và smoke-test App Check trên môi trường thử nghiệm.
+- [ ] Chốt TTL/rate-limit/monitoring với chủ dự án.
+- [ ] Hoàn thành kiểm thử bảo mật end-to-end trước khi bật feature flags.
+
+**Không có dữ liệu Firebase thật nào được đọc, sửa, xóa hoặc di chuyển trong đợt rà soát này. Không triển khai Functions, không thay đổi Rules và không công khai website.**
