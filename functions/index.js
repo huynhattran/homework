@@ -989,6 +989,8 @@ export const teacherSubmissions = onRequest(async (req, res) => {
         wrongCount: Number(data.wrongCount || 0),
         totalQuestions: Number(data.totalQuestions || 0),
         timeTakenSec: Number(data.timeTakenSec || 0),
+        gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
+        verifiedByServer: data.gradingVersion === 1 && data.timeTakenSource === "server-attempt-clock",
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
@@ -1097,6 +1099,8 @@ export const studentSubmissions = onRequest(async (req, res) => {
         wrongCount: Number(data.wrongCount || 0),
         totalQuestions: Number(data.totalQuestions || 0),
         timeTakenSec: Number(data.timeTakenSec || 0),
+        gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
+        verifiedByServer: data.gradingVersion === 1 && data.timeTakenSource === "server-attempt-clock",
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
