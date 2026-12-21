@@ -2068,15 +2068,16 @@
                 showToast('Mật khẩu mới phải có từ 8 đến 128 ký tự.', 'error');
                 return;
             }
-            if (!USE_SERVER_ACCOUNT_PROVISIONING) {
-                showToast('Backend đổi mật khẩu chưa được triển khai. Hãy thử lại sau khi hệ thống hoàn tất cấu hình máy chủ.', 'error');
+            const mustChangePassword = state.currentUser?.mustChangePassword === true;
+            if (mustChangePassword && !USE_SERVER_ACCOUNT_PROVISIONING) {
+                showToast('Backend xác nhận đổi mật khẩu lần đầu chưa được triển khai. Hãy thử lại sau khi máy chủ sẵn sàng.', 'error');
                 return;
             }
             try {
                 const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPwd);
                 await user.reauthenticateWithCredential(credential);
                 await user.updatePassword(newPwd);
-                await completePasswordChangeViaFunction();
+                if (mustChangePassword) await completePasswordChangeViaFunction();
                 if (state.currentUser) state.currentUser.mustChangePassword = false;
                 saveActiveSession();
                 closeModal();
