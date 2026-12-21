@@ -159,7 +159,7 @@ test("rejects unknown question ids and invalid answer values", () => {
   }, ["q1"]).error, /empty or A–D/i);
 });
 
-test("rejects malformed time and oversized answer maps", () => {
+test("rejects malformed answer maps and oversized submissions", () => {
   assert.equal(validateSubmissionInput({
     quizId: "quiz_01", answers: null
   }, ["q1"]).error, "Invalid submission");
@@ -167,8 +167,7 @@ test("rejects malformed time and oversized answer maps", () => {
     quizId: "quiz_01", answers: []
   }, ["q1"]).error, "Invalid submission");
   assert.match(validateSubmissionInput({
-    quizId: "quiz_01", answers: Object.fromEntries(Array.from({length: 101}, (_, i) => ["q" + i, "A"])),
-    
+    quizId: "quiz_01", answers: Object.fromEntries(Array.from({length: 101}, (_, i) => ["q" + i, "A"]))
   }, Array.from({length: 101}, (_, i) => "q" + i)).error, /Invalid submission/);
 });
 
