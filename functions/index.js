@@ -73,8 +73,13 @@ export function getEndpointRateLimit(endpoint) {
   };
   return limits[normalizeRateLimitEndpoint(endpoint)] || 90;
 }
+
+export function isAppCheckEnforced(value = process.env.ENFORCE_APP_CHECK) {
+  return value === "true";
+}
+
 async function enforceRequestProtection(req, uid) {
-  if (process.env.ENFORCE_APP_CHECK === "true") {
+  if (isAppCheckEnforced()) {
     const appCheckToken = req.get("X-Firebase-AppCheck") || "";
     if (!appCheckToken) throw new Error("APP_CHECK_REQUIRED");
     await getAppCheck().verifyToken(appCheckToken);
