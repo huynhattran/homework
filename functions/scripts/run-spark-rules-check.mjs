@@ -186,6 +186,12 @@ try {
   await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q9"), {
     text: "Published quiz must be immutable", options: { A: "A", B: "B", C: "C", D: "D" }, order: 9
   }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q1"), {
+    text: "Published question update must fail", options: { A: "A", B: "B", C: "C", D: "D" }, order: 1
+  }));
+  await assertFails(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q1"), {
+    answer: "D", explanation: "Published answer key update must fail."
+  }));
 
   // Student submissions are personal; teacher results are class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "submissions", "sub-a")));
