@@ -633,6 +633,87 @@ export const teacherQuizzes = onRequest(async (req, res) => {
   }
 });
 
+
+export function validateTeacherQuizMutation(input) {
+  const action = String(input.action ?? "").trim();
+  if (!["update", "publish", "unpublish", "delete"].includes(action)) {
+    return { error: "Unknown quiz action" };
+  }
+  if (action === "update") {
+    const title = String(input.title ?? "").trim();
+    const duration = Number(input.duration);
+    if (!title || title.length > 160) return { error: "Quiz title must be 1–160 characters" };
+    if (!Number.isInteger(duration) || duration < 1 || duration > 300) {
+      return { error: "Duration must be between 1 and 300 minutes" };
+    }
+    return { action, title, duration };
+  }
+  return { action };
+}
+
+// Metadata changes preserve question/answer documents. Deletion is allowed only for
+// schema-v2 quizzes with no attempts or submissions, so historical results are retained.
+export const manageTeacherQuiz = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+  const input = parseJson(req, res);
+  if (!input) return;
+  const actor = await requireActor(req, ["teacher"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+
+  const quizId = String(input.quizId ?? "").trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(quizId)) {
+    return send(res, 400, { error: "Invalid quiz id" });
+  }
+  const validated = validateTeacherQuizMutation(input);
+  if (validated.error) return send(res, 400, { error: validated.error });
+
+  const quizRef = db.collection("quizzes").doc(quizId);
+  try {
+    const result = await db.runTransaction(async (tx) => {
+      const quizSnap = await tx.get(quizRef);
+      if (!quizSnap.exists || quizSnap.data()?.teacherUid !== actor.uid) {
+        throw new Error("QUIZ_NOT_OWNED");
+      }
+      const quiz = quizSnap.data();
+      if (quiz.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
+
+      if (validated.action === "update") {
+        tx.update(quizRef, {
+          title: validated.title,
+          duration: validated.duration,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        return { action: "updated", quizId, title: validated.title, duration: validated.duration };
+      }
+      if (validated.action === "publish" || validated.action === "unpublish") {
+        const published = validated.action === "publish";
+        tx.update(quizRef, { published, updatedAt: FieldValue.serverTimestamp() });
+        return { action: published ? "published" : "unpublished", quizId, published };
+      }
+
+      const [attempts, submissions, questions, answerItems] = await Promise.all([
+        tx.get(db.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
+        tx.get(db.collection("submissions").where("quizId", "==", quizId).limit(1)),
+        tx.get(quizRef.collection("questions").limit(100)),
+        tx.get(db.collection("answer_keys").doc(quizId).collection("items").limit(100))
+      ]);
+      if (!attempts.empty || !submissions.empty) throw new Error("QUIZ_HAS_HISTORY");
+      for (const doc of questions.docs) tx.delete(doc.ref);
+      for (const doc of answerItems.docs) tx.delete(doc.ref);
+      tx.delete(quizRef);
+      return { action: "deleted", quizId };
+    });
+    return send(res, 200, { ok: true, ...result });
+  } catch (error) {
+    if (error.message === "QUIZ_NOT_OWNED") return send(res, 404, { error: "Quiz not found" });
+    if (error.message === "LEGACY_QUIZ_UNSUPPORTED") return send(res, 409, { error: "Legacy quiz must be migrated before it can be managed here" });
+    if (error.message === "QUIZ_HAS_HISTORY") return send(res, 409, { error: "Quiz has attempts or submissions and cannot be deleted" });
+    console.error("manageTeacherQuiz failed", error);
+    return send(res, 500, { error: "Could not manage quiz" });
+  }
+});
+
 export const getStudentQuiz = onRequest(async (req, res) => {
   if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
