@@ -1425,26 +1425,37 @@ export const teacherMaterials = onRequest(async (req, res) => {
   if (req.method === "GET") {
     const classId = String(req.query.classId ?? "").trim();
     if (classId && !/^[a-zA-Z0-9_-]{1,100}$/.test(classId)) return send(res, 400, { error: "Invalid class id" });
-    if (classId) {
-      const classSnap = await db.collection("categories").doc(classId).get();
-      if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
-        return send(res, 404, { error: "Class not found" });
-      }
-    }
     try {
+      if (classId) {
+        const classSnap = await db.collection("categories").doc(classId).get();
+        if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
+          return send(res, 404, { error: "Class not found" });
+        }
+      }
       let query = db.collection("class_materials").where("teacherUid", "==", actor.uid);
       if (classId) query = query.where("classId", "==", classId);
       const snapshot = await query.orderBy("uploadedAt", "desc").limit(100).get();
+      const materialDocs = snapshot.docs;
+      // Also verify class ownership for unfiltered legacy records. A stale or
+      // malformed teacherUid must not expose materials from another teacher's class.
+      const classIds = [...new Set(materialDocs.map(doc => String(doc.data().classId || "")).filter(Boolean))];
+      const classRefs = classIds.map(id => db.collection("categories").doc(id));
+      const classSnaps = classRefs.length ? await db.getAll(...classRefs) : [];
+      const ownedClassIds = new Set(
+        classSnaps.filter(snap => snap.exists && snap.data()?.ownerUid === actor.uid).map(snap => snap.id)
+      );
       return send(res, 200, {
         ok: true,
-        materials: snapshot.docs.map(doc => {
-          const data = doc.data();
-          return {
-            id: doc.id, classId: data.classId, title: data.title,
-            description: data.description || "", dueDate: data.dueDate || "",
-            uploadedBy: data.uploadedBy || "", uploadedAt: data.uploadedAt?.toDate?.().toISOString?.() || null
-          };
-        })
+        materials: materialDocs
+          .filter(doc => ownedClassIds.has(String(doc.data().classId || "")))
+          .map(doc => {
+            const data = doc.data();
+            return {
+              id: doc.id, classId: data.classId, title: data.title,
+              description: data.description || "", dueDate: data.dueDate || "",
+              uploadedBy: data.uploadedBy || "", uploadedAt: data.uploadedAt?.toDate?.().toISOString?.() || null
+            };
+          })
       });
     } catch (error) {
       console.error("teacherMaterials list failed", error);
