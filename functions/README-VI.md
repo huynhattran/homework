@@ -23,9 +23,9 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
    npm install
    npm test
    cd ..
-   firebase deploy --only functions
+   firebase deploy --only firestore:indexes,functions
    ```
-4. Không tạo hoặc commit service-account JSON. Firebase CLI sử dụng thông tin xác thực của người triển khai; runtime Functions dùng service identity của Google.
+4. Lệnh trên triển khai composite indexes cần cho API; Firestore Rules hiện tại vẫn deny-by-default và không được nới quyền để làm giao diện hoạt động. Không tạo hoặc commit service-account JSON. Firebase CLI sử dụng thông tin xác thực của người triển khai; runtime Functions dùng service identity của Google.
 5. Sau deploy, kiểm tra URL Functions hiển thị trong Firebase Console/CLI. Frontend đã có adapter gọi `createManagedUser`; đặt `FIREBASE_FUNCTIONS_REGION` trong `index.html` trùng region triển khai. Chỉ bật `USE_SERVER_ACCOUNT_PROVISIONING = true` sau khi endpoint được kiểm tra bằng tài khoản Admin và giáo viên thử nghiệm. Mặc định hiện tại vẫn là `false` để không làm hỏng luồng tạo tài khoản đang dùng trước khi backend sẵn sàng.
 
 ## Bảo mật và giới hạn hiện tại
