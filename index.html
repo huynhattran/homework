@@ -4545,19 +4545,16 @@
                             </div>
                         </div>
 
-                        <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <input id="new-student-username" required placeholder="Tên tài khoản học sinh" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                            <input id="new-student-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu cấp (ít nhất 8 ký tự)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                            <select id="new-student-class" required class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
-                                ${ownedClasses.length > 0
-                                    ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
-                                    : '<option value="">Hãy tạo lớp trước...</option>'}
-                            </select>
-                            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-user-plus"></i>
-                                <span>Cấp tài khoản</span>
-                            </button>
-                        </form>
+                        ${USE_SPARK_CLIENT_CLASS_FLOW
+                            ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900">Trên Firebase Spark, tài khoản và hồ sơ học sinh phải được chủ dự án cấp thủ công trong Firebase Console. Giao diện không tự tạo tài khoản hoặc sửa vai trò/lớp để bảo vệ dữ liệu.</div>'
+                            : `<form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                <input id="new-student-username" required placeholder="Tên tài khoản học sinh" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                <input id="new-student-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu cấp (ít nhất 8 ký tự)" class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                <select id="new-student-class" required class="px-3 py-2 border rounded-xl text-xs sm:text-sm bg-white">
+                                    ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
+                                </select>
+                                <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>Cấp tài khoản</span></button>
+                            </form>`}
 
                         <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
                             <table class="w-full text-left border-collapse">
@@ -6915,10 +6912,18 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
         // VIEW 9: TEACHER SCOREBOARD
         async function exportQuizPdf(quizId) {
             let quiz = state.quizzes.find(q => q.id === quizId);
-            if (USE_SERVER_QUIZ_FLOW && quiz && (!Array.isArray(quiz.questions) || !quiz.questions.length)) {
+            if ((USE_SERVER_QUIZ_FLOW || USE_SPARK_CLIENT_CLASS_FLOW) && quiz &&
+                (!Array.isArray(quiz.questions) || !quiz.questions.length)) {
                 try {
-                    const result = await getTeacherQuizViaFunction(quizId);
-                    quiz = { ...quiz, ...result.quiz };
+                    if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                        const loaded = await getQuizQuestionsFromFirestore(quizId, { includePracticeAnswers: true });
+                        quiz = { ...quiz, ...loaded.quiz, questions: loaded.questions.map(question => ({
+                            ...question, answer: loaded.answerKeys[question.id]?.answer || ''
+                        })) };
+                    } else {
+                        const result = await getTeacherQuizViaFunction(quizId);
+                        quiz = { ...quiz, ...result.quiz };
+                    }
                 } catch (error) {
                     showToast(error.message || 'Không thể tải nội dung đề để xuất PDF.', 'error');
                     return;
