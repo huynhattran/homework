@@ -173,3 +173,9 @@ test("rejects malformed time and oversized answer maps", () => {
     timeTakenSec: 10
   }, Array.from({length: 101}, (_, i) => "q" + i)).error, /Invalid submission/);
 });
+
+test("server attempt endpoint exports are present in the Functions module", async () => {
+  const mod = await import("./index.js");
+  assert.equal(typeof mod.startStudentQuiz, "function");
+  assert.equal(typeof mod.submitStudentQuiz, "function");
+});
