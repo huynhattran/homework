@@ -145,6 +145,13 @@ try {
     title: "Teacher moves quiz", categoryId: "class-b", teacherUid: "teacher-a",
     ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2
   }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a"), {
+    title: "Practice A", categoryId: "class-a", teacherUid: "teacher-a",
+    ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 2,
+    sparkReady: true, duration: 15, subject: "Math",
+    shuffleQuestions: true, shuffleOptions: true, hasAttempts: false,
+    createdAt: new Date(), adminOverride: true
+  }));
   await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-extra"), {
     title: "Unexpected public field", categoryId: "class-a", teacherUid: "teacher-a",
     ownerUid: "teacher-a", duration: 15, published: false, questionCount: 1,
