@@ -2026,7 +2026,7 @@
                 if (classResult.class) state.categories.push(classResult.class);
                 const cloudQuizzes = quizRows.map(q => ({
                     ...q, categoryId: classId, teacherUid: profile.teacherUid || '',
-                    subject: 'Tổng hợp', schemaVersion: 2, questions: []
+                    subject: q.subject || 'Tổng hợp', schemaVersion: 2, questions: []
                 }));
                 state.quizzes = [
                     ...(state.quizzes || []).filter(q => q.categoryId !== classId),
