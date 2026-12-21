@@ -975,10 +975,16 @@
             state.quizzes = Array.isArray(q) ? q : JSON.parse(JSON.stringify(DEFAULT_QUIZZES));
 
             const u = PersistStore.getItem(STORAGE_KEYS.USERS, null);
-            state.users = (Array.isArray(u) && u.length > 0) ? u : JSON.parse(JSON.stringify(DEFAULT_USERS));
+            state.users = (Array.isArray(u) && u.length > 0)
+                ? u.map(item => {
+                    const { password, ...safeProfile } = item || {};
+                    return safeProfile;
+                })
+                : JSON.parse(JSON.stringify(DEFAULT_USERS));
+            saveUsers();
 
-            const t = PersistStore.getItem(STORAGE_KEYS.TEACHERS, null);
-            state.teacherAccounts = (Array.isArray(t) && t.length > 0) ? t : JSON.parse(JSON.stringify(DEFAULT_TEACHER_ACCOUNTS));
+            state.teacherAccounts = [];
+            PersistStore.removeItem(STORAGE_KEYS.TEACHERS);
 
             const materials = PersistStore.getItem(STORAGE_KEYS.MATERIALS, null);
             state.classMaterials = Array.isArray(materials) ? materials : [];
@@ -1057,47 +1063,8 @@
         }
 
         function restorePersistentSession() {
-            const session = PersistStore.getItem(STORAGE_KEYS.SESSION, null);
-            if (session && session.user && session.user.username) {
-                if (session.role === 'teacher' && session.isTeacherAuthenticated) {
-                    state.role = 'teacher';
-                    state.isTeacherAuthenticated = true;
-                    state.currentUser = session.user;
-                    const savedEditorDraft = PersistStore.getItem(STORAGE_KEYS.EDITOR_DRAFT, null);
-                    if (savedEditorDraft && savedEditorDraft.editorQuiz && Array.isArray(savedEditorDraft.editorQuiz.questions)) {
-                        state.editorQuiz = savedEditorDraft.editorQuiz;
-                        if (savedEditorDraft.selectedClassCategory) {
-                            state.selectedClassCategory = savedEditorDraft.selectedClassCategory;
-                        }
-                        if (savedEditorDraft.workflowState) {
-                            window.__restoredEditorWorkflow = savedEditorDraft.workflowState;
-                        }
-                        state.currentView = 'teacher_editor';
-                        return;
-                    }
-                    state.currentView = 'teacher_home';
-                    return;
-                }
-                if (session.role === 'student' || !session.role) {
-                    // Đảm bảo tài khoản vẫn tồn tại trong danh sách tài khoản đã lưu
-                    const exists = state.users.find(u => u.username.toLowerCase() === session.user.username.toLowerCase());
-                    if (!exists) {
-                        PersistStore.removeItem(STORAGE_KEYS.SESSION);
-                        state.currentUser = null;
-                        state.currentView = 'auth_gate';
-                        return;
-                    }
-                    state.role = 'student';
-                    state.isTeacherAuthenticated = false;
-                    state.currentUser = exists
-                        ? { username: exists.username, name: exists.username, role: 'student', classId: exists.classId || null }
-                        : { username: session.user.username, name: session.user.name || session.user.username, role: 'student' };
-                    state.currentView = 'student_home';
-                    return;
-                }
-            }
-
-            // Chưa có phiên đăng nhập -> Hiển thị giao diện lựa chọn vai trò
+            // LocalStorage is never an authentication source. Only Firebase Auth may restore a session.
+            PersistStore.removeItem(STORAGE_KEYS.SESSION);
             state.role = 'student';
             state.isTeacherAuthenticated = false;
             state.currentUser = null;
@@ -1988,12 +1955,9 @@
                 navigateView('student_home');
             } catch (err) {
                 console.warn('Firebase student login failed:', err);
-                const legacy = state.users.find(u => (u.username || '').toLowerCase() === username && u.password === password);
-                if (legacy && err.code !== 'auth/wrong-password' && err.code !== 'auth/invalid-credential') {
-                    state.authErrorMsg = 'Tài khoản cũ chưa được chuyển lên Firebase. Hãy nhờ Admin cấp tài khoản cloud mới.';
-                } else {
-                    state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.' : (err.message || 'Không thể đăng nhập.');
-                }
+                state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
+                    ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
+                    : (err.message || 'Không thể đăng nhập.');
                 renderCurrentView();
             }
         }
@@ -2025,9 +1989,9 @@
                 navigateView('teacher_home');
             } catch (err) {
                 console.warn('Firebase teacher login failed:', err);
-                const legacy = state.teacherAccounts.find(t => (t.username || '').toLowerCase() === username && t.password === password);
-                if (legacy && err.code !== 'auth/wrong-password' && err.code !== 'auth/invalid-credential') state.authErrorMsg = 'Tài khoản giáo viên cũ chưa được chuyển lên Firebase. Hãy nhờ Admin cấp tài khoản cloud mới.';
-                else state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.' : (err.message || 'Không thể đăng nhập.');
+                state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
+                    ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
+                    : (err.message || 'Không thể đăng nhập.');
                 renderCurrentView();
             }
         }
