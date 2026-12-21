@@ -46,6 +46,12 @@ try {
       title: "Draft", categoryId: "class-a", teacherUid: "teacher-a",
       ownerUid: "teacher-a", published: false, questionCount: 1, schemaVersion: 2, sparkReady: true
     });
+    await setDoc(doc(db, "quizzes", "quiz-draft"), {
+      title: "Draft for write tests", categoryId: "class-a", teacherUid: "teacher-a",
+      ownerUid: "teacher-a", published: false, questionCount: 1, schemaVersion: 2,
+      sparkReady: true, duration: 15, subject: "Math",
+      shuffleQuestions: true, shuffleOptions: true, hasAttempts: false
+    });
     await setDoc(doc(db, "quizzes", "quiz-legacy"), {
       title: "Legacy", categoryId: "class-a", teacherUid: "teacher-a",
       ownerUid: "teacher-a", published: true, questionCount: 1, schemaVersion: 1, sparkReady: true
@@ -171,8 +177,15 @@ try {
   await assertFails(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q9"), {
     answer: "A", privateNote: "unexpected public field"
   }));
-  await assertSucceeds(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q2"), { answer: "B", explanation: "Practice only." }));
-  await assertFails(setDoc(doc(studentA, "answer_keys", "quiz-a", "items", "q4"), { answer: "A" }));
+  await assertSucceeds(setDoc(doc(teacherA, "answer_keys", "quiz-draft", "items", "q2"), { answer: "B", explanation: "Practice only." }));
+  await assertFails(setDoc(doc(teacherA, "answer_keys", "quiz-a", "items", "q3"), { answer: "C" }));
+  await assertFails(setDoc(doc(studentA, "answer_keys", "quiz-draft", "items", "q4"), { answer: "A" }));
+  await assertSucceeds(setDoc(doc(teacherA, "quizzes", "quiz-draft", "questions", "q1"), {
+    text: "Draft question", options: { A: "A", B: "B", C: "C", D: "D" }, order: 1
+  }));
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q9"), {
+    text: "Published quiz must be immutable", options: { A: "A", B: "B", C: "C", D: "D" }, order: 9
+  }));
 
   // Student submissions are personal; teacher results are class-scoped.
   await assertSucceeds(getDoc(doc(studentA, "submissions", "sub-a")));
@@ -209,17 +222,17 @@ try {
 
   // Teacher may create a question only with the exact public question schema.
   // This also rejects extra top-level metadata and incomplete option maps.
-  await assertSucceeds(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q2"), {
+  await assertSucceeds(setDoc(doc(teacherA, "quizzes", "quiz-draft", "questions", "q2"), {
     text: "Safe", options: { A: "A", B: "B", C: "C", D: "D" }, order: 2
   }));
-  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q3"), {
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-draft", "questions", "q3"), {
     id: "q3", text: "Unsafe", options: { A: "A" }, answer: "A"
   }));
-  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q4"), {
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-draft", "questions", "q4"), {
     text: "Unexpected nested data", options: { A: "A", B: "B", C: "C", D: "D" },
     order: 4, internalNote: "must not be public"
   }));
-  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-a", "questions", "q5"), {
+  await assertFails(setDoc(doc(teacherA, "quizzes", "quiz-draft", "questions", "q5"), {
     text: "Incomplete options", options: { A: "A", B: "B" }, order: 5
   }));
 
