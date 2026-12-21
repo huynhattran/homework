@@ -67,3 +67,24 @@ test("rejects students without a class and teachers with a class", () => {
     classId: "class_01"
   }).error, "Teacher account cannot be assigned to a student class");
 });
+
+import { validateClassInput } from "./index.js";
+
+test("accepts a valid class name and optional icon", () => {
+  assert.deepEqual(validateClassInput({ name: "Lớp 10A1" }), {
+    name: "Lớp 10A1", id: null, icon: "fa-folder"
+  });
+});
+
+test("normalizes class input and accepts a bounded id", () => {
+  assert.deepEqual(validateClassInput({ id: "class_10a1", name: "  10A1  ", icon: "fa-book" }), {
+    id: "class_10a1", name: "10A1", icon: "fa-book"
+  });
+});
+
+test("rejects empty, oversized, or unsafe class fields", () => {
+  assert.match(validateClassInput({ name: " " }).error, /Class name/);
+  assert.match(validateClassInput({ name: "x".repeat(81) }).error, /Class name/);
+  assert.match(validateClassInput({ id: "../users", name: "10A1" }).error, /class id/i);
+  assert.match(validateClassInput({ name: "10A1", icon: "<script>" }).error, /icon/i);
+});
