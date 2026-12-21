@@ -27,7 +27,7 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 
 ## Cổng bắt buộc trước khi mở website
 
-1. CI phải thành công trên đúng commit mới nhất của PR #6; không dùng kết quả của commit cũ.
+1. CI đầy đủ đã thành công trên commit `322ead0286dc9d1935308465e903d49b001761ee`: [run 50789748912](https://github.com/huynhattran/homework/actions/runs/50789748912). Commit cleanup sau đó đang được CI xác nhận riêng; không coi run cũ là xác nhận cho commit mới.
 2. Rà soát diff cuối cùng của `index.html`, `firestore.spark.rules`, `firestore.indexes.json` và các test.
 3. Hoàn thiện chuyển đổi giao diện: đăng nhập, lớp, danh sách học sinh, danh sách đề, làm bài luyện tập, nộp bài, lịch sử điểm luyện tập và tài liệu chỉ đọc.
 4. Thêm kiểm thử giao diện thực tế trên project thử nghiệm và tài khoản giả lập; không thử bằng hồ sơ học sinh thật.
