@@ -12,8 +12,8 @@ const rules = await readFile(new URL("../../firestore.spark.rules", import.meta.
 const env = await initializeTestEnvironment({ projectId, firestore: { rules } });
 
 try {
-  await env.withSecurityRulesDisabled(async ({ firestore }) => {
-    const db = firestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
     await setDoc(doc(db, "users", "teacher-a"), {
       uid: "teacher-a", role: "teacher", status: "active"
     });
