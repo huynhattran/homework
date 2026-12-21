@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 
@@ -145,25 +145,17 @@ export const createManagedUser = onRequest(async (req, res) => {
 
   const usernameRef = db.collection("usernames").doc(username);
   const requestId = randomUUID();
-  const now = Timestamp.now();
-  const staleBefore = Timestamp.fromMillis(now.toMillis() - 10 * 60 * 1000);
   let reserved = false;
   let uid = null;
 
   try {
     await db.runTransaction(async (tx) => {
       const existing = await tx.get(usernameRef);
-      if (existing.exists) {
-        const data = existing.data();
-        const staleCreating = data.status === "creating" &&
-          data.createdAt instanceof Timestamp &&
-          data.createdAt.toMillis() < staleBefore.toMillis();
-        if (!staleCreating) throw new Error("USERNAME_TAKEN");
-      }
-      tx.set(usernameRef, {
+      if (existing.exists) throw new Error("USERNAME_TAKEN");
+      tx.create(usernameRef, {
         status: "creating",
         requestId,
-        createdAt: now
+        createdAt: FieldValue.serverTimestamp()
       });
     });
     reserved = true;
