@@ -5,39 +5,39 @@ Repository: `huynhattran/homework`
 
 ## Kết luận
 
-Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng hiện tại cho học sinh/giáo viên sử dụng dữ liệu thật**. Các luồng Firebase trên giao diện và cấu hình bảo mật Firestore hiện chưa khớp nhau. Việc chỉ bật hosting không giải quyết được backend.
+Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng cho người dùng thật**. Frontend đã có nhánh API server-backed và không còn ghi/đọc trực tiếp các collection đặc quyền; tuy nhiên Cloud Functions chưa deploy, các feature flag vẫn tắt và dữ liệu chưa migration.
 
 ## Các điểm chặn đã xác minh
 
-1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Trong khi đó `index.html` đang đọc/ghi trực tiếp `categories`, `quizzes`, `submissions`, `answer_keys` và `users`. Nới rule thành public read/write sẽ làm lộ và cho phép sửa dữ liệu, không phải cách khắc phục.
+1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Frontend đã loại bỏ truy cập trực tiếp các collection đặc quyền và chuẩn bị gọi Functions. Không nới Rules thành public read/write.
 
-2. **Cấp tài khoản đang được thực hiện từ trình duyệt.** `createFirebaseManagedAccount` và `createManagedStudent` gọi Firebase Authentication tạo tài khoản ngay trên client; các thao tác ghi hồ sơ người dùng cũng xuất phát từ trình duyệt. Cần chuyển việc cấp tài khoản sang backend có xác thực vai trò và kiểm tra quyền lớp.
+2. **Cấp tài khoản:** đã bỏ code tạo Firebase Auth user và ghi hồ sơ từ trình duyệt. Admin/giáo viên chỉ có thể cấp tài khoản qua Cloud Functions; feature flag hiện tắt cho tới khi backend deploy và được smoke-test.
 
-3. **Tên email nội bộ không thống nhất.** Frontend tạo email `@accounts.eduquiz.local`, trong khi Netlify Function `admin-create-user.mjs` và `username-lookup.mjs` dùng `@eduquiz.invalid`. Hai cách này không đăng nhập cùng một tài khoản Firebase.
+3. **Tên email nội bộ:** frontend và Firebase Functions hiện thống nhất `@accounts.eduquiz.local`. Các Netlify Functions cũ vẫn dùng domain khác nhưng không được triển khai trên GitHub Pages và không còn là backend mục tiêu.
 
-4. **Schema hồ sơ không thống nhất.** Function backend lưu `fullName`; giao diện hiện đọc `name`. Backend cũng yêu cầu mật khẩu tối thiểu 8 ký tự, còn giao diện hiện chấp nhận từ 6 ký tự. Cần chốt một schema và một chính sách mật khẩu trước khi nối hai phía.
+4. **Schema hồ sơ:** backend mới lưu cả `name` và `fullName` để tương thích; form cấp tài khoản và backend thống nhất mật khẩu 8–128 ký tự. Luồng đổi mật khẩu Firebase lần đầu đã có, nhưng cần deploy và smoke-test.
 
 5. **Dữ liệu cũ trên thiết bị.** Đã xóa DEFAULT_QUIZZES khỏi mã frontend và không còn tài khoản demo. Dữ liệu quiz/submission legacy có thể còn trong localStorage/IndexedDB của thiết bị cũ; không được đồng bộ trực tiếp. Chỉ migration quiz qua CLI sau dry-run và backup; submission legacy vẫn được gắn nhãn chưa xác minh.
 
-6. **Chấm điểm cần được tin cậy ở backend.** Việc gửi bài và dữ liệu kết quả hiện có thao tác từ client. Đáp án đúng phải nằm trong vùng chỉ backend đọc được; backend mới xác thực bài nộp và tính điểm.
+6. **Chấm điểm:** backend đã tách câu hỏi/answer key, quản lý attempt theo đồng hồ máy chủ và chấm điểm server-side. Frontend đã nối nhánh thi server; tài khoản Firebase bị khóa khỏi luồng chấm điểm client khi feature flag server chưa bật.
 
 7. **Netlify Functions không chạy trên GitHub Pages.** Các file trong `netlify/functions/` không tự trở thành API khi chỉ đưa HTML lên GitHub Pages. Cần triển khai backend riêng, ví dụ Firebase Cloud Functions, rồi cấu hình frontend gọi endpoint đó.
 
 ## Trình tự xử lý đề xuất
 
-1. Chốt schema `users`, `categories/classes`, `quizzes/questions`, `answer_keys`, `submissions` và quy tắc vai trò.
-2. Chuyển cấp tài khoản, quản lý lớp, lưu đề, nộp bài và chấm điểm sang Firebase Cloud Functions.
-3. Đổi frontend sang gọi API; bỏ luồng tạo tài khoản và ghi dữ liệu đặc quyền trực tiếp từ trình duyệt.
-4. Viết Firestore Rules theo từng collection và kiểm thử bằng Firebase Emulator Suite với vai trò admin/teacher/student; không mở quyền công khai.
+1. Đã chốt schema nền tảng cho `users`, `categories`, `quizzes/questions`, `answer_keys`, `submissions` và ownership.
+2. Đã xây dựng Functions cho cấp tài khoản, quản lý lớp, đề thi, attempt và chấm điểm.
+3. Đã nối các màn hình chính qua adapters có feature flag; direct client writes và localStorage authentication đã bị loại bỏ.
+4. Firestore Rules vẫn deny-by-default; cần Functions integration tests và smoke-test thực tế trước khi bật feature flags.
 5. Kiểm tra dữ liệu legacy còn trên từng thiết bị và chạy migration quiz có phê duyệt; không dùng localStorage làm nguồn dữ liệu production.
 6. Khi kiểm thử đạt, cấu hình domain GitHub Pages trong Firebase Authentication và mới bật public deployment.
 
 
 ## Phát hiện bổ sung khi rà soát luồng dữ liệu
 
-- Hàm `syncTeacherQuizToCloud` hiện ghi toàn bộ đối tượng đề thi, gồm cả mảng `questions`, vào `quizzes/{quizId}`. Nếu các câu hỏi có trường `answer`, `correctAnswer` hoặc `explanation`, dữ liệu đáp án nằm cùng document với dữ liệu đề thi. Không được mở quyền đọc document này cho học sinh.
-- Luồng kết thúc bài thi hiện tự tính `score`, `correctCount`, `wrongCount` trên trình duyệt rồi ghi các trường này cùng `userAnswers` và `questionsSnapshot` vào `submissions`. Backend phải tự chấm từ answer key; không được tin điểm do client gửi.
-- Nhánh khởi tạo dữ liệu có tách câu hỏi và đáp án thành `quizzes/{quizId}/questions` và `answer_keys/{quizId}/items`, nhưng cấu trúc này chưa đồng bộ với luồng tải bài hiện tại (đang chờ mảng `questions` trên quiz document). Cần migration và thay đổi frontend đồng bộ trước khi triển khai Rules.
+- Luồng cũ từng ghi toàn bộ đề có đáp án vào một document; frontend mới đã bỏ đường ghi này. API tạo/sửa đề hiện lưu câu hỏi công khai trong `quizzes/{id}/questions` và đáp án riêng tại `answer_keys/{id}/items`.
+- Luồng thi cũ từng chấm điểm ở client. Frontend hiện khóa luồng đó đối với tài khoản Firebase; khi bật server flow, backend tự chấm từ answer key và bỏ qua score/time do client gửi.
+- Schema v2 đã thống nhất giữa backend và frontend adapter. Đề cũ schema v1 vẫn cần chạy migration dry-run, backup và phê duyệt apply trước khi học sinh truy cập.
 - Chi tiết schema, thao tác Firestore và kế hoạch API được ghi tại `FIRESTORE-DATA-MIGRATION-PLAN-VI.md`.
 
 ## Hosting tĩnh
@@ -65,14 +65,14 @@ Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo vi
 - Đã thêm Firestore composite indexes cho truy vấn teacher/student.
 - Đã thêm Firestore Rules Emulator tests. Kết quả xác nhận Rules hiện tại chỉ cho đọc hồ sơ của chính mình và từ chối truy cập trực tiếp các collection đặc quyền.
 - Đã sửa phân trang roster để không bỏ sót học sinh; chuẩn hóa review trả về từ API kết quả.
-- Frontend đã có thêm transport adapters, nhưng các màn hình vẫn chưa được chuyển hoàn chỉnh sang API. Cờ migration tiếp tục tắt.
+- Frontend đã nối các màn hình chính qua API adapters, nhưng các feature flag tiếp tục tắt cho tới khi Functions deploy, migration hoàn tất và smoke-test đạt.
 
 ## Các điểm chặn còn lại trước production
 
-1. Chuyển toàn bộ màn hình giáo viên/học sinh sang API mới; loại bỏ truy cập Firestore trực tiếp và luồng chấm điểm client.
-2. Bổ sung API chỉnh sửa/xóa đề với quy tắc an toàn khi đã có attempt/submission; hoàn thiện chính sách thi lại và công bố đáp án.
+1. Hoàn thiện các phần UI còn lại (tài liệu lớp học/đính kèm vẫn lưu local, chưa có Storage API) và kiểm tra end-to-end trên môi trường thử nghiệm.
+2. API sửa đề chỉ cho phép khi chưa có attempt/submission; không xóa đề; chính sách hiện tại là một attempt/học sinh/đề và không thi lại.
 3. Viết Emulator integration tests cho Functions authorization, truy cập chéo lớp, tạo tài khoản, concurrency của attempt và kết quả.
-4. Triển khai App Check và rate limiting; cấu hình/kiểm tra trên môi trường thử nghiệm.
+4. Rate limiting đã có; cấu hình Firebase App Check provider ở frontend rồi mới bật `ENFORCE_APP_CHECK`.
 5. Chạy migration dry-run trên project thật, kiểm tra báo cáo và backup; chỉ chủ dự án được phép quyết định chạy apply.
 6. Xác minh Firestore region, thiết lập billing an toàn bởi chủ dự án/người lớn có trách nhiệm, deploy Functions và smoke-test.
 7. Chỉ sau đó mới bật GitHub Pages; PR #1 và PR #2 hiện vẫn draft và chưa merge.
