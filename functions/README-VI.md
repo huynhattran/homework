@@ -136,7 +136,7 @@ Không chạy chế độ `--apply` trong CI hoặc tự động. Chưa có dữ
 
 POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng một action:
 - {"action":"update","title":"...","duration":45}: cập nhật tiêu đề/thời lượng (1–300 phút).
-- {"action":"publish"} hoặc {"action":"unpublish"}: thay đổi trạng thái công khai.
+- {"action":"publish"} hoặc {"action":"unpublish"}: thay đổi trạng thái công khai; unpublish bị từ chối nếu còn attempt đang in_progress.
 - Chỉ hỗ trợ quiz schema v2 do chính giáo viên sở hữu. GET /getTeacherQuiz trả nội dung và đáp án cho đúng giáo viên sở hữu; POST /updateTeacherQuiz thay câu hỏi/answer key trong transaction.
 - Chỉ cho sửa nội dung khi chưa có attempt hoặc submission; khi học sinh đầu tiên bắt đầu, nội dung bị khóa để bảo toàn lịch sử. Thời lượng cũng bị khóa sau attempt đầu tiên.
 - Không hỗ trợ xóa đề; giữ lại lịch sử. Đề cũ schema v1 phải được migration trước khi dùng API này.
