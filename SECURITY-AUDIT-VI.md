@@ -31,6 +31,7 @@ Nhánh: `backend/firebase-functions-foundation`
 - Câu hỏi công khai được tách khỏi answer key; học sinh không nhận answer key trước khi nộp.
 - Chấm điểm và đồng hồ làm bài do máy chủ quyết định; dữ liệu điểm/thời gian từ client không được tin cậy.
 - CORS allowlist giới hạn origin trình duyệt vào GitHub Pages của repo và localhost phục vụ phát triển. CORS không thay thế xác thực; request không có Origin vẫn phải qua kiểm tra token ở các API được bảo vệ.
+- Frontend đã tích hợp Firebase App Check compat SDK, khởi tạo reCAPTCHA Enterprise khi có site key trong meta `firebase-app-check-site-key`, tự làm mới token và gửi `X-Firebase-AppCheck` cho cả API thông thường lẫn API cấp tài khoản. Meta hiện để trống vì site key phải được tạo/đăng ký bởi chủ dự án.
 
 ### CI
 
@@ -40,8 +41,8 @@ Workflow thành công trên commit trước thay đổi regression test:
 
 ## Rủi ro và việc còn phải xử lý
 
-1. **App Check chưa bật:** `ENFORCE_APP_CHECK` mặc định không bật. Cần chủ dự án cấu hình App Check provider/site key cho frontend, gửi token hợp lệ và smoke-test trước khi bật enforce.
-2. **Rate limit chưa phải chống lạm dụng toàn diện:** giới hạn hiện theo UID và endpoint trong cửa sổ phút; không phải IP/global limit. Cần giám sát, xác định ngưỡng vận hành và đánh giá chi phí Firestore.
+1. **App Check chưa enforce:** frontend đã sẵn sàng gửi token nhưng meta site key còn trống và `ENFORCE_APP_CHECK` mặc định không bật. Chủ dự án cần tạo/đăng ký reCAPTCHA Enterprise Web key cho domain GitHub Pages, điền site key vào meta `firebase-app-check-site-key`, kiểm tra App Check metrics, rồi mới bật `ENFORCE_APP_CHECK=true` cho Functions sau smoke-test.
+2. **Rate limit chưa phải chống lạm dụng toàn diện:** giới hạn hiện theo UID và endpoint trong cửa sổ phút; integration test mới kiểm tra ngưỡng 8 request/phút của endpoint bắt đầu bài thi. Đây không phải IP/global limit. Cần giám sát, xác định ngưỡng vận hành và đánh giá chi phí Firestore.
 3. **TTL chưa được xác minh:** document rate-limit có `expiresAt`, nhưng chưa xác minh TTL policy trong Firebase Console. Cần chủ dự án kiểm tra trước khi vận hành lâu dài.
 4. **Backend chưa triển khai:** chưa có kiểm thử end-to-end trên endpoint production/staging.
 5. **Dữ liệu legacy chưa migration:** công cụ chỉ dry-run mặc định; chưa đọc/ghi dữ liệu Firebase thật. Cần dry-run, sao lưu và phê duyệt của chủ dự án.
@@ -57,8 +58,10 @@ Workflow thành công trên commit trước thay đổi regression test:
 - [x] Xác minh các API được bảo vệ bằng ID token, trạng thái tài khoản và role.
 - [x] Xác minh các endpoint nhạy cảm có rate limit và App Check hook.
 - [x] Thêm regression test giới hạn truy cập Firestore từ browser.
-- [ ] CI chạy thành công trên commit mới có regression test.
-- [ ] Cấu hình và smoke-test App Check trên môi trường thử nghiệm.
+- [x] Bổ sung integration test rate limit theo endpoint trong Functions Emulator.
+- [x] Thêm frontend App Check SDK adapter, token header và regression test.
+- [ ] CI chạy thành công trên commit mới có các kiểm thử bảo mật.
+- [ ] Chủ dự án cấu hình site key và smoke-test App Check trên môi trường thử nghiệm.
 - [ ] Chốt TTL/rate-limit/monitoring với chủ dự án.
 - [ ] Hoàn thành kiểm thử bảo mật end-to-end trước khi bật feature flags.
 
