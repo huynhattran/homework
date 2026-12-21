@@ -164,6 +164,26 @@ async function main() {
   });
   assert.equal(editedBeforeAttempt.status, 200, JSON.stringify(editedBeforeAttempt.data));
 
+  const managedMetadata = await requestApi("manageTeacherQuiz", teacher.token, {
+    method: "POST",
+    body: { quizId, action: "update", title: "Managed Metadata Quiz", duration: 6 }
+  });
+  assert.equal(managedMetadata.status, 200, JSON.stringify(managedMetadata.data));
+  assert.equal(managedMetadata.data.title, "Managed Metadata Quiz");
+  assert.equal(managedMetadata.data.duration, 6);
+
+  const wrongOwnerManage = await requestApi("manageTeacherQuiz", otherTeacher.token, {
+    method: "POST",
+    body: { quizId, action: "publish" }
+  });
+  assert.equal(wrongOwnerManage.status, 404);
+
+  const invalidManageAction = await requestApi("manageTeacherQuiz", teacher.token, {
+    method: "POST",
+    body: { quizId, action: "delete" }
+  });
+  assert.equal(invalidManageAction.status, 400);
+
   const studentList = await requestApi("studentQuizzes", student.token);
   assert.equal(studentList.status, 200);
   assert.equal(studentList.data.quizzes.some(item => item.id === quizId), true);
@@ -236,6 +256,16 @@ async function main() {
     query: { quizId }
   });
   assert.equal(hiddenQuiz.status, 404);
+
+  const republishedQuiz = await requestApi("manageTeacherQuiz", teacher.token, {
+    method: "POST", body: { quizId, action: "publish" }
+  });
+  assert.equal(republishedQuiz.status, 200);
+  assert.equal(republishedQuiz.data.published, true);
+  const visibleAgain = await requestApi("getStudentQuiz", student.token, {
+    query: { quizId }
+  });
+  assert.equal(visibleAgain.status, 200);
 
   const concurrentQuizResult = await requestApi("createTeacherQuiz", teacher.token, {
     method: "POST", body: { ...quizPayload, title: "Concurrent Submission Quiz" }
