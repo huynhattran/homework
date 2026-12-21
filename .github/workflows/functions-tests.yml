@@ -53,3 +53,7 @@ jobs:
         run: npm run test:functions --prefix functions
       - name: Check inline frontend JavaScript syntax
         run: node scripts/check-inline-js.mjs
+      - name: Install Chromium for browser smoke tests
+        run: npm exec --prefix functions -- playwright install --with-deps chromium
+      - name: Run browser smoke tests
+        run: npm run test:browser --prefix functions
