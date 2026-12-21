@@ -2157,6 +2157,29 @@
             throw new Error('Chức năng xóa đề từ trình duyệt đã bị khóa để bảo vệ lịch sử bài làm.');
         }
 
+        async function getTeacherStudentsFromFirestore() {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('users')
+                .where('role', '==', 'student')
+                .where('status', '==', 'active')
+                .where('teacherUid', '==', authUser.uid)
+                .where('createdBy', '==', authUser.uid)
+                .get();
+            return snapshot.docs.map(doc => {
+                const profile = doc.data() || {};
+                return {
+                    uid: doc.id,
+                    username: String(profile.username || ''),
+                    name: String(profile.name || profile.username || ''),
+                    classId: profile.classId || null,
+                    createdBy: authUser.uid
+                };
+            });
+        }
+
         async function getTeacherClassesFromFirestore() {
             const authUser = firebaseAuth.currentUser;
             if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
@@ -2241,13 +2264,17 @@
             }
 
             if (USE_SPARK_CLIENT_CLASS_FLOW) {
-                state.categories = await getTeacherClassesFromFirestore();
-                state.users = [];
+                const [classRows, studentRows] = await Promise.all([
+                    getTeacherClassesFromFirestore(),
+                    getTeacherStudentsFromFirestore()
+                ]);
+                state.categories = classRows;
+                state.users = studentRows;
                 state.quizzes = [];
                 state.submissions = [];
                 state.classMaterials = [];
                 saveCategories(); saveUsers(); saveQuizzes(); saveSubmissions(); saveClassMaterials();
-                showToast('Đã tải danh sách lớp từ Firebase Spark. Các mục học sinh, đề và bài nộp đang được chuyển đổi.', 'info');
+                showToast('Đã tải danh sách lớp và hồ sơ học sinh được phân công từ Firebase Spark. Đề và bài nộp đang được chuyển đổi.', 'info');
                 return;
             }
 
