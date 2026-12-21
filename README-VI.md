@@ -27,13 +27,14 @@ Các Cloud Functions nền tảng đã được viết và có unit tests:
 - Cấp tài khoản giáo viên/học sinh với xác thực token, vai trò và quyền sở hữu lớp.
 - Quản lý lớp, chuyển học sinh giữa các lớp do cùng giáo viên sở hữu.
 - Liệt kê học sinh có cursor phân trang.
-- Tạo đề với câu hỏi công khai tách khỏi answer key riêng.
+- Tạo, xem và sửa đề schema v2; chỉ sửa nội dung trước attempt/submission, đáp án luôn nằm trong answer key riêng.
+- Publish/unpublish đề; không cho ẩn khi còn attempt đang làm và không cho xóa đề để giữ lịch sử.
 - Liệt kê metadata đề/kết quả của giáo viên; API học sinh chỉ liệt kê đề đã xuất bản trong lớp được gán và kết quả của chính học sinh.
 - Phân phối câu hỏi cho đúng học sinh/lớp, tạo phiên thi bằng đồng hồ máy chủ và chấm điểm ở backend; kết quả có nhãn phân biệt dữ liệu legacy với điểm đã xác minh bởi server.
 - Công cụ migration quiz legacy chạy dry-run mặc định, backup bản gốc và tách câu hỏi công khai khỏi answer key; chưa chạy trên Firebase thật.
-- Firestore composite indexes và Emulator tests xác nhận Rules hiện tại vẫn deny-by-default.
+- Firestore composite indexes, Rules Emulator tests và Functions/Auth/Firestore Emulator integration tests cho ownership, server grading, attempt lifecycle, concurrent submissions và password change.
 
-Backend **chưa được deploy**. Các frontend transport adapters mới chỉ là lớp gọi API, chưa nối đầy đủ vào màn hình; feature flags migration vẫn tắt. Giao diện cũ vẫn còn các luồng Firestore trực tiếp và schema quiz legacy.
+Backend **chưa được deploy**. Frontend đã nối các màn hình dữ liệu giáo viên/học sinh, quản lý lớp, chuyển học sinh, editor, tạo/sửa đề trước attempt, công khai/ẩn đề, attempt và nộp bài qua API adapters. Các feature flags vẫn tắt cho tới khi Functions deploy, migration được duyệt và smoke-test. Truy cập Firestore trực tiếp vào collection đặc quyền và xác thực localStorage đã bị loại bỏ.
 
 ## Kiểm thử
 
@@ -44,6 +45,7 @@ npm install --prefix functions
 npm test --prefix functions
 node scripts/check-inline-js.mjs
 npm run test:rules --prefix functions
+npm run test:functions --prefix functions
 ```
 
 GitHub Actions tự chạy unit tests và kiểm tra cú pháp JavaScript frontend khi các file liên quan thay đổi.
@@ -51,11 +53,12 @@ GitHub Actions tự chạy unit tests và kiểm tra cú pháp JavaScript fronte
 ## Các chốt bắt buộc trước production
 
 - Hoàn thiện migration dữ liệu quiz/submission cũ; không để học sinh đọc được answer key hoặc dữ liệu đề legacy có đáp án nhúng.
-- Nối toàn bộ màn hình frontend vào backend; loại bỏ các thao tác đặc quyền trực tiếp từ trình duyệt.
-- Mở rộng Firebase Emulator integration tests cho Cloud Functions authorization, ma trận Admin/Teacher/Student và truy cập chéo lớp. Rules Emulator hiện tại chỉ kiểm tra chính sách deny-by-default.
-- Hoàn thiện API kết quả, chính sách thi lại/công bố đáp án, và khóa sửa đề khi đã có lượt thi.
-- Bổ sung App Check, rate limiting, logging an toàn và quy trình backup/restore.
+- Deploy Functions và bật feature flags sau khi smoke-test; hiện chưa bật để tránh giao diện gọi endpoint chưa tồn tại.
+- CI đã có Functions Emulator integration tests cho các luồng cốt lõi; vẫn cần kiểm thử thêm ma trận đầy đủ và smoke-test trên project thử nghiệm.
+- Chính sách hiện tại: mỗi học sinh một attempt/đề, không thi lại; đáp án/review chỉ trả sau nộp; khóa nội dung/thời lượng khi đã có attempt.
+- Rate limiting đã có; cấu hình App Check provider ở frontend trước khi bật ENFORCE_APP_CHECK. Hoàn thiện backup/restore và monitoring.
 - Xác minh Firestore region và cấu hình đúng Functions region.
+- Tài liệu/đính kèm lớp hiện vẫn lưu cục bộ, chưa có Storage API; không coi đây là tính năng đồng bộ cloud.
 - Chỉ sau khi các kiểm thử đạt mới thiết kế/triển khai Firestore Rules tối thiểu và thực hiện smoke test trên dữ liệu thử nghiệm.
 
 Không nới Firestore Rules thành public read/write. Không commit service-account JSON, token, mật khẩu hoặc secrets.
