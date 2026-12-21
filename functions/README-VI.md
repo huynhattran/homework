@@ -43,11 +43,11 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - `POST /createTeacherQuiz`: giáo viên đã xác thực gửi `title`, `categoryId`, `duration` và mảng `questions`. Backend xác minh lớp thuộc giáo viên, kiểm tra 1–100 câu, bốn lựa chọn A–D và đáp án hợp lệ.
 - Metadata đề thi lưu tại `quizzes/{quizId}`; câu hỏi công khai lưu tại `quizzes/{quizId}/questions/{questionId}`; đáp án và giải thích lưu riêng tại `answer_keys/{quizId}/items/{questionId}`.
 - `GET /getStudentQuiz?quizId=...`: chỉ học sinh đang hoạt động thuộc đúng lớp và giáo viên của đề mới đọc được câu hỏi. Response không chứa đáp án hoặc giải thích.
-- `POST /startStudentQuiz` với `{ "quizId": "..." }`: tạo phiên làm bài riêng, lưu UID học sinh, đề, lớp, thời điểm bắt đầu và hạn nộp bằng đồng hồ máy chủ. Thời lượng lấy từ metadata đề thi.
+- `POST /startStudentQuiz` với `{ "quizId": "..." }`: tạo phiên làm bài theo khóa duy nhất của cặp đề–học sinh, lưu UID học sinh, đề, lớp, thời điểm bắt đầu và hạn nộp bằng đồng hồ máy chủ. Gọi start lần nữa khi phiên còn hiệu lực sẽ trả lại cùng phiên để tiếp tục; không thể tạo phiên thứ hai cho cùng đề. Thời lượng lấy từ metadata đề thi.
 - `POST /submitStudentQuiz`: nhận `quizId`, `attemptId` và `answers`. Backend tự đọc answer key, tính điểm theo thang 10 và ghi kết quả. Điểm và thời gian do trình duyệt gửi lên không được sử dụng. Mỗi câu trả lời phải là chuỗi rỗng hoặc A–D; câu hỏi lạ và kiểu dữ liệu không hợp lệ bị từ chối. Phiên hết hạn hoặc đã nộp bị từ chối; transaction nguyên tử đánh dấu phiên đã nộp để chặn nộp trùng.
 - Kết quả trả về sau khi nộp có thông tin đúng/sai từng câu; answer key không được trả trước khi nộp.
 
-**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; hiện mỗi lần gọi start tạo một phiên mới nên chưa có chính sách giới hạn tổng số lần thi; chưa có rate limiting/App Check hoặc Emulator integration tests. Backend đã xác thực thời lượng theo phiên và chặn nộp trùng cho cùng một phiên, nhưng chưa giới hạn số phiên mà học sinh có thể tạo. Cần chốt chính sách số lần làm trước khi mở cho người dùng. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
+**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; mỗi học sinh chỉ có một phiên cho mỗi đề (không hỗ trợ thi lại trong phiên bản này); chưa có rate limiting/App Check hoặc Emulator integration tests. Backend đã xác thực thời lượng theo phiên và chặn nộp trùng cho cùng một phiên, nhưng chưa giới hạn số phiên mà học sinh có thể tạo. Cần chốt chính sách số lần làm trước khi mở cho người dùng. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
 
 ## API danh sách học sinh (mới, chưa nối frontend)
 
