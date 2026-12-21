@@ -1104,7 +1104,7 @@ export const studentSubmissions = onRequest(async (req, res) => {
         totalQuestions: Number(data.totalQuestions || 0),
         timeTakenSec: Number(data.timeTakenSec || 0),
         gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
-        verifiedByServer: data.gradingVersion === 1 && data.timeTakenSource === "server-attempt-clock",
+        verifiedByServer: isServerVerifiedSubmission(data),
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
