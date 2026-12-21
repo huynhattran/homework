@@ -2264,6 +2264,98 @@
             return { quiz: { ...quiz, id: quizSnap.id }, questions, answerKeys, practiceOnly: true };
         }
 
+        // Spark-only submissions are practice records: the browser computes the score.
+        // They are never authoritative exam results and cannot be edited after creation.
+        async function getStudentSubmissionsFromFirestore(profile = state.currentUser) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'student' || !profile?.uid ||
+                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên học sinh chưa được xác thực.');
+            }
+            const snapshot = await firestoreDb.collection('submissions')
+                .where('studentUid', '==', authUser.uid)
+                .where('categoryId', '==', profile.classId || '')
+                .get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        async function getTeacherSubmissionsFromFirestore(classId) {
+            const authUser = firebaseAuth.currentUser;
+            if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const ownedClass = (state.categories || []).find(item =>
+                item.id === classId && item.ownerUid === authUser.uid);
+            if (!ownedClass) throw new Error('Không tìm thấy lớp thuộc giáo viên hiện tại.');
+            const snapshot = await firestoreDb.collection('submissions')
+                .where('teacherUid', '==', authUser.uid)
+                .where('categoryId', '==', classId)
+                .get();
+            return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        }
+
+        async function submitPracticeSubmissionToFirestore({ quiz, questions, answerKeys, userAnswers, timeTakenSec = 0 }) {
+            const authUser = firebaseAuth.currentUser;
+            const profile = state.currentUser;
+            if (!authUser || state.role !== 'student' || profile?.uid !== authUser.uid) {
+                throw new Error('Chỉ học sinh đang đăng nhập mới có thể nộp bài luyện tập.');
+            }
+            if (!quiz || quiz.published !== true || quiz.schemaVersion !== 2 ||
+                quiz.categoryId !== profile.classId || quiz.teacherUid !== profile.teacherUid) {
+                throw new Error('Đề không thuộc lớp được phân công hoặc chưa xuất bản.');
+            }
+            if (!Array.isArray(questions) || !questions.length || questions.length > 100 ||
+                !answerKeys || typeof answerKeys !== 'object' || !userAnswers || typeof userAnswers !== 'object') {
+                throw new Error('Dữ liệu bài luyện tập không hợp lệ.');
+            }
+            let correctCount = 0;
+            const normalizedAnswers = {};
+            const review = [];
+            const questionsSnapshot = [];
+            for (const question of questions) {
+                if (['answer', 'correctAnswer', 'explanation'].some(key =>
+                    Object.prototype.hasOwnProperty.call(question, key))) {
+                    throw new Error('Câu hỏi chứa dữ liệu đáp án; đã dừng nộp bài.');
+                }
+                const key = answerKeys[question.id];
+                if (!key || !['A', 'B', 'C', 'D'].includes(key.answer)) {
+                    throw new Error('Thiếu đáp án luyện tập cho một hoặc nhiều câu.');
+                }
+                const selected = ['A', 'B', 'C', 'D'].includes(userAnswers[question.id])
+                    ? userAnswers[question.id] : '';
+                const correct = selected !== '' && selected === key.answer;
+                if (correct) correctCount++;
+                normalizedAnswers[question.id] = selected;
+                review.push({
+                    questionId: question.id, selected, correct,
+                    correctAnswer: key.answer, explanation: String(key.explanation || '')
+                });
+                questionsSnapshot.push({
+                    id: question.id, text: String(question.text || question.question || ''),
+                    options: question.options || {}, image: question.image || null,
+                    order: Number(question.order || 0)
+                });
+            }
+            const totalQuestions = questions.length;
+            const score = Math.round((correctCount / totalQuestions) * 1000) / 1000 * 10;
+            const submissionRef = firestoreDb.collection('submissions').doc();
+            const submission = {
+                id: submissionRef.id, quizId: quiz.id, quizTitle: String(quiz.title || ''),
+                categoryId: quiz.categoryId, teacherUid: quiz.teacherUid,
+                studentUid: authUser.uid,
+                username: String(profile.username || ''),
+                studentName: String(profile.name || profile.fullName || ''),
+                score, correctCount, wrongCount: totalQuestions - correctCount,
+                totalQuestions, timeTakenSec: Math.max(0, Math.min(86400, Number(timeTakenSec) || 0)),
+                timeTakenSource: 'client-practice-estimate',
+                userAnswers: normalizedAnswers, questionsSnapshot, review,
+                submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                gradingVersion: 1, practiceOnly: true
+            };
+            await submissionRef.set(submission);
+            return submission;
+        }
+
         async function deleteTeacherQuizFromCloud(quizId) {
             throw new Error('Chức năng xóa đề từ trình duyệt đã bị khóa để bảo vệ lịch sử bài làm.');
         }
