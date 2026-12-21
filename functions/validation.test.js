@@ -251,7 +251,7 @@ test("class materials endpoints are exported", async () => {
   assert.equal(typeof mod.studentMaterials, "function");
 });
 
-import { normalizeRateLimitEndpoint, getEndpointRateLimit } from "./index.js";
+import { normalizeRateLimitEndpoint, getEndpointRateLimit, isAppCheckEnforced } from "./index.js";
 
 test("normalizes Cloud Run endpoint names before rate-limit lookup", () => {
   assert.equal(normalizeRateLimitEndpoint("createManagedUser"), "createmanageduser");
@@ -265,4 +265,12 @@ test("applies stricter per-endpoint rate limits after normalization", () => {
   assert.equal(getEndpointRateLimit("submitStudentQuiz"), 8);
   assert.equal(getEndpointRateLimit("changeOwnPassword"), 5);
   assert.equal(getEndpointRateLimit("teacherClasses"), 90);
+});
+
+test("App Check enforcement is enabled only by the explicit true setting", () => {
+  assert.equal(isAppCheckEnforced("true"), true);
+  assert.equal(isAppCheckEnforced("TRUE"), false);
+  assert.equal(isAppCheckEnforced("1"), false);
+  assert.equal(isAppCheckEnforced("false"), false);
+  assert.equal(isAppCheckEnforced(undefined), false);
 });
