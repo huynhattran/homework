@@ -20,7 +20,8 @@ new vm.Script(source, { filename: "index.html:inline-application" });
 process.stdout.write("Inline application JavaScript syntax: OK\n");
 
 const requiredPublicModeFragments = [
-  "const SPARK_ONLY_PUBLIC_MODE = true;",
+  "const SPARK_ONLY_PUBLIC_MODE = !SPARK_EMULATOR_TEST_MODE;",
+  "const SPARK_EMULATOR_TEST_MODE = ['localhost', '127.0.0.1'].includes(window.location.hostname)",
   "if (SPARK_ONLY_PUBLIC_MODE) {",
   "await firebaseAuth.signOut()",
   "state.currentView = 'auth_gate';",
