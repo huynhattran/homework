@@ -138,6 +138,11 @@ async function main() {
   assert.equal(teacherDetail.status, 200);
   assert.equal(teacherDetail.data.quiz.questions[0].answer, "B");
 
+  const editedBeforeAttempt = await requestApi("updateTeacherQuiz", teacher.token, {
+    method: "POST", body: { ...quizPayload, quizId, title: "Integration Quiz Updated" }
+  });
+  assert.equal(editedBeforeAttempt.status, 200, JSON.stringify(editedBeforeAttempt.data));
+
   const studentList = await requestApi("studentQuizzes", student.token);
   assert.equal(studentList.status, 200);
   assert.equal(studentList.data.quizzes.some(item => item.id === quizId), true);
@@ -225,7 +230,7 @@ async function main() {
     method: "POST", body: { confirmed: true }
   });
   assert.equal(passwordStatus.status, 200);
-  const updatedProfile = await db.collection("users").doc(createManaged.data.uid).get();
+  const updatedProfile = await db.collection("users").doc(createManaged.data.user.uid).get();
   assert.equal(updatedProfile.data().mustChangePassword, false);
 
   console.log("Functions integration checks passed: ownership, student isolation, server grading, attempt lifecycle, migration-safe editing, and password change.");
