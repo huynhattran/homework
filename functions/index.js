@@ -85,7 +85,7 @@ async function enforceRequestProtection(req, uid, endpointName) {
     await getAppCheck().verifyToken(appCheckToken);
   }
 
-  // Cloud Run service names may be normalized to lowercase.
+  // Prefer the explicit exported function name so emulator and deployed buckets match.
   const endpoint = normalizeRateLimitEndpoint(endpointName || process.env.K_SERVICE || req.get("host") || req.path || "api");
   const windowKey = Math.floor(Date.now() / 60000);
   const maximum = getEndpointRateLimit(endpoint);
