@@ -455,13 +455,10 @@
 
     <!-- MAIN APPLICATION JAVASCRIPT -->
     <script>
-        // Emulator-only switch is restricted to localhost; production always uses the real project config.
-        const SPARK_EMULATOR_TEST_MODE = ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
-            new URLSearchParams(window.location.search).get('sparkEmulator') === '1';
         const firebaseConfig = {
             apiKey: "AIzaSyCerOltVWi-xy3YKsF2xh8aTP0G38bN1gg",
             authDomain: "eduquiz-bef6d.firebaseapp.com",
-            projectId: SPARK_EMULATOR_TEST_MODE ? "demo-eduquiz-spark-browser" : "eduquiz-bef6d",
+            projectId: "eduquiz-bef6d",
             storageBucket: "eduquiz-bef6d.firebasestorage.app",
             messagingSenderId: "444512611127",
             appId: "1:444512611127:web:59c094c1278f88fe08c8b2"
@@ -480,10 +477,6 @@
         }
         const firebaseAuth = firebase.auth();
         const firestoreDb = firebase.firestore();
-        if (SPARK_EMULATOR_TEST_MODE) {
-            firebaseAuth.useEmulator('http://127.0.0.1:9099');
-            firestoreDb.useEmulator('127.0.0.1', 8080);
-        }
         // ================= 1. INITIAL DEFAULT DATA =================
         // Không tạo sẵn lớp mẫu; giáo viên tự tạo lớp theo nhu cầu.
         const DEFAULT_CATEGORIES = [];
@@ -1605,7 +1598,7 @@
         // The endpoint URL is derived from Firebase config; region must match functions/index.js.
         const FIREBASE_FUNCTIONS_REGION = 'us-central1';
         // Public GitHub Pages release stays in a safe holding screen until a trusted backend exists.
-        const SPARK_ONLY_PUBLIC_MODE = !SPARK_EMULATOR_TEST_MODE;
+        const SPARK_ONLY_PUBLIC_MODE = true;
         const USE_SERVER_ACCOUNT_PROVISIONING = false;
 
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
