@@ -911,6 +911,10 @@ export const submitStudentQuiz = onRequest(async (req, res) => {
   }
 });
 
+export function isServerVerifiedSubmission(data) {
+  return data?.gradingVersion === 1 && data?.timeTakenSource === "server-attempt-clock";
+}
+
 // Lists only submissions belonging to quizzes owned by the signed-in teacher.
 export const teacherSubmissions = onRequest(async (req, res) => {
   if (cors(req, res)) return;
@@ -990,7 +994,7 @@ export const teacherSubmissions = onRequest(async (req, res) => {
         totalQuestions: Number(data.totalQuestions || 0),
         timeTakenSec: Number(data.timeTakenSec || 0),
         gradingVersion: Number.isInteger(data.gradingVersion) ? data.gradingVersion : 0,
-        verifiedByServer: data.gradingVersion === 1 && data.timeTakenSource === "server-attempt-clock",
+        verifiedByServer: isServerVerifiedSubmission(data),
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
         review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
           questionId: typeof item?.questionId === "string" ? item.questionId : "",
