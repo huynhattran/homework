@@ -67,4 +67,4 @@ Frontend đã bỏ các đường ghi/đọc Firestore đặc quyền từ clien
 - USE_SERVER_DATA_FLOW, USE_SERVER_QUIZ_FLOW và USE_SERVER_ACCOUNT_PROVISIONING vẫn tắt vì Functions chưa deploy và dữ liệu hiện tại chưa được migration/kiểm thử trên project thật. Không bật cờ trước khi hoàn thành deploy + smoke test.
 - API có rate limiting. App Check đã có chế độ enforce tùy chọn qua ENFORCE_APP_CHECK=true, nhưng chưa bật vì cần cấu hình App Check provider trong frontend.
 
-- Đã bổ sung luồng đổi mật khẩu Firebase: reauthenticateWithCredential, updatePassword và xác nhận hoàn tất qua Functions; tài khoản mới có cờ yêu cầu đổi mật khẩu lần đầu.
+- Đã bổ sung luồng đổi mật khẩu Firebase: reauthenticateWithCredential và cập nhật mật khẩu qua Functions sau khi xác minh auth_time gần đây; tài khoản mới có cờ yêu cầu đổi mật khẩu lần đầu.
