@@ -4024,10 +4024,12 @@
                                     : `<span class="text-xs text-slate-400">Chưa xếp lớp</span>`}
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <select onchange="moveManagedStudent('${u.username}', this.value)" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white max-w-[180px]">
-                                    <option value="">Chuyển lớp...</option>
-                                    ${ownedClasses.map(c => `<option value="${c.id}" ${u.classId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-                                </select>
+                                ${USE_SERVER_DATA_FLOW ? `
+                                    <select onchange="moveManagedStudent('${u.username}', this.value)" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white max-w-[180px]">
+                                        <option value="">Chuyển lớp...</option>
+                                        ${ownedClasses.map(c => `<option value="${c.id}" ${u.classId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                                    </select>
+                                ` : '<span class="text-xs text-slate-400">Chỉ xem</span>'}
                             </td>
                         </tr>
                     `;
