@@ -111,7 +111,7 @@ async function runMigration({ apply, project }) {
         db.collection("quiz_attempts").where("quizId", "==", doc.id).limit(1).get(),
         db.collection("submissions").where("quizId", "==", doc.id).limit(1).get()
       ]);
-      const hasAttempts = !attempts.empty || !submissions.empty;
+      const hasAttempts = data.hasAttempts === true || !attempts.empty || !submissions.empty;
       const batch = db.batch();
       batch.create(backupRef, {
         kind: "legacy-quiz-before-schema-v2",
