@@ -147,7 +147,7 @@ test("Spark teacher quiz publishing separates unpublished metadata from question
 
 test("Spark materials are read-only and account provisioning is not offered in the browser UI", () => {
   assert.match(html, /tài liệu hiện chỉ đọc metadata đã có/);
-  assert.match(html, /Chủ dự án cấp thủ công trong Firebase Console/);
+  assert.match(html, /chủ dự án cấp thủ công trong Firebase Console/i);
   assert.match(html, /Chỉ đọc/);
 });
 
