@@ -43,6 +43,6 @@ test("teacher listing transports include submissions without enabling the migrat
 
 test("browser code cannot provision Firebase users or write protected collections directly", () => {
   assert.doesNotMatch(html, /createUserWithEmailAndPassword/);
-  assert.doesNotMatch(html, /firestoreDb\\.collection\\(['"](?:categories|quizzes|submissions|answer_keys|usernames)['"]\\)[\\s\\S]{0,300}\\.(?:set|update|delete)\\(/);
-  assert.doesNotMatch(html, /firestoreDb\\.collection\\(['"]submissions['"]\\)/);
+  assert.doesNotMatch(html, /firestoreDb\.collection\(['"](?:categories|quizzes|submissions|answer_keys|usernames)['"]\)[\s\S]{0,300}\.(?:set|update|delete)\(/);
+  assert.doesNotMatch(html, /firestoreDb\.collection\(['"]submissions['"]\)/);
 });
