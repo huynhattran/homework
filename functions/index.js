@@ -772,8 +772,14 @@ export const manageTeacherQuiz = onRequest(async (req, res) => {
       if (quizSnap.data()?.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
 
       if (validated.action === "update") {
-        if (quizSnap.data()?.hasAttempts === true && validated.duration !== quizSnap.data()?.duration) {
-          throw new Error("QUIZ_HAS_ATTEMPTS");
+        if (validated.duration !== quizSnap.data()?.duration) {
+          const [attempts, submissions] = await Promise.all([
+            tx.get(db.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
+            tx.get(db.collection("submissions").where("quizId", "==", quizId).limit(1))
+          ]);
+          if (quizSnap.data()?.hasAttempts === true || !attempts.empty || !submissions.empty) {
+            throw new Error("QUIZ_HAS_ATTEMPTS");
+          }
         }
         tx.update(quizRef, {
           title: validated.title,
