@@ -91,6 +91,28 @@ async function main() {
   assert.equal(studentClass.status, 200);
   assert.equal(studentClass.data.class.id, "class-it");
 
+  const createdMaterial = await requestApi("teacherMaterials", teacher.token, {
+    method: "POST",
+    body: { action: "create", classId: "class-it", title: "Read chapter 1", description: "Write a short summary.", dueDate: "2026-12-31" }
+  });
+  assert.equal(createdMaterial.status, 201, JSON.stringify(createdMaterial.data));
+  const teacherMaterials = await requestApi("teacherMaterials", teacher.token, {
+    query: { classId: "class-it" }
+  });
+  assert.equal(teacherMaterials.status, 200);
+  assert.equal(teacherMaterials.data.materials[0].title, "Read chapter 1");
+  const studentMaterials = await requestApi("studentMaterials", student.token);
+  assert.equal(studentMaterials.status, 200);
+  assert.equal(studentMaterials.data.materials[0].id, createdMaterial.data.material.id);
+  const otherTeacherMaterials = await requestApi("teacherMaterials", otherTeacher.token, {
+    method: "POST", body: { action: "delete", id: createdMaterial.data.material.id }
+  });
+  assert.equal(otherTeacherMaterials.status, 404);
+  const cannotDeleteClass = await requestApi("teacherClasses", teacher.token, {
+    method: "POST", body: { action: "delete", id: "class-it" }
+  });
+  assert.equal(cannotDeleteClass.status, 409);
+
   const createManaged = await requestApi("createManagedUser", teacher.token, {
     method: "POST",
     body: { username: "managed-it", name: "Managed Student", password: PASSWORD, role: "student", classId: "class-it" }
