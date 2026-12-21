@@ -54,3 +54,25 @@ Workflow trong PR này chỉ đóng gói `index.html` ở thư mục gốc. Nó 
 ## API danh sách kết quả (backend, chưa triển khai)
 
 Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo viên đăng nhập, xác minh quyền sở hữu đối với đề/lớp/học sinh trước khi lọc và chỉ trả kết quả thuộc giáo viên đó. Response gồm thông tin học sinh, điểm, thời gian và trạng thái đúng/sai từng câu; không trả answer key hoặc lời giải. API hỗ trợ cursor phân trang. Truy vấn nhiều bộ lọc có thể cần composite index Firestore. Chưa deploy, chưa nối giao diện và cần Emulator tests cho truy cập chéo trước production.
+
+## Cập nhật công việc backend và kiểm thử
+
+- Đã bổ sung API teacher: quản lý lớp, chuyển học sinh, danh sách học sinh, danh sách đề, danh sách kết quả.
+- Đã bổ sung API student: danh sách đề đã xuất bản trong đúng lớp và danh sách kết quả chỉ thuộc học sinh đang đăng nhập.
+- Đã bổ sung API tạo đề, phân phối câu hỏi không có đáp án, quản lý attempt phía server và chấm điểm phía server.
+- API kết quả phân biệt kết quả cũ do client chấm với kết quả đã xác minh bởi backend qua `verifiedByServer`.
+- Đã thêm công cụ migration quiz cũ chạy dry-run mặc định; chỉ chuyển các đề có metadata/chủ sở hữu/đáp án đầy đủ, backup trước khi thay đổi và tách answer key khỏi document đề. Chưa chạy trên dữ liệu thật.
+- Đã thêm Firestore composite indexes cho truy vấn teacher/student.
+- Đã thêm Firestore Rules Emulator tests. Kết quả xác nhận Rules hiện tại chỉ cho đọc hồ sơ của chính mình và từ chối truy cập trực tiếp các collection đặc quyền.
+- Đã sửa phân trang roster để không bỏ sót học sinh; chuẩn hóa review trả về từ API kết quả.
+- Frontend đã có thêm transport adapters, nhưng các màn hình vẫn chưa được chuyển hoàn chỉnh sang API. Cờ migration tiếp tục tắt.
+
+## Các điểm chặn còn lại trước production
+
+1. Chuyển toàn bộ màn hình giáo viên/học sinh sang API mới; loại bỏ truy cập Firestore trực tiếp và luồng chấm điểm client.
+2. Bổ sung API chỉnh sửa/xóa đề với quy tắc an toàn khi đã có attempt/submission; hoàn thiện chính sách thi lại và công bố đáp án.
+3. Viết Emulator integration tests cho Functions authorization, truy cập chéo lớp, tạo tài khoản, concurrency của attempt và kết quả.
+4. Triển khai App Check và rate limiting; cấu hình/kiểm tra trên môi trường thử nghiệm.
+5. Chạy migration dry-run trên project thật, kiểm tra báo cáo và backup; chỉ chủ dự án được phép quyết định chạy apply.
+6. Xác minh Firestore region, thiết lập billing an toàn bởi chủ dự án/người lớn có trách nhiệm, deploy Functions và smoke-test.
+7. Chỉ sau đó mới bật GitHub Pages; PR #1 và PR #2 hiện vẫn draft và chưa merge.
