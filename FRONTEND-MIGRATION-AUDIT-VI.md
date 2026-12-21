@@ -7,12 +7,12 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 ## Kết quả đã xác minh
 
 1. **Đăng nhập học sinh và giáo viên** đang dùng Firebase Authentication với email nội bộ tạo từ username theo miền `@accounts.eduquiz.local`. Vì vậy miền email trong backend mới khớp với frontend hiện tại.
-2. **Admin tạo giáo viên** hiện vẫn tạo tài khoản bằng Firebase Auth ở trình duyệt thông qua Firebase app phụ tên `EduQuizAccountProvisioner`, sau đó ghi hồ sơ vào `users/{uid}`.
-3. **Giáo viên tạo học sinh** cũng đang dùng Firebase Auth app phụ và ghi trực tiếp hồ sơ vào Firestore. Hồ sơ học sinh hiện có `classId`, `teacherUid`, `createdBy`.
+2. **Admin tạo giáo viên** đã chuyển sang adapter `createManagedUser` gọi Cloud Functions. Không còn code tạo Firebase Auth user từ trình duyệt; feature flag vẫn tắt cho đến khi Functions deploy.
+3. **Giáo viên tạo học sinh** dùng cùng API `createManagedUser`; backend xác minh lớp thuộc giáo viên, lưu `classId`, `teacherUid`, `createdBy` và yêu cầu đổi mật khẩu lần đầu.
 4. Frontend xác định lớp thuộc giáo viên bằng `categories/{classId}.ownerUid`. Endpoint `createManagedUser` cũng kiểm tra `ownerUid`, nên điều kiện sở hữu lớp hiện thống nhất.
 5. Backend yêu cầu mật khẩu **8–128 ký tự**. Hai form frontend hiện đã đồng bộ kiểm tra tối thiểu 8 ký tự; ô mật khẩu học sinh cũng được đổi sang kiểu password.
 6. Form tự đăng ký học sinh hiện bị vô hiệu hóa và hiển thị thông báo liên hệ giáo viên. Không nên tự ý bật lại đăng ký công khai.
-7. Frontend hiện tải dữ liệu giáo viên bằng các truy vấn trực tiếp đến Firestore (`categories`, `users`, `quizzes`, `submissions`). Chuyển cấp tài khoản sang Functions **không tự giải quyết** các quyền đọc/ghi dữ liệu này.
+7. Frontend không còn truy cập trực tiếp các collection đặc quyền. Dashboard giáo viên/học sinh, quản lý lớp, roster, quiz, submissions và luồng chấm điểm có adapters gọi Functions; chỉ đọc trực tiếp hồ sơ `users/{uid}` của chính người đăng nhập. Các feature flag vẫn tắt vì backend chưa deploy.
 
 ## Trình tự tích hợp an toàn
 
@@ -20,14 +20,15 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 - [ ] Kiểm thử Functions bằng Firebase Emulator, gồm quyền Admin/Teacher, lớp không thuộc giáo viên, username trùng, và lỗi dở dang khi tạo Auth user.
 - [x] Đồng bộ chính sách mật khẩu tối thiểu 8 ký tự trên cả form Admin và form giáo viên.
 - [x] Thêm adapter gọi `createManagedUser` bằng Firebase ID token; không ghi token hoặc mật khẩu vào log. Adapter đang được khóa bằng feature flag mặc định tắt.
-- [ ] Bật adapter sau khi endpoint đã triển khai và kiểm thử trên môi trường thử nghiệm; sau đó mới xóa code tạo Auth bằng app phụ.
-- [x] Thêm transport adapters (chưa nối UI) cho quản lý lớp, chuyển học sinh, danh sách học sinh và danh sách đề; API teacher list hỗ trợ phân trang cursor.
+- [x] Xóa code tạo Auth bằng app phụ và các fallback xác thực localStorage; chỉ Firebase Auth là nguồn xác thực.
+- [ ] Bật các feature flag sau khi endpoint đã deploy, migration được duyệt và smoke-test trên project thử nghiệm.
+- [x] Nối transport adapters có điều kiện vào dashboard, quản lý lớp, roster, danh sách đề/kết quả, editor, tạo bài thi, attempt và nộp bài; các feature flag vẫn tắt.
 - [ ] Thiết kế và kiểm thử Firestore Rules riêng cho từng collection trước khi mở quyền đọc/ghi; không dùng quyền public.
 - [ ] Chuyển đáp án và chấm điểm nhạy cảm sang xử lý phía server trước khi coi hệ thống thi là sẵn sàng công khai.
 
 ## Những việc chưa được thực hiện
 
-- Đã sửa `index.html`: thêm adapter API cho hai luồng cấp tài khoản, quản lý lớp, chuyển học sinh, danh sách học sinh/đề và luồng thi; đồng bộ mức mật khẩu 8 ký tự và thêm kiểm tra cú pháp JS trong CI. Các feature flag vẫn tắt nên luồng đang dùng chưa bị thay đổi.
+- Đã sửa `index.html`: nối các luồng dữ liệu giáo viên/học sinh, quản lý lớp, chuyển học sinh, tạo/sửa đề trước attempt, công khai/ẩn đề, attempt server-clock, nộp bài và review sau chấm. Các feature flag vẫn tắt vì backend chưa deploy.
 - Đã gỡ username/password demo hard-code khỏi frontend và thêm regression test. Trang kiểm tra Firebase cũng đã được đồng bộ email nội bộ `@accounts.eduquiz.local`.
 - Chưa triển khai Cloud Functions, chưa thay đổi Firestore Rules hoặc dữ liệu Firebase. Backend hiện kiểm tra cả username reservation và hồ sơ `users` có username trùng.
 - Chưa bật GitHub Pages hoặc công bố website.
@@ -35,17 +36,17 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 
 ## Kết luận
 
-Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa nên bật trong production. Rủi ro lớn nhất hiện tại là frontend còn ghi/đọc Firestore trực tiếp trong khi Rules đang khóa mặc định, và backend mới chưa bao phủ các thao tác dữ liệu của ứng dụng.
+Frontend đã bỏ các đường ghi/đọc Firestore đặc quyền từ client và có nhánh API cho các màn hình chính. Chưa nên bật production vì Cloud Functions chưa deploy, feature flags còn tắt, migration chưa được chạy/duyệt và chưa có integration tests cho Functions authorization/concurrency.
 
 ## Cập nhật kiểm toán tích hợp
 
-- Đã bổ sung transport adapter cho danh sách kết quả giáo viên; adapter chưa nối UI và không bật feature flag.
+- Đã nối danh sách kết quả giáo viên vào nhánh server-backed data; feature flag vẫn tắt.
 - Đã bổ sung công cụ migration quiz cũ sang schema v2, có dry-run mặc định, backup trong Firestore, kiểm tra dữ liệu nghiêm ngặt và batch nguyên tử. Chưa chạy trên Firebase thật.
 - Đã bổ sung Firestore Rules Emulator tests cho quyền đọc hồ sơ cá nhân và deny toàn bộ collection đặc quyền/client writes. Đây là xác nhận Rules hiện tại vẫn khóa dữ liệu, không phải quy tắc production mới.
 - Đã bổ sung composite indexes cho truy vấn danh sách đề và submissions.
 - Đã sửa phân trang roster để không bỏ sót học sinh khi một trang có nhiều hơn giới hạn trả về.
 
-- Backend bổ sung API danh sách đề đã xuất bản trong đúng lớp học sinh và API kết quả cá nhân chỉ truy vấn UID đang đăng nhập. Frontend có adapter cho hai API này và adapter tạo đề giáo viên; chưa nối UI/không bật cờ.
+- Backend bổ sung API danh sách đề đã xuất bản và kết quả cá nhân; frontend đã nối các adapter tương ứng vào nhánh dữ liệu server, nhưng chưa bật feature flag.
 
 
 ## Cập nhật API quản lý đề thi
@@ -54,7 +55,7 @@ Có thể chuẩn bị tích hợp hai luồng cấp tài khoản, nhưng chưa 
 - Nội dung và thời lượng bị khóa sau attempt đầu tiên; đề không bị xóa để bảo toàn lịch sử.
 - Frontend editor đã có adapter tải/sửa đề qua API; endpoint chưa deploy và cần integration tests cho quyền sở hữu, lịch sử và race condition.
 
-- Đã thêm frontend transport adapter manageTeacherQuiz để cập nhật tiêu đề/thời lượng và publish/unpublish; adapter chưa được gọi từ màn hình, feature flag vẫn tắt.
+- Đã nối thao tác công khai/ẩn đề vào UI; backend từ chối ẩn khi còn attempt đang làm và khóa thời lượng sau attempt đầu tiên.
 - Đã sửa transaction bắt đầu bài thi để khi phát hiện phiên đã hết hạn, trạng thái expired được commit trước khi trả lỗi 409 (trước đó transaction bị throw nên update trạng thái bị rollback).
 
 
