@@ -78,3 +78,9 @@ Vì vậy, chỉ chuyển hai luồng cấp tài khoản sang Functions vẫn ch
 - Đã khai báo composite indexes cho danh sách đề và danh sách submissions có bộ lọc; cấu hình nằm trong `firestore.indexes.json`.
 - Sửa phân trang danh sách học sinh để tiếp tục quét qua các trang 200 hồ sơ, trả cursor ở hồ sơ cuối cùng đã trả về và không làm mất bản ghi khi giới hạn trang nhỏ hơn số hồ sơ trong một batch.
 - API submissions chỉ trả các trường review đã chuẩn hóa (`questionId`, `selected`, `correct`), tránh trả thêm thuộc tính không mong muốn từ dữ liệu cũ.
+
+## API dành cho học sinh
+
+- Bổ sung `studentQuizzes` để liệt kê metadata đề đã xuất bản chỉ trong lớp/giáo viên gắn với hồ sơ học sinh; không trả câu hỏi hoặc đáp án.
+- Bổ sung `studentSubmissions` để học sinh chỉ xem kết quả thuộc UID của chính mình; review được lọc về ba trường an toàn.
+- Đã khai báo composite indexes tương ứng; frontend có transport adapters nhưng chưa nối UI.
