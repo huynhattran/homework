@@ -55,7 +55,7 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Query tùy chọn: `?classId=<id-lớp>&limit=50`; giới hạn `limit` từ 1 đến 100.
 - Chỉ trả hồ sơ học sinh đang hoạt động có `teacherUid` và `createdBy` trùng UID giáo viên hiện tại. Nếu truyền `classId`, backend xác minh lớp đó thuộc giáo viên trước khi lọc.
 - Chỉ trả các trường cần cho danh sách: UID, username, tên, classId và cờ yêu cầu đổi mật khẩu; không trả email nội bộ hay dữ liệu xác thực.
-- Truy vấn hiện quét tối đa 200 hồ sơ có `teacherUid` phù hợp rồi lọc phía máy chủ. Nếu quy mô lớp vượt mức này, cần bổ sung phân trang có cursor trước khi sử dụng ở quy mô lớn.
+- Truy vấn phân trang theo document ID, mỗi trang quét tối đa 200 hồ sơ có `teacherUid` phù hợp; response trả `nextCursor` để gọi trang tiếp theo. Client cần tiếp tục phân trang cho tới khi `nextCursor` là `null`; bộ lọc lớp và trạng thái được áp dụng phía máy chủ.
 
 ## API quản lý lớp học (mới, chưa nối frontend)
 
@@ -68,3 +68,12 @@ Backend hiện có thêm các endpoint sau, tất cả đều yêu cầu Firebas
 - `POST /moveStudentToClass` với `{ "studentUid": "...", "classId": "..." }`: chỉ chuyển học sinh do chính giáo viên tạo/quản lý sang lớp cũng thuộc giáo viên đó.
 
 Các endpoint chưa được deploy và frontend chưa gọi chúng. Không mở Firestore Rules để thay thế các API này. Trước khi bật, cần kiểm thử Emulator gồm truy cập chéo lớp, học sinh không thuộc giáo viên, lớp có học sinh/đề thi, và race condition khi xóa.
+
+
+## API danh sách đề thi của giáo viên (mới, chưa nối frontend)
+
+- `GET /teacherQuizzes` — yêu cầu Firebase ID token của giáo viên đang hoạt động.
+- Query tùy chọn: `?classId=<id-lớp>&limit=50&cursor=<quiz-id>`; `limit` từ 1 đến 100.
+- Nếu truyền `classId`, backend xác minh lớp thuộc giáo viên hiện tại trước khi truy vấn.
+- Chỉ trả metadata cần cho màn hình quản lý đề: ID, tiêu đề, lớp, thời lượng, số câu, trạng thái công khai, thời điểm cập nhật và phiên bản schema. Không đọc hoặc trả nội dung answer key.
+- Kết quả sắp xếp theo `updatedAt` giảm dần, có cursor phân trang. Truy vấn có thêm bộ lọc lớp có thể cần composite index Firestore; khi triển khai, tạo index theo thông báo lỗi/index link do Firestore cung cấp.
