@@ -126,6 +126,27 @@ async function main() {
     query: { cursor: student.uid }
   });
   assert.equal(invalidRosterCursor.status, 200);
+  const classFilteredRoster = await requestApi("teacherStudents", teacher.token, {
+    query: { classId: "class-it", limit: 10 }
+  });
+  assert.equal(classFilteredRoster.status, 200);
+  assert.equal(classFilteredRoster.data.students.length, 4);
+  const foreignClassRoster = await requestApi("teacherStudents", teacher.token, {
+    query: { classId: "other-class-it" }
+  });
+  assert.equal(foreignClassRoster.status, 404);
+  const oversizedRosterPage = await requestApi("teacherStudents", teacher.token, {
+    query: { limit: 101 }
+  });
+  assert.equal(oversizedRosterPage.status, 400);
+  const malformedRosterCursor = await requestApi("teacherStudents", teacher.token, {
+    query: { cursor: "not a valid cursor!" }
+  });
+  assert.equal(malformedRosterCursor.status, 400);
+  const foreignRosterCursor = await requestApi("teacherStudents", teacher.token, {
+    query: { cursor: otherTeacher.uid }
+  });
+  assert.equal(foreignRosterCursor.status, 400);
 
   const studentClass = await requestApi("studentClass", student.token);
   assert.equal(studentClass.status, 200);
