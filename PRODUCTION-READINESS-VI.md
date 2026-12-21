@@ -5,13 +5,13 @@ Repository: `huynhattran/homework`
 
 ## Kết luận
 
-Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng cho người dùng thật**. Frontend đã có nhánh API server-backed và không còn ghi/đọc trực tiếp các collection đặc quyền; tuy nhiên Cloud Functions chưa deploy, các feature flag vẫn tắt và dữ liệu chưa migration.
+Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng cho người dùng thật**. Frontend đã có các API adapters và nhánh server-backed, nhưng chưa hoàn tất thay thế toàn bộ luồng Firestore cũ. `USE_SERVER_DATA_FLOW`, `USE_SERVER_QUIZ_FLOW` và `USE_SERVER_ACCOUNT_PROVISIONING` vẫn tắt; một số luồng cũ, gồm đồng bộ đề và lưu dữ liệu client, vẫn còn trong mã. Cloud Functions chưa deploy và dữ liệu chưa migration.
 
 ## Các điểm chặn đã xác minh
 
-1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Frontend đã loại bỏ truy cập trực tiếp các collection đặc quyền và chuẩn bị gọi Functions. Không nới Rules thành public read/write.
+1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Backend adapters đã được chuẩn bị, nhưng frontend vẫn còn code Firestore cũ và chưa chuyển đổi end-to-end. Không nới Rules thành public read/write.
 
-2. **Cấp tài khoản:** đã bỏ code tạo Firebase Auth user và ghi hồ sơ từ trình duyệt. Admin/giáo viên chỉ có thể cấp tài khoản qua Cloud Functions; feature flag hiện tắt cho tới khi backend deploy và được smoke-test.
+2. **Cấp tài khoản:** có adapter cấp tài khoản qua Cloud Functions, nhưng `USE_SERVER_ACCOUNT_PROVISIONING` hiện tắt. Phải xác minh mọi đường cấp tài khoản cũ đã bị vô hiệu hóa trong luồng đang chạy trước khi bật; không coi adapter là migration hoàn tất.
 
 3. **Tên email nội bộ:** frontend và Firebase Functions hiện thống nhất `@accounts.eduquiz.local`. Các Netlify Functions cũ vẫn dùng domain khác nhưng không được triển khai trên GitHub Pages và không còn là backend mục tiêu.
 
@@ -27,7 +27,7 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 
 1. Đã chốt schema nền tảng cho `users`, `categories`, `quizzes/questions`, `answer_keys`, `submissions` và ownership.
 2. Đã xây dựng Functions cho cấp tài khoản, quản lý lớp, đề thi, attempt và chấm điểm.
-3. Đã nối các màn hình chính qua adapters có feature flag; direct client writes và localStorage authentication đã bị loại bỏ.
+3. Đã chuẩn bị adapters cho nhiều màn hình, nhưng chưa hoàn tất migration toàn bộ UI và luồng dữ liệu; code Firestore cũ vẫn còn và cần được thay thế hoặc khóa an toàn.
 4. Firestore Rules vẫn deny-by-default; cần Functions integration tests và smoke-test thực tế trước khi bật feature flags.
 5. Kiểm tra dữ liệu legacy còn trên từng thiết bị và chạy migration quiz có phê duyệt; không dùng localStorage làm nguồn dữ liệu production.
 6. Khi kiểm thử đạt, cấu hình domain GitHub Pages trong Firebase Authentication và mới bật public deployment.
@@ -65,7 +65,7 @@ Backend có `GET /teacherSubmissions` với ownership checks, bộ lọc và cur
 - Đã thêm Firestore composite indexes cho truy vấn teacher/student.
 - Đã thêm Firestore Rules Emulator tests. Kết quả xác nhận Rules hiện tại chỉ cho đọc hồ sơ của chính mình và từ chối truy cập trực tiếp các collection đặc quyền.
 - Đã sửa phân trang roster để không bỏ sót học sinh; chuẩn hóa review trả về từ API kết quả.
-- Frontend đã nối các màn hình chính qua API adapters, nhưng các feature flag tiếp tục tắt cho tới khi Functions deploy, migration hoàn tất và smoke-test đạt.
+- Frontend có API adapters cho nhiều màn hình, nhưng chưa hoàn tất migration toàn bộ UI và luồng dữ liệu; các feature flag tiếp tục tắt cho tới khi code cũ được thay thế/khóa an toàn, Functions deploy, migration hoàn tất và smoke-test đạt.
 
 ## Các điểm chặn còn lại trước production
 
