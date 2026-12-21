@@ -19,6 +19,21 @@ const source = html.slice(sourceStart, closeTag);
 new vm.Script(source, { filename: "index.html:inline-application" });
 process.stdout.write("Inline application JavaScript syntax: OK\n");
 
+const requiredPublicModeFragments = [
+  "const SPARK_ONLY_PUBLIC_MODE = true;",
+  "if (SPARK_ONLY_PUBLIC_MODE) {",
+  "await firebaseAuth.signOut()",
+  "state.currentView = 'auth_gate';",
+  "Đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm đang tạm khóa.",
+  "không thể bảo vệ đáp án bí mật",
+];
+for (const fragment of requiredPublicModeFragments) {
+  if (!source.includes(fragment)) {
+    throw new Error("Spark-only public holding mode is missing required safety behavior: " + fragment);
+  }
+}
+process.stdout.write("Spark-only public holding mode guard: OK\\n");
+
 const serverFlags = [
   "USE_SERVER_ACCOUNT_PROVISIONING",
   "USE_SERVER_QUIZ_FLOW",
