@@ -340,8 +340,23 @@ async function main() {
   assert.equal(submitted.data.submission.timeTakenSec < 60, true);
   assert.equal(submitted.data.submission.review[0].correctAnswer, "B");
 
+  // Simulate a corrupted legacy submission that claims this teacher but
+  // references a non-student account. The teacher results API must fail closed.
+  await db.collection("submissions").doc("forged-teacher-submission-it").set({
+    quizId,
+    quizTitle: "Forged row",
+    categoryId: "class-it",
+    teacherUid: teacher.uid,
+    studentUid: otherTeacher.uid,
+    studentName: "Other Teacher",
+    username: "other-teacher-it",
+    score: 10,
+    submittedAt: new Date(Date.now() + 2000)
+  });
   const teacherResults = await requestApi("teacherSubmissions", teacher.token);
   assert.equal(teacherResults.status, 200);
+  assert.equal(teacherResults.data.submissions.length, 1);
+  assert.equal(teacherResults.data.submissions.some(item => item.id === "forged-teacher-submission-it"), false);
   assert.equal(teacherResults.data.submissions[0].verifiedByServer, true);
   assert.equal(teacherResults.data.submissions[0].review[0].correctAnswer, "B");
 
