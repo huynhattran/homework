@@ -1398,6 +1398,7 @@ export const teacherMaterials = onRequest(async (req, res) => {
 
   if (req.method === "GET") {
     const classId = String(req.query.classId ?? "").trim();
+    if (classId && !/^[a-zA-Z0-9_-]{1,100}$/.test(classId)) return send(res, 400, { error: "Invalid class id" });
     if (classId) {
       const classSnap = await db.collection("categories").doc(classId).get();
       if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) {
@@ -1456,7 +1457,13 @@ export const teacherMaterials = onRequest(async (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(classId)) return send(res, 400, { error: "Invalid class id" });
   if (!title || title.length > 120) return send(res, 400, { error: "Title must be 1–120 characters" });
   if (description.length > 5000) return send(res, 400, { error: "Description is too long" });
-  if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return send(res, 400, { error: "Invalid due date" });
+  if (dueDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return send(res, 400, { error: "Invalid due date" });
+    const parsedDueDate = new Date(`${dueDate}T00:00:00.000Z`);
+    if (Number.isNaN(parsedDueDate.getTime()) || parsedDueDate.toISOString().slice(0, 10) !== dueDate) {
+      return send(res, 400, { error: "Invalid due date" });
+    }
+  }
 
   const classRef = db.collection("categories").doc(classId);
   const materialRef = db.collection("class_materials").doc();
@@ -1493,7 +1500,7 @@ export const studentMaterials = onRequest(async (req, res) => {
   if (actor.error) return send(res, actor.status, { error: actor.error });
   const classId = String(actor.profile.classId ?? "").trim();
   const teacherUid = String(actor.profile.teacherUid ?? "").trim();
-  if (!classId || !teacherUid) return send(res, 200, { ok: true, materials: [] });
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(classId) || !teacherUid) return send(res, 200, { ok: true, materials: [] });
   try {
     const classSnap = await db.collection("categories").doc(classId).get();
     if (!classSnap.exists || classSnap.data()?.ownerUid !== teacherUid) {
