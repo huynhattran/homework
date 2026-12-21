@@ -70,6 +70,13 @@ test("browser code cannot provision Firebase users or write protected collection
   assert.match(html, /createdBy: authUser\.uid/);
 });
 
+test("Spark student management view does not offer class moves without trusted backend", () => {
+  const view = html.match(/function renderTeacherStudentsView\(container\)[\s\S]*?\n        }/);
+  assert.ok(view);
+  assert.match(view[0], /USE_SERVER_DATA_FLOW\s*\?/);
+  assert.match(view[0], /Chỉ xem/);
+});
+
 test("Spark teacher student listing is constrained to active profiles assigned by that teacher", () => {
   const loader = html.match(/async function getTeacherStudentsFromFirestore\(\)[\s\S]*?\n        }/);
   assert.ok(loader);
