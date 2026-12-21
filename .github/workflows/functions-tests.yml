@@ -47,6 +47,8 @@ jobs:
         run: npm test --prefix functions
       - name: Run Firestore Rules Emulator tests
         run: npm run test:rules --prefix functions
+      - name: Run Spark candidate Firestore Rules Emulator tests
+        run: npm run test:spark-rules --prefix functions
       - name: Run Firebase Functions integration tests
         run: npm run test:functions --prefix functions
       - name: Check inline frontend JavaScript syntax
