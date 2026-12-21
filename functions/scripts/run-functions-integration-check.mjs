@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import { initializeApp as initializeAdminApp, deleteApp as deleteAdminApp } from "firebase-admin/app";
+import { getAuth as getAdminAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+import { initializeApp as initializeClientApp, deleteApp as deleteClientApp } from "firebase/app";
+import {
+  initializeAuth, connectAuthEmulator, createUserWithEmailAndPassword,
+  signInWithEmailAndPassword, reauthenticateWithCredential, EmailAuthProvider,
+  updatePassword
+} from "firebase/auth";
+
+const PROJECT = "demo-eduquiz";
+const REGION = "us-central1";
+const FUNCTIONS = `http://127.0.0.1:5001/${PROJECT}/${REGION}`;
+const AUTH_EMULATOR = "http://127.0.0.1:9099";
+const ORIGIN = "https://huynhattran.github.io";
+const PASSWORD = "Temporary#123";
+
+const adminApp = initializeAdminApp({ projectId: PROJECT }, "eduquiz-integration-admin");
+const adminAuth = getAdminAuth(adminApp);
+const db = getFirestore(adminApp);
+const clientApps = [];
+
+function createClientAuth(name) {
+  const app = initializeClientApp({
+    apiKey: "demo-api-key",
+    authDomain: "localhost",
+    projectId: PROJECT
+  }, name);
+  clientApps.push(app);
+  const auth = initializeAuth(app, { persistence: [] });
+  connectAuthEmulator(auth, AUTH_EMULATOR, { disableWarnings: true });
+  return auth;
+}
+
+async function createAuthAccount(name, username) {
+  const auth = createClientAuth(name);
+  const credential = await createUserWithEmailAndPassword(
+    auth, `${username}@accounts.eduquiz.local`, PASSWORD
+  );
+  return { auth, uid: credential.user.uid, token: await credential.user.getIdToken() };
+}
+
+async function requestApi(name, token, { method = "GET", query = {}, body } = {}) {
+  const url = new URL(`${FUNCTIONS}/${name}`);
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+  }
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Origin: ORIGIN,
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  return { status: response.status, data };
+}
+
+async function seedProfile(uid, profile) {
+  await db.collection("users").doc(uid).set({
+    uid, status: "active", createdAt: new Date(), ...profile
+  });
+}
+
+async function main() {
+  const teacher = await createAuthAccount("eduquiz-it-teacher", "teacher-it");
+  const otherTeacher = await createAuthAccount("eduquiz-it-other-teacher", "other-teacher-it");
+  const student = await createAuthAccount("eduquiz-it-student", "student-it");
+
+  await seedProfile(teacher.uid, {
+    username: "teacher-it", name: "Teacher Integration", role: "teacher"
+  });
+  await seedProfile(otherTeacher.uid, {
+    username: "other-teacher-it", name: "Other Teacher", role: "teacher"
+  });
+  await seedProfile(student.uid, {
+    username: "student-it", name: "Student Integration", role: "student",
+    classId: "class-it", teacherUid: teacher.uid, createdBy: teacher.uid
+  });
+  await db.collection("categories").doc("class-it").set({
+    id: "class-it", name: "Integration Class", ownerUid: teacher.uid, createdBy: teacher.uid
+  });
+  await db.collection("categories").doc("other-class-it").set({
+    id: "other-class-it", name: "Other Class", ownerUid: otherTeacher.uid, createdBy: otherTeacher.uid
+  });
+
+  const studentClass = await requestApi("studentClass", student.token);
+  assert.equal(studentClass.status, 200);
+  assert.equal(studentClass.data.class.id, "class-it");
+
+  const createManaged = await requestApi("createManagedUser", teacher.token, {
+    method: "POST",
+    body: { username: "managed-it", name: "Managed Student", password: PASSWORD, role: "student", classId: "class-it" }
+  });
+  assert.equal(createManaged.status, 201, JSON.stringify(createManaged.data));
+  assert.equal(createManaged.data.classId, "class-it");
+  const managedProfile = await db.collection("users").doc(createManaged.data.uid).get();
+  assert.equal(managedProfile.data().mustChangePassword, true);
+  assert.equal(managedProfile.data().teacherUid, teacher.uid);
+
+  const badManaged = await requestApi("createManagedUser", teacher.token, {
+    method: "POST",
+    body: { username: "managed-bad-it", name: "Bad Student", password: PASSWORD, role: "student", classId: "other-class-it" }
+  });
+  assert.equal(badManaged.status, 404);
+
+  const quizPayload = {
+    title: "Integration Quiz",
+    categoryId: "class-it",
+    subject: "Science",
+    duration: 5,
+    shuffleQuestions: false,
+    shuffleOptions: false,
+    questions: [{
+      id: "q1", text: "Which option is correct?",
+      options: { A: "Wrong A", B: "Correct B", C: "Wrong C", D: "Wrong D" },
+      answer: "B", explanation: "Server-only explanation."
+    }]
+  };
+  const createQuiz = await requestApi("createTeacherQuiz", teacher.token, {
+    method: "POST", body: quizPayload
+  });
+  assert.equal(createQuiz.status, 201, JSON.stringify(createQuiz.data));
+  const quizId = createQuiz.data.quiz.id;
+
+  const wrongOwnerCreate = await requestApi("createTeacherQuiz", otherTeacher.token, {
+    method: "POST", body: { ...quizPayload, categoryId: "class-it" }
+  });
+  assert.equal(wrongOwnerCreate.status, 404);
+
+  const teacherDetail = await requestApi("getTeacherQuiz", teacher.token, {
+    query: { quizId }
+  });
+  assert.equal(teacherDetail.status, 200);
+  assert.equal(teacherDetail.data.quiz.questions[0].answer, "B");
+
+  const studentList = await requestApi("studentQuizzes", student.token);
+  assert.equal(studentList.status, 200);
+  assert.equal(studentList.data.quizzes.some(item => item.id === quizId), true);
+  const forbiddenTeacherList = await requestApi("teacherQuizzes", student.token);
+  assert.equal(forbiddenTeacherList.status, 403);
+
+  const studentQuiz = await requestApi("getStudentQuiz", student.token, {
+    query: { quizId }
+  });
+  assert.equal(studentQuiz.status, 200);
+  assert.equal("answer" in studentQuiz.data.quiz.questions[0], false);
+  assert.equal("explanation" in studentQuiz.data.quiz.questions[0], false);
+
+  const attempt = await requestApi("startStudentQuiz", student.token, {
+    method: "POST", body: { quizId }
+  });
+  assert.equal(attempt.status, 201);
+  const resumed = await requestApi("startStudentQuiz", student.token, {
+    method: "POST", body: { quizId }
+  });
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.data.attempt.id, attempt.data.attempt.id);
+  assert.equal(resumed.data.attempt.resumed, true);
+
+  const cannotUnpublishActive = await requestApi("manageTeacherQuiz", teacher.token, {
+    method: "POST", body: { quizId, action: "unpublish" }
+  });
+  assert.equal(cannotUnpublishActive.status, 409);
+
+  const submitted = await requestApi("submitStudentQuiz", student.token, {
+    method: "POST",
+    body: {
+      quizId,
+      attemptId: attempt.data.attempt.id,
+      answers: { q1: "B" },
+      score: 0,
+      timeTakenSec: 999999
+    }
+  });
+  assert.equal(submitted.status, 200, JSON.stringify(submitted.data));
+  assert.equal(submitted.data.submission.score, 10);
+  assert.equal(submitted.data.submission.timeTakenSec < 60, true);
+  assert.equal(submitted.data.submission.review[0].correctAnswer, "B");
+
+  const teacherResults = await requestApi("teacherSubmissions", teacher.token);
+  assert.equal(teacherResults.status, 200);
+  assert.equal(teacherResults.data.submissions[0].verifiedByServer, true);
+  assert.equal(teacherResults.data.submissions[0].review[0].correctAnswer, "B");
+
+  const studentResults = await requestApi("studentSubmissions", student.token);
+  assert.equal(studentResults.status, 200);
+  assert.equal(studentResults.data.submissions[0].verifiedByServer, true);
+  assert.equal(studentResults.data.submissions[0].questionsSnapshot.length, 1);
+
+  const retake = await requestApi("startStudentQuiz", student.token, {
+    method: "POST", body: { quizId }
+  });
+  assert.equal(retake.status, 409);
+
+  const editAfterAttempt = await requestApi("updateTeacherQuiz", teacher.token, {
+    method: "POST", body: { quizId, ...quizPayload, title: "Changed after attempt" }
+  });
+  assert.equal(editAfterAttempt.status, 409);
+
+  const unpublishAfterSubmit = await requestApi("manageTeacherQuiz", teacher.token, {
+    method: "POST", body: { quizId, action: "unpublish" }
+  });
+  assert.equal(unpublishAfterSubmit.status, 200);
+  const hiddenQuiz = await requestApi("getStudentQuiz", student.token, {
+    query: { quizId }
+  });
+  assert.equal(hiddenQuiz.status, 404);
+
+  const managedAuth = createClientAuth("eduquiz-it-managed-student");
+  const managedCredential = await signInWithEmailAndPassword(
+    managedAuth, "managed-it@accounts.eduquiz.local", PASSWORD
+  );
+  const managedUser = managedCredential.user;
+  const newPassword = "Changed#456";
+  const passwordCredential = EmailAuthProvider.credential(managedUser.email, PASSWORD);
+  await reauthenticateWithCredential(managedUser, passwordCredential);
+  await updatePassword(managedUser, newPassword);
+  const passwordToken = await managedUser.getIdToken(true);
+  const passwordStatus = await requestApi("completePasswordChange", passwordToken, {
+    method: "POST", body: { confirmed: true }
+  });
+  assert.equal(passwordStatus.status, 200);
+  const updatedProfile = await db.collection("users").doc(createManaged.data.uid).get();
+  assert.equal(updatedProfile.data().mustChangePassword, false);
+
+  console.log("Functions integration checks passed: ownership, student isolation, server grading, attempt lifecycle, migration-safe editing, and password change.");
+}
+
+try {
+  await main();
+} finally {
+  await Promise.all(clientApps.map(app => deleteClientApp(app).catch(() => {})));
+  await deleteAdminApp(adminApp).catch(() => {});
+}
