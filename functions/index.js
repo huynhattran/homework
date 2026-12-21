@@ -307,8 +307,8 @@ async function handleTeacherClasses(req, res) {
       await db.runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
         if (!snapshot.exists || snapshot.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
-        const students = await db.collection("users").where("classId", "==", ref.id).limit(1).get();
-        const quizzes = await db.collection("quizzes").where("categoryId", "==", ref.id).limit(1).get();
+        const students = await tx.get(db.collection("users").where("classId", "==", ref.id).limit(1));
+        const quizzes = await tx.get(db.collection("quizzes").where("categoryId", "==", ref.id).limit(1));
         if (!students.empty || !quizzes.empty) throw new Error("CLASS_NOT_EMPTY");
         tx.delete(ref);
       });
