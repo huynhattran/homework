@@ -88,3 +88,49 @@ test("rejects empty, oversized, or unsafe class fields", () => {
   assert.match(validateClassInput({ id: "../users", name: "10A1" }).error, /class id/i);
   assert.match(validateClassInput({ name: "10A1", icon: "<script>" }).error, /icon/i);
 });
+
+import { validateQuizInput } from "./index.js";
+
+const validQuiz = {
+  title: "Kiểm tra mẫu",
+  categoryId: "class_10a1",
+  duration: 45,
+  questions: [{
+    id: "q1",
+    question: "2 + 2 = ?",
+    options: { A: "3", B: "4", C: "5", D: "6" },
+    answer: "B",
+    explanation: "Phép cộng cơ bản."
+  }]
+};
+
+test("accepts a valid quiz and separates answer from public question data", () => {
+  const result = validateQuizInput(validQuiz);
+  assert.equal(result.title, "Kiểm tra mẫu");
+  assert.equal(result.questions[0].answer, "B");
+  assert.equal(result.questions[0].publicData.options.B, "4");
+  assert.equal("answer" in result.questions[0].publicData, false);
+  assert.equal("explanation" in result.questions[0].publicData, false);
+});
+
+test("rejects invalid quiz metadata and question counts", () => {
+  assert.match(validateQuizInput({ ...validQuiz, title: " " }).error, /title/i);
+  assert.match(validateQuizInput({ ...validQuiz, duration: 0 }).error, /Duration/i);
+  assert.match(validateQuizInput({ ...validQuiz, questions: [] }).error, /1–100/i);
+  assert.match(validateQuizInput({ ...validQuiz, questions: Array(101).fill(validQuiz.questions[0]) }).error, /1–100/i);
+});
+
+test("rejects duplicate question ids, incomplete options, and invalid answers", () => {
+  assert.match(validateQuizInput({
+    ...validQuiz,
+    questions: [validQuiz.questions[0], validQuiz.questions[0]]
+  }).error, /duplicate/i);
+  assert.match(validateQuizInput({
+    ...validQuiz,
+    questions: [{ ...validQuiz.questions[0], options: { A: "a", B: "", C: "c", D: "d" } }]
+  }).error, /four non-empty options/i);
+  assert.match(validateQuizInput({
+    ...validQuiz,
+    questions: [{ ...validQuiz.questions[0], answer: "E" }]
+  }).error, /answer A–D/i);
+});
