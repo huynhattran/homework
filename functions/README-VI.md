@@ -37,6 +37,17 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - Đây chưa phải backend hoàn chỉnh cho quản lý lớp, đề thi, đáp án, nộp bài, chấm điểm và tài liệu. Không mở quyền Firestore công khai để làm giao diện hoạt động.
 
 
+
+## API đề thi và chấm điểm phía máy chủ (mới, chưa nối frontend)
+
+- `POST /createTeacherQuiz`: giáo viên đã xác thực gửi `title`, `categoryId`, `duration` và mảng `questions`. Backend xác minh lớp thuộc giáo viên, kiểm tra 1–100 câu, bốn lựa chọn A–D và đáp án hợp lệ.
+- Metadata đề thi lưu tại `quizzes/{quizId}`; câu hỏi công khai lưu tại `quizzes/{quizId}/questions/{questionId}`; đáp án và giải thích lưu riêng tại `answer_keys/{quizId}/items/{questionId}`.
+- `GET /getStudentQuiz?quizId=...`: chỉ học sinh đang hoạt động thuộc đúng lớp và giáo viên của đề mới đọc được câu hỏi. Response không chứa đáp án hoặc giải thích.
+- `POST /submitStudentQuiz`: nhận `quizId`, `answers` và `timeTakenSec`. Backend tự đọc answer key, tính điểm theo thang 10 và ghi kết quả. Điểm do trình duyệt gửi lên không được sử dụng.
+- Kết quả trả về sau khi nộp có thông tin đúng/sai từng câu; answer key không được trả trước khi nộp.
+
+**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; chưa có giới hạn số lần làm bài, kiểm soát thời gian làm bài đáng tin cậy phía máy chủ, phân trang báo cáo, rate limiting/App Check hoặc Emulator integration tests. API nộp bài hiện không áp đặt chính sách một lần nộp; cần chốt quy tắc số lần làm trước khi mở cho người dùng. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
+
 ## API danh sách học sinh (mới, chưa nối frontend)
 
 - `GET /teacherStudents` — yêu cầu ID token của giáo viên đang hoạt động.
