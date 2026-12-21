@@ -458,7 +458,7 @@ export function validateQuizInput(input) {
   for (let i = 0; i < rawQuestions.length; i++) {
     const q = rawQuestions[i] || {};
     const id = String(q.id ?? "q_" + (i + 1)).trim();
-    const prompt = String(q.question ?? q.prompt ?? "").trim();
+    const prompt = String(q.text ?? q.question ?? q.prompt ?? "").trim();
     const options = q.options && typeof q.options === "object" && !Array.isArray(q.options) ? q.options : null;
     const answer = String(q.answer ?? q.correctAnswer ?? "").trim().toUpperCase();
     if (!QUESTION_ID_PATTERN.test(id) || seen.has(id)) return { error: "Invalid or duplicate question id" };
@@ -472,7 +472,7 @@ export function validateQuizInput(input) {
       id,
       publicData: {
         id,
-        question: prompt,
+        text: prompt,
         options: Object.fromEntries(OPTION_KEYS.map((key) => [key, options[key]])),
         image: typeof q.image === "string" && q.image.length <= 2000 ? q.image : null,
         order: i + 1
@@ -563,7 +563,7 @@ export const getStudentQuiz = onRequest(async (req, res) => {
       const data = doc.data();
       return {
         id: doc.id,
-        question: data.question,
+        text: data.text || data.question,
         options: data.options,
         image: data.image || null,
         order: data.order
