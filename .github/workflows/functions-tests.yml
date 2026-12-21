@@ -24,7 +24,8 @@ on:
 
 concurrency:
   group: functions-tests-${{ github.ref }}
-  cancel-in-progress: true
+  # A push run and its pull_request run must not cancel each other.
+  cancel-in-progress: false
 
 permissions:
   contents: read
