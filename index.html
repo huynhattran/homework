@@ -2567,6 +2567,10 @@
         }
 
         function startStudentQuizFlow(quizId) {
+            if (state.role === 'student' && firebaseAuth.currentUser && !USE_SERVER_QUIZ_FLOW) {
+                showToast('Luồng thi an toàn phía máy chủ chưa được triển khai. Tạm khóa bài thi tài khoản để tránh chấm điểm không đáng tin cậy.', 'error');
+                return;
+            }
             state.activeQuizId = quizId;
             if (state.currentUser && state.role === 'student') {
                 const requestedQuiz = state.quizzes.find(q => q.id === quizId);
@@ -3396,6 +3400,12 @@
 
         async function processQuizSubmit() {
             if (state.currentView !== 'quiz_taking') return;
+            if (state.role === 'student' && firebaseAuth.currentUser && !USE_SERVER_QUIZ_FLOW) {
+                stopQuizTimer(); clearQuizProgress();
+                showToast('Đã khóa nộp bài từ trình duyệt. Hệ thống cần backend chấm điểm an toàn.', 'error');
+                navigateView('student_home');
+                return;
+            }
             const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (!quiz) return;
             stopQuizTimer();
