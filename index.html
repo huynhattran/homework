@@ -2556,7 +2556,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
                                 <span class="text-[11px] text-slate-500 font-medium block">Số câu hỏi</span>
-                                <strong class="text-slate-800 text-base font-bold mt-0.5 block">${quiz.questions ? quiz.questions.length : 0} câu</strong>
+                                <strong class="text-slate-800 text-base font-bold mt-0.5 block">${quiz.questionCount || quiz.questions?.length || 0} câu</strong>
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
                                 <span class="text-[11px] text-slate-500 font-medium block">Thời gian</span>
@@ -3967,7 +3967,7 @@
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-3.5 px-5 font-bold text-slate-800">${escapeHtml(quiz.title)}</td>
                             <td class="py-3.5 px-5"><span class="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-md text-xs font-semibold">${escapeHtml(quiz.subject || 'Tổng hợp')}</span></td>
-                            <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.questions ? quiz.questions.length : 0} câu</td>
+                            <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.questionCount || quiz.questions?.length || 0} câu</td>
                             <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.duration} phút</td>
                             <td class="py-3.5 px-5 text-center">
                                 <button type="button" onclick="openQuizScoreboardView('${quiz.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-semibold transition border border-amber-200">
@@ -6265,8 +6265,17 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
         }
 
         // VIEW 9: TEACHER SCOREBOARD
-        function exportQuizPdf(quizId) {
-            const quiz = state.quizzes.find(q => q.id === quizId);
+        async function exportQuizPdf(quizId) {
+            let quiz = state.quizzes.find(q => q.id === quizId);
+            if (USE_SERVER_QUIZ_FLOW && quiz && (!Array.isArray(quiz.questions) || !quiz.questions.length)) {
+                try {
+                    const result = await getTeacherQuizViaFunction(quizId);
+                    quiz = { ...quiz, ...result.quiz };
+                } catch (error) {
+                    showToast(error.message || 'Không thể tải nội dung đề để xuất PDF.', 'error');
+                    return;
+                }
+            }
             if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) {
                 showToast('Bài kiểm tra chưa có câu hỏi để xuất PDF.', 'error'); return;
             }
