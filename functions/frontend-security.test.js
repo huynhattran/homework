@@ -68,9 +68,9 @@ test("browser code cannot provision Firebase users or write protected collection
 
 
 test("browser Firestore access is limited to the signed-in user's own profile", () => {
-  const collectionNames = [...html.matchAll(/\\.collection\\s*\\(\\s*['"]([^'"]+)['"]\\s*\\)/g)]
+  const collectionNames = [...html.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1]);
   assert.ok(collectionNames.length > 0, "expected the profile lookup to remain explicit");
   assert.deepEqual([...new Set(collectionNames)], ["users"]);
-  assert.doesNotMatch(html, /\\.collection\\s*\\(\\s*['"]users['"]\\s*\\)\\s*(?!\\.doc\\s*\\()/);
+  assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)\s*(?!\.doc\s*\()/);
 });
