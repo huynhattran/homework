@@ -1,7 +1,7 @@
 # Kiểm toán tích hợp Frontend – EduQuiz Pro
 
 Ngày kiểm tra: 21/12/2026  
-Nhánh ứng dụng được rà soát: `main`  
+Nhánh ứng dụng được rà soát: `backend/firebase-functions-foundation`  
 Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp tài khoản từ trình duyệt sang Firebase Cloud Functions.
 
 ## Kết quả đã xác minh
@@ -21,15 +21,17 @@ Mục đích: ghi nhận các điểm cần xử lý trước khi chuyển cấp
 - [x] Đồng bộ chính sách mật khẩu tối thiểu 8 ký tự trên cả form Admin và form giáo viên.
 - [x] Thêm adapter gọi `createManagedUser` bằng Firebase ID token; không ghi token hoặc mật khẩu vào log. Adapter đang được khóa bằng feature flag mặc định tắt.
 - [ ] Bật adapter sau khi endpoint đã triển khai và kiểm thử trên môi trường thử nghiệm; sau đó mới xóa code tạo Auth bằng app phụ.
+- [x] Thêm transport adapters (chưa nối UI) cho quản lý lớp, chuyển học sinh, danh sách học sinh và danh sách đề; API teacher list hỗ trợ phân trang cursor.
 - [ ] Thiết kế và kiểm thử Firestore Rules riêng cho từng collection trước khi mở quyền đọc/ghi; không dùng quyền public.
 - [ ] Chuyển đáp án và chấm điểm nhạy cảm sang xử lý phía server trước khi coi hệ thống thi là sẵn sàng công khai.
 
 ## Những việc chưa được thực hiện
 
-- Đã sửa `index.html`: thêm adapter API cho hai luồng cấp tài khoản, đồng bộ mức mật khẩu 8 ký tự và thêm kiểm tra cú pháp JS trong CI. Feature flag vẫn tắt nên luồng đang dùng chưa bị thay đổi.
+- Đã sửa `index.html`: thêm adapter API cho hai luồng cấp tài khoản, quản lý lớp, chuyển học sinh, danh sách học sinh/đề và luồng thi; đồng bộ mức mật khẩu 8 ký tự và thêm kiểm tra cú pháp JS trong CI. Các feature flag vẫn tắt nên luồng đang dùng chưa bị thay đổi.
+- Đã gỡ username/password demo hard-code khỏi frontend và thêm regression test. Trang kiểm tra Firebase cũng đã được đồng bộ email nội bộ `@accounts.eduquiz.local`.
 - Chưa triển khai Cloud Functions, chưa thay đổi Firestore Rules hoặc dữ liệu Firebase. Backend hiện kiểm tra cả username reservation và hồ sơ `users` có username trùng.
 - Chưa bật GitHub Pages hoặc công bố website.
-- Chưa xóa tài khoản mẫu hay dữ liệu mẫu; cần kiểm tra cách ứng dụng khởi tạo dữ liệu và xác định dữ liệu thật trước khi dọn.
+- Tài khoản demo hard-code đã được xóa. Dữ liệu quiz/submission mẫu vẫn còn trong frontend; cần phân biệt dữ liệu minh họa với dữ liệu thật và loại bỏ/cô lập trước production.
 
 ## Kết luận
 
