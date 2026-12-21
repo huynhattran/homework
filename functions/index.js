@@ -898,11 +898,19 @@ export const updateTeacherQuiz = onRequest(async (req, res) => {
         tx.get(db.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
         tx.get(db.collection("submissions").where("quizId", "==", quizId).limit(1))
       ]);
+      const oldCategoryId = quizSnap.exists ? quizSnap.data()?.categoryId : null;
+      const oldClassRef = oldCategoryId && oldCategoryId !== validated.categoryId
+        ? db.collection("categories").doc(String(oldCategoryId)) : null;
+      const oldClassSnap = oldClassRef ? await tx.get(oldClassRef) : null;
       if (!quizSnap.exists || quizSnap.data()?.teacherUid !== actor.uid) throw new Error("QUIZ_NOT_OWNED");
       if (quizSnap.data()?.schemaVersion !== 2) throw new Error("LEGACY_QUIZ_UNSUPPORTED");
       if (!classSnap.exists || classSnap.data()?.ownerUid !== actor.uid) throw new Error("CLASS_NOT_OWNED");
       if (quizSnap.data()?.hasAttempts === true || !attempts.empty || !submissions.empty) {
         throw new Error("QUIZ_HAS_HISTORY");
+      }
+      tx.update(classRef, { quizProvisioningVersion: FieldValue.increment(1) });
+      if (oldClassRef && oldClassSnap?.exists && oldClassSnap.data()?.ownerUid === actor.uid) {
+        tx.update(oldClassRef, { quizProvisioningVersion: FieldValue.increment(1) });
       }
 
       const newQuestionIds = new Set(validated.questions.map(question => question.id));
