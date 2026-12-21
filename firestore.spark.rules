@@ -46,6 +46,9 @@ service cloud.firestore {
       return isStudent()
         && exists(/databases/$(database)/documents/quizzes/$(quizId))
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.published == true
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.schemaVersion == 2
+        && !get(/databases/$(database)/documents/quizzes/$(quizId)).data.keys()
+          .hasAny(["questions", "answer", "correctAnswer", "explanation"])
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.categoryId == profile().classId
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == profile().teacherUid
         && assignedToClass(profile().classId);
@@ -189,15 +192,9 @@ service cloud.firestore {
           && resource.data.classId == profile().classId
           && resource.data.teacherUid == profile().teacherUid
           && assignedToClass(profile().classId));
-      allow create: if isTeacher()
-        && request.resource.data.teacherUid == request.auth.uid
-        && ownsClass(request.resource.data.classId);
-      allow update: if isTeacher()
-        && resource.data.teacherUid == request.auth.uid
-        && ownsClass(resource.data.classId)
-        && request.resource.data.teacherUid == resource.data.teacherUid
-        && request.resource.data.classId == resource.data.classId;
-      allow delete: if false;
+      // Spark release currently supports metadata reads only; uploads and writes
+      // are intentionally disabled to avoid Storage/billing and unreviewed URLs.
+      allow create, update, delete: if false;
     }
 
     match /usernames/{username} {
