@@ -1805,6 +1805,15 @@
             return callQuizFunction('createTeacherQuiz', { body: quiz });
         }
 
+        async function manageTeacherQuizViaFunction(quizId, action, details = {}) {
+            if (!['update', 'publish', 'unpublish'].includes(action)) {
+                throw new Error('Thao tác đề thi không hợp lệ.');
+            }
+            return callQuizFunction('manageTeacherQuiz', {
+                body: { quizId, action, ...details }
+            });
+        }
+
         async function getStudentQuizzesViaFunction({ limit = 50, cursor = null } = {}) {
             return callQuizFunction('studentQuizzes', {
                 method: 'GET',
