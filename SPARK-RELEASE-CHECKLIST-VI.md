@@ -17,7 +17,7 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 
 - Candidate Rules tách riêng tại `firestore.spark.rules`; chưa thay `firestore.rules`.
 - Emulator tests cho hồ sơ, lớp, đề, câu hỏi, answer key luyện tập, bài nộp, tài liệu và truy cập chéo lớp.
-- Đã nối UI Spark cho đăng nhập, tải lớp/học sinh/đề/bài nộp/tài liệu; học sinh mở đề đúng lớp, làm bài luyện tập, lưu kết quả và xem lại chi tiết.
+- Đã nối UI Spark cho đăng nhập, tải lớp/học sinh/đề/bài nộp/tài liệu; học sinh mở đề đúng lớp, làm bài luyện tập, lưu kết quả và xem lại chi tiết. Lưu ý: các luồng này mới được kiểm tra bằng unit/contract tests và Rules Emulator; chưa được chạy E2E bằng tài khoản Firebase thật.
 - Đã nối luồng giáo viên tạo đề Spark mới theo ba giai đoạn: metadata chưa xuất bản, câu hỏi không chứa đáp án + answer key luyện tập, rồi mới xuất bản.
 - Đã thêm tải dữ liệu bài nộp theo lớp cho giáo viên; điểm hiển thị rõ là dữ liệu luyện tập do client chấm, không phải kết quả thi chính thức.
 - Đã thêm tải nội dung đề khi xuất PDF; đề Spark đã xuất bản không cho sửa/xóa từ giao diện.
@@ -27,7 +27,7 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 
 ## Cổng bắt buộc trước khi mở website
 
-1. CI đầy đủ đã thành công trên commit mới nhất `74e936cdfcdaa358bb52dee20709b3ccecf8c716`: [run 50795380912](https://github.com/huynhattran/homework/actions/runs/50795380912). Các bước unit test, Firestore Rules Emulator, Spark candidate Rules Emulator, Functions integration, kiểm tra cú pháp JavaScript và Playwright holding-screen smoke đều thành công.
+1. CI đầy đủ đã thành công trên commit `8c2d7df0f41d5b3b191b1cbf7d877312af677cf5`: [run 50795962628](https://github.com/huynhattran/homework/actions/runs/50795962628). Tất cả job và bước đều thành công: unit tests, audit dependency production, Firestore Rules Emulator, Spark candidate Rules Emulator, Firebase Functions integration, kiểm tra cú pháp JavaScript và Playwright holding-screen smoke.
 2. Rà soát diff cuối cùng của `index.html`, `firestore.spark.rules`, `firestore.indexes.json` và các test. Candidate Rules hiện khóa ghi câu hỏi/answer key sau khi đề được xuất bản.
 3. Hoàn thiện chuyển đổi giao diện: đăng nhập, lớp, danh sách học sinh, danh sách đề, làm bài luyện tập, nộp bài, lịch sử điểm luyện tập và tài liệu chỉ đọc.
 4. Thêm kiểm thử giao diện thực tế trên project thử nghiệm và tài khoản giả lập; không thử bằng hồ sơ học sinh thật.
