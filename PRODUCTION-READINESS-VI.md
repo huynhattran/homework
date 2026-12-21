@@ -32,6 +32,14 @@ Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên m�
 5. Xử lý dữ liệu mẫu/tài khoản mẫu, kiểm tra khả năng lộ đáp án và thử nghiệm bằng project/test accounts riêng.
 6. Khi kiểm thử đạt, cấu hình domain GitHub Pages trong Firebase Authentication và mới bật public deployment.
 
+
+## Phát hiện bổ sung khi rà soát luồng dữ liệu
+
+- Hàm `syncTeacherQuizToCloud` hiện ghi toàn bộ đối tượng đề thi, gồm cả mảng `questions`, vào `quizzes/{quizId}`. Nếu các câu hỏi có trường `answer`, `correctAnswer` hoặc `explanation`, dữ liệu đáp án nằm cùng document với dữ liệu đề thi. Không được mở quyền đọc document này cho học sinh.
+- Luồng kết thúc bài thi hiện tự tính `score`, `correctCount`, `wrongCount` trên trình duyệt rồi ghi các trường này cùng `userAnswers` và `questionsSnapshot` vào `submissions`. Backend phải tự chấm từ answer key; không được tin điểm do client gửi.
+- Nhánh khởi tạo dữ liệu có tách câu hỏi và đáp án thành `quizzes/{quizId}/questions` và `answer_keys/{quizId}/items`, nhưng cấu trúc này chưa đồng bộ với luồng tải bài hiện tại (đang chờ mảng `questions` trên quiz document). Cần migration và thay đổi frontend đồng bộ trước khi triển khai Rules.
+- Chi tiết schema, thao tác Firestore và kế hoạch API được ghi tại `FIRESTORE-DATA-MIGRATION-PLAN-VI.md`.
+
 ## Hosting tĩnh
 
 Workflow trong PR này chỉ đóng gói `index.html` ở thư mục gốc. Nó không triển khai Netlify Functions, không thay Firestore Rules và không thay đổi dữ liệu Firebase. Vì các điểm chặn trên, PR được để ở trạng thái draft cho tới khi hoàn tất rà soát bảo mật và backend.
