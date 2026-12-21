@@ -43,10 +43,10 @@ Schema hồ sơ mới ghi cả `name` và `fullName` để tương thích hai ph
 - `POST /createTeacherQuiz`: giáo viên đã xác thực gửi `title`, `categoryId`, `duration` và mảng `questions`. Backend xác minh lớp thuộc giáo viên, kiểm tra 1–100 câu, bốn lựa chọn A–D và đáp án hợp lệ.
 - Metadata đề thi lưu tại `quizzes/{quizId}`; câu hỏi công khai lưu tại `quizzes/{quizId}/questions/{questionId}`; đáp án và giải thích lưu riêng tại `answer_keys/{quizId}/items/{questionId}`.
 - `GET /getStudentQuiz?quizId=...`: chỉ học sinh đang hoạt động thuộc đúng lớp và giáo viên của đề mới đọc được câu hỏi. Response không chứa đáp án hoặc giải thích.
-- `POST /submitStudentQuiz`: nhận `quizId`, `answers` và `timeTakenSec`. Backend tự đọc answer key, tính điểm theo thang 10 và ghi kết quả. Điểm do trình duyệt gửi lên không được sử dụng.
+- `POST /submitStudentQuiz`: nhận `quizId`, `answers` và `timeTakenSec`. Backend tự đọc answer key, tính điểm theo thang 10 và ghi kết quả. Điểm do trình duyệt gửi lên không được sử dụng. Mỗi câu trả lời phải là chuỗi rỗng hoặc A–D; câu hỏi lạ và kiểu dữ liệu không hợp lệ bị từ chối. `timeTakenSec` hiện vẫn là số giây do client báo cáo, chưa phải thời gian được máy chủ xác thực.
 - Kết quả trả về sau khi nộp có thông tin đúng/sai từng câu; answer key không được trả trước khi nộp.
 
-**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; chưa có giới hạn số lần làm bài, kiểm soát thời gian làm bài đáng tin cậy phía máy chủ, phân trang báo cáo, rate limiting/App Check hoặc Emulator integration tests. API nộp bài hiện không áp đặt chính sách một lần nộp; cần chốt quy tắc số lần làm trước khi mở cho người dùng. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
+**Giới hạn cần xử lý trước production:** các API này chưa nối giao diện; chưa có giới hạn số lần làm bài, phiên làm bài có mốc bắt đầu do máy chủ cấp, kiểm soát thời gian làm bài đáng tin cậy phía máy chủ, phân trang báo cáo, rate limiting/App Check hoặc Emulator integration tests. Vì vậy không dùng `timeTakenSec` từ client để áp dụng kỷ luật hoặc xác minh thời lượng thi. API nộp bài hiện không áp đặt chính sách một lần nộp; cần chốt quy tắc số lần làm trước khi mở cho người dùng. Không dùng dữ liệu đề cũ có nhúng đáp án làm nguồn cấp trực tiếp cho học sinh.
 
 ## API danh sách học sinh (mới, chưa nối frontend)
 
