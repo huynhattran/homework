@@ -1792,6 +1792,15 @@
             });
         }
 
+        async function getTeacherSubmissionsViaFunction({
+            quizId = null, classId = null, studentUid = null, limit = 50, cursor = null
+        } = {}) {
+            return callQuizFunction('teacherSubmissions', {
+                method: 'GET',
+                query: { quizId, classId, studentUid, limit, cursor }
+            });
+        }
+
         async function startStudentQuizViaFunction(quizId) {
             return callQuizFunction('startStudentQuiz', { body: { quizId } });
         }
