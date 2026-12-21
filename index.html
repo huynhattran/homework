@@ -1736,6 +1736,32 @@
             return callQuizFunction('createTeacherQuiz', { body: quiz });
         }
 
+        async function getTeacherQuizViaFunction(quizId) {
+            return callQuizFunction('getTeacherQuiz', { method: 'GET', query: { quizId } });
+        }
+
+        async function updateTeacherQuizViaFunction(quizId, quiz) {
+            return callQuizFunction('updateTeacherQuiz', {
+                body: {
+                    quizId,
+                    title: quiz.title,
+                    categoryId: quiz.categoryId,
+                    subject: quiz.subject || '',
+                    duration: Number(quiz.duration),
+                    shuffleQuestions: quiz.shuffleQuestions !== false,
+                    shuffleOptions: quiz.shuffleOptions !== false,
+                    questions: (quiz.questions || []).map((q, index) => ({
+                        id: String(q.id || 'q_' + (index + 1)),
+                        text: q.text || q.question || '',
+                        options: q.options || {},
+                        answer: q.answer || q.correctAnswer || '',
+                        explanation: q.explanation || '',
+                        image: q.image || null
+                    }))
+                }
+            });
+        }
+
         async function manageTeacherQuizViaFunction(quizId, action, details = {}) {
             if (!['update', 'publish', 'unpublish'].includes(action)) {
                 throw new Error('Thao tác đề thi không hợp lệ.');
@@ -2089,7 +2115,13 @@
             if (USE_SERVER_QUIZ_FLOW) {
                 const existing = quiz.schemaVersion === 2 && quiz.teacherUid === state.currentUser.uid;
                 if (existing) {
-                    throw new Error('Đề đã tạo trên máy chủ không thể thay đổi câu hỏi trong phiên bản này. Hãy tạo đề mới để bảo toàn lịch sử bài thi.');
+                    if (quiz.hasAttempts === true) {
+                        throw new Error('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới để bảo toàn lịch sử.');
+                    }
+                    const updated = await updateTeacherQuizViaFunction(quiz.id, quiz);
+                    quiz.questionCount = updated.quiz.questionCount;
+                    quiz.hasAttempts = false;
+                    return updated.quiz;
                 }
                 const created = await createTeacherQuizViaFunction({
                     title: quiz.title,
@@ -2113,6 +2145,7 @@
                 quiz.schemaVersion = 2;
                 quiz.questionCount = created.quiz.questionCount;
                 quiz.published = true;
+                quiz.hasAttempts = false;
                 return created.quiz;
             }
 
@@ -4264,7 +4297,7 @@
         }
 
         // VIEW 8: TEACHER QUIZ EDITOR
-        function openTeacherEditorView(quizId) {
+        async function openTeacherEditorView(quizId) {
             pendingAnswerQuestionIds = [];
             editorWorkflow = {
                 stagedExamFile: null,
@@ -4278,11 +4311,30 @@
             };
             if (quizId) {
                 const q = state.quizzes.find(item => item.id === quizId);
-                if (USE_SERVER_QUIZ_FLOW && q?.schemaVersion === 2 && (!Array.isArray(q.questions) || q.questions.length === 0)) {
-                    showToast('Đề đã lưu trên máy chủ không thể mở sửa câu hỏi ở phiên bản này. Hãy tạo đề mới để giữ nguyên lịch sử.', 'error');
+                if (!q) { showToast('Không tìm thấy đề kiểm tra.', 'error'); return; }
+                if (USE_SERVER_QUIZ_FLOW && q.schemaVersion !== 2) {
+                    showToast('Đề cũ cần được migration sang schema v2 trước khi chỉnh sửa.', 'error');
                     return;
                 }
-                state.editorQuiz = JSON.parse(JSON.stringify(q));
+                if (USE_SERVER_QUIZ_FLOW && q.hasAttempts === true) {
+                    showToast('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới.', 'error');
+                    return;
+                }
+                if (USE_SERVER_QUIZ_FLOW && (!Array.isArray(q.questions) || q.questions.length === 0)) {
+                    try {
+                        const result = await getTeacherQuizViaFunction(quizId);
+                        if (result.quiz.hasAttempts) {
+                            showToast('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới.', 'error');
+                            return;
+                        }
+                        state.editorQuiz = result.quiz;
+                    } catch (error) {
+                        showToast(error.message || 'Không thể tải nội dung đề từ máy chủ.', 'error');
+                        return;
+                    }
+                } else {
+                    state.editorQuiz = JSON.parse(JSON.stringify(q));
+                }
                 (state.editorQuiz.questions || []).forEach((item, idx) => {
                     if (!item.questionNumber) item.questionNumber = idx + 1;
                 });
