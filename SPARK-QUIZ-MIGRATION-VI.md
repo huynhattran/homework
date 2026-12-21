@@ -1,37 +1,31 @@
-# Lát 3 — chuyển dữ liệu đề trắc nghiệm sang Spark
+# Chuyển đề trắc nghiệm sang Firebase Spark — trạng thái hiện tại
 
-Ngày: 21/12/2026  
+Ngày rà soát: 21/12/2026  
 Nhánh: `work/spark-client-architecture`
 
-## Phạm vi đã đối chiếu
+## Schema đang sử dụng
 
-Đối chiếu trực tiếp `functions/index.js`:
+- `quizzes/{quizId}`: metadata đề, classId/categoryId, teacherUid, ownerUid, published, duration, questionCount, schemaVersion, trạng thái Spark.
+- `quizzes/{quizId}/questions/{questionId}`: chỉ text, options, image và order; không chứa answer/correctAnswer/explanation.
+- `answer_keys/{quizId}/items/{questionId}`: answer và explanation cho bài luyện tập.
 
-- `quizzes/{quizId}` lưu metadata: `id`, `title`, `categoryId`, `duration`, `teacherUid`, `ownerUid`, `published`, `questionCount`, `subject`, `shuffleQuestions`, `shuffleOptions`, `schemaVersion: 2`, `hasAttempts`, timestamps.
-- `quizzes/{quizId}/questions/{questionId}` lưu `publicData`; không được có `answer`, `correctAnswer` hoặc `explanation`.
-- `answer_keys/{quizId}/items/{questionId}` lưu `answer` và `explanation`.
-- Luồng backend tạo đề kiểm tra quyền sở hữu lớp trước khi ghi; frontend Spark phải giữ điều kiện tương đương và không được tin UID lấy từ form.
+## Luồng Spark đã nối
 
-## Quyết định bảo mật cho Spark-only
+- Giáo viên tạo metadata ở trạng thái chưa xuất bản, lưu câu hỏi công khai và answer key tách riêng, sau đó xuất bản.
+- Học sinh đúng lớp đọc đề đã xuất bản, câu hỏi và answer key để tự chấm luyện tập.
+- Bài nộp được ghi immutable; điểm do client tính chỉ mang tính tham khảo.
+- Đề đã xuất bản không cho sửa/xóa từ giao diện.
+- Rules khóa quyền ghi câu hỏi/answer key sau xuất bản và giới hạn đọc theo lớp/giáo viên.
 
-- Chỉ là bài luyện tập; học sinh được phân công có thể đọc answer key nên đáp án không thể được coi là bí mật.
-- Điểm tự chấm ở trình duyệt chỉ mang tính tham khảo, không dùng cho kỳ thi hoặc kết quả chính thức.
-- Không đọc hoặc tự động chuyển đổi đề legacy có mảng câu hỏi chứa đáp án.
-- Không mở quyền đọc toàn bộ `quizzes`, `questions` hoặc `answer_keys`.
-- Không bật luồng học sinh cho tới khi Rules Emulator chứng minh truy vấn đề đã xuất bản được giới hạn theo `classId` và `teacherUid`.
-- Tài liệu này không thay đổi Rules production, không đọc/ghi Firebase production và không bật holding mode.
+## Giới hạn
 
-## Trình tự triển khai kỹ thuật
+- Answer key được học sinh tải về trình duyệt nên không thể coi là bí mật.
+- Client có thể sửa điểm trước khi nộp; không dùng cho kỳ thi hoặc điểm chính thức.
+- Không tự động chuyển đổi đề legacy nếu chưa xác minh vị trí đáp án.
+- Không mở quyền đọc collection rộng để hỗ trợ dữ liệu legacy.
 
-1. Đọc metadata giáo viên bằng truy vấn `teacherUid == auth.uid`; học sinh chỉ truy vấn `published == true`, `schemaVersion == 2`, `categoryId == profile.classId`, `teacherUid == profile.teacherUid`.
-2. Đọc câu hỏi từ subcollection; xác thực document không chứa trường đáp án trước khi đưa vào state.
-3. Giáo viên ghi metadata và câu hỏi công khai; answer key được ghi riêng. UID chủ sở hữu lấy từ Firebase Auth.
-4. Học sinh chỉ đọc answer key sau khi Rules kiểm tra đề đã xuất bản và đúng lớp được phân công.
-5. Chỉ sau khi các thao tác trên có Emulator tests mới nối UI và xem xét bỏ holding mode.
+## Kiểm thử và phát hành
 
-## Chưa được thực hiện
+CI run #604 thành công, bao gồm Spark candidate Rules Emulator và browser E2E Auth/Firestore Emulator. E2E hiện chưa bao phủ mọi thao tác teacher/student trên Firebase project thật.
 
-- Chưa thêm các thao tác đọc/ghi đề vào giao diện Spark.
-- Chưa bật quyền truy cập đề cho người dùng thật.
-- Chưa chạy kiểm thử trình duyệt hoặc kiểm thử Firebase production.
-- CI của commit gần nhất đang chạy; cần đợi kết quả trước khi tiếp tục nối frontend.
+PR #6 vẫn draft và chưa merge. Không thay production Firestore Rules hoặc phát hành GitHub Pages cho tới khi chủ dự án xác nhận cấu hình Pages và hoàn tất kiểm thử tài khoản thử nghiệm trên Firebase project.
