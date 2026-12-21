@@ -67,7 +67,7 @@ Backend hiện có thêm các endpoint sau, tất cả đều yêu cầu Firebas
 - `POST /teacherClasses` với `{ "action": "delete", "id": "..." }`: chỉ xóa lớp rỗng; từ chối nếu còn học sinh hoặc đề thi.
 - `POST /moveStudentToClass` với `{ "studentUid": "...", "classId": "..." }`: chỉ chuyển học sinh do chính giáo viên tạo/quản lý sang lớp cũng thuộc giáo viên đó.
 
-Các endpoint chưa deploy; frontend adapters đã nối nhưng feature flags đang tắt. Không mở Firestore Rules để thay thế các API này. Trước khi bật, cần kiểm thử Emulator gồm truy cập chéo lớp, học sinh không thuộc giáo viên, lớp có học sinh/đề thi, và race condition khi xóa.
+Các endpoint chưa deploy; frontend adapters đã nối nhưng feature flags đang tắt. CI hiện đã chạy Functions integration tests cho các luồng quyền sở hữu lớp/học sinh và thao tác xóa tài nguyên cơ bản. Trước production vẫn cần bổ sung kiểm thử các tình huống cạnh tranh/race condition và smoke-test trên project thử nghiệm. Không mở Firestore Rules để thay thế các API này.
 
 
 ## API danh sách đề thi của giáo viên (đã có frontend adapter; chưa deploy)
@@ -85,7 +85,7 @@ Các endpoint chưa deploy; frontend adapters đã nối nhưng feature flags đ
 - Mỗi bộ lọc lớp, đề hoặc học sinh đều được kiểm tra quyền sở hữu trước khi truy vấn. Cursor cũng phải trỏ tới kết quả thuộc đúng giáo viên và khớp các bộ lọc đang dùng.
 - Chỉ trả kết quả của đề do giáo viên hiện tại sở hữu: thông tin học sinh, điểm, số câu đúng/sai, thời gian làm bài, thời điểm nộp và cờ đúng/sai theo từng câu. Không trả answer key, lời giải hay nội dung xác thực.
 - Truy vấn kết hợp nhiều bộ lọc có thể cần composite index Firestore. Tạo index theo link gợi ý trong lỗi Firestore khi triển khai; không nới Rules để né lỗi index.
-- Endpoint chưa deploy và chưa nối giao diện. Cần Emulator integration tests cho truy cập chéo giáo viên/lớp/đề/học sinh và kiểm tra phân trang trước production.
+- Endpoint chưa deploy và chưa nối giao diện. CI đã có integration tests cho phân trang roster, cursor không hợp lệ và quyền truy cập lớp khác; cần mở rộng thêm ma trận kiểm thử truy cập chéo giáo viên/lớp/đề/học sinh trước production.
 
 ## Kiểm thử Firestore Rules bằng Emulator
 
@@ -140,7 +140,7 @@ POST /manageTeacherQuiz yêu cầu ID token của giáo viên và quizId cùng m
 - Chỉ hỗ trợ quiz schema v2 do chính giáo viên sở hữu. GET /getTeacherQuiz trả nội dung và đáp án cho đúng giáo viên sở hữu; POST /updateTeacherQuiz thay câu hỏi/answer key trong transaction.
 - Chỉ cho sửa nội dung khi chưa có attempt hoặc submission; khi học sinh đầu tiên bắt đầu, nội dung bị khóa để bảo toàn lịch sử. Thời lượng cũng bị khóa sau attempt đầu tiên.
 - Không hỗ trợ xóa đề; giữ lại lịch sử. Đề cũ schema v1 phải được migration trước khi dùng API này.
-- Frontend đã nối API vào trình chỉnh sửa khi USE_SERVER_QUIZ_FLOW bật; chưa deploy và cần Emulator integration tests trước khi bật.
+- Frontend đã nối API vào trình chỉnh sửa khi USE_SERVER_QUIZ_FLOW bật; chưa deploy. CI đã kiểm tra các luồng cập nhật metadata, quyền sở hữu và vòng đời phiên thi; vẫn cần smoke-test tích hợp sau khi deploy vào môi trường thử nghiệm.
 
 
 ## Bảo vệ API bổ sung
