@@ -3405,19 +3405,8 @@
             state.submissions.push(submission);
             saveSubmissions();
             state.activeSubmission = submission;
-            if (firebaseAuth.currentUser && state.role === 'student' && submission.studentUid && submission.teacherUid) {
-                try {
-                    await firestoreDb.collection('submissions').doc(submission.id).set({
-                        ...submission,
-                        submittedAt: submission.submittedAt,
-                        submittedAtServer: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                    showToast('Đã nộp bài và đồng bộ kết quả lên Firebase.', 'success');
-                } catch (err) {
-                    console.error('Submission cloud sync failed:', err);
-                    showToast('Bài đã chấm trên máy này nhưng chưa đồng bộ kết quả lên cloud: ' + (err.message || 'lỗi Firestore'), 'error');
-                }
-            }
+            // Local-only guest attempts are never written to protected Firestore collections.
+
             navigateView('quiz_result');
         }
 
