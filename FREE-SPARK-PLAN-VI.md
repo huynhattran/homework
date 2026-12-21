@@ -31,6 +31,12 @@ Vì vậy, trong phiên bản không Cloud Billing:
 - Backend Firebase Functions có trong repository nhưng chưa triển khai. Không triển khai backend này theo mục tiêu Spark-only.
 - PR/nhánh hiện có chưa được merge hoặc đưa lên production.
 
+## Dọn cấu hình triển khai cũ
+
+- Đã loại bỏ Netlify CLI và script `netlify dev` khỏi `package.json` ở thư mục gốc; repository dùng GitHub Pages làm nơi phát hành tĩnh.
+- Backend Firebase Functions vẫn được giữ trong thư mục `functions/` để bảo toàn mã nguồn và kiểm thử, nhưng không được triển khai trong phương án Spark-only. Việc có mã nguồn trong GitHub không đồng nghĩa Functions đang chạy hoặc phát sinh phí.
+- Workflow kiểm thử được cấu hình chạy khi tài liệu Spark-only hoặc cấu hình package gốc thay đổi.
+
 ## Các bước thực hiện trên nhánh riêng
 
 1. Giữ nguyên các feature flags server ở trạng thái tắt và giữ Firestore Rules đóng.
