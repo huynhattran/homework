@@ -1006,3 +1006,111 @@ export const teacherSubmissions = onRequest(async (req, res) => {
     return send(res, 500, { error: "Could not list submissions" });
   }
 });
+
+// Student-facing list APIs expose only assigned quiz metadata and the signed-in student's own results.
+export const studentQuizzes = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const classId = actor.profile.classId;
+  const teacherUid = actor.profile.teacherUid;
+  if (!classId || !teacherUid) return send(res, 200, { ok: true, quizzes: [], nextCursor: null });
+  const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
+  if (!/^\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
+  const limit = Number(rawLimit);
+  if (limit < 1 || limit > 100) return send(res, 400, { error: "Limit must be between 1 and 100" });
+  const cursor = req.query.cursor == null ? null : String(req.query.cursor).trim();
+  if (cursor !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(cursor)) return send(res, 400, { error: "Invalid cursor" });
+  try {
+    let query = db.collection("quizzes")
+      .where("teacherUid", "==", teacherUid)
+      .where("categoryId", "==", classId)
+      .where("published", "==", true)
+      .orderBy("updatedAt", "desc")
+      .orderBy(FieldPath.documentId(), "desc")
+      .limit(limit);
+    if (cursor) {
+      const cursorSnap = await db.collection("quizzes").doc(cursor).get();
+      const row = cursorSnap.exists ? cursorSnap.data() : null;
+      if (!row || row.teacherUid !== teacherUid || row.categoryId !== classId || row.published !== true) {
+        return send(res, 400, { error: "Invalid cursor" });
+      }
+      query = query.startAfter(cursorSnap);
+    }
+    const snapshot = await query.get();
+    const quizzes = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        title: data.title || "",
+        duration: data.duration || null,
+        questionCount: data.questionCount || 0,
+        updatedAt: data.updatedAt?.toDate?.().toISOString?.() || null
+      };
+    });
+    return send(res, 200, {
+      ok: true,
+      quizzes,
+      nextCursor: snapshot.size === limit ? snapshot.docs[snapshot.docs.length - 1].id : null
+    });
+  } catch (error) {
+    console.error("studentQuizzes failed", error);
+    return send(res, 500, { error: "Could not list assigned quizzes" });
+  }
+});
+
+export const studentSubmissions = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
+  const actor = await requireActor(req, ["student"]);
+  if (actor.error) return send(res, actor.status, { error: actor.error });
+  const rawLimit = req.query.limit == null ? "50" : String(req.query.limit);
+  if (!/^\d{1,3}$/.test(rawLimit)) return send(res, 400, { error: "Invalid limit" });
+  const limit = Number(rawLimit);
+  if (limit < 1 || limit > 100) return send(res, 400, { error: "Limit must be between 1 and 100" });
+  const cursor = req.query.cursor == null ? null : String(req.query.cursor).trim();
+  if (cursor !== null && !/^[a-zA-Z0-9_-]{1,128}$/.test(cursor)) return send(res, 400, { error: "Invalid cursor" });
+  try {
+    let query = db.collection("submissions")
+      .where("studentUid", "==", actor.uid)
+      .orderBy("submittedAt", "desc")
+      .orderBy(FieldPath.documentId(), "desc")
+      .limit(limit);
+    if (cursor) {
+      const cursorSnap = await db.collection("submissions").doc(cursor).get();
+      if (!cursorSnap.exists || cursorSnap.data()?.studentUid !== actor.uid) {
+        return send(res, 400, { error: "Invalid cursor" });
+      }
+      query = query.startAfter(cursorSnap);
+    }
+    const snapshot = await query.get();
+    const submissions = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        quizId: data.quizId || null,
+        quizTitle: data.quizTitle || "",
+        score: typeof data.score === "number" ? data.score : null,
+        correctCount: Number(data.correctCount || 0),
+        wrongCount: Number(data.wrongCount || 0),
+        totalQuestions: Number(data.totalQuestions || 0),
+        timeTakenSec: Number(data.timeTakenSec || 0),
+        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
+        review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
+          questionId: typeof item?.questionId === "string" ? item.questionId : "",
+          selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
+          correct: item?.correct === true
+        })) : []
+      };
+    });
+    return send(res, 200, {
+      ok: true,
+      submissions,
+      nextCursor: snapshot.size === limit ? snapshot.docs[snapshot.docs.length - 1].id : null
+    });
+  } catch (error) {
+    console.error("studentSubmissions failed", error);
+    return send(res, 500, { error: "Could not list student results" });
+  }
+});
