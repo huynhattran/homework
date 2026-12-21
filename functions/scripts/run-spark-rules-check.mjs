@@ -72,6 +72,23 @@ try {
   await assertFails(setDoc(doc(studentA, "users", "student-a"), { role: "teacher" }));
   await assertFails(setDoc(doc(studentA, "users", "forged"), { role: "teacher", status: "active" }));
 
+  // Teacher class ownership and immutable ownership metadata.
+  await assertSucceeds(setDoc(doc(teacherA, "categories", "class-a-new"), {
+    name: "New class", ownerUid: "teacher-a", createdBy: "teacher-a"
+  }));
+  await assertFails(setDoc(doc(teacherA, "categories", "class-b-forged"), {
+    name: "Forged class", ownerUid: "teacher-b", createdBy: "teacher-a"
+  }));
+  await assertFails(setDoc(doc(studentA, "categories", "student-class"), {
+    name: "Student class", ownerUid: "student-a", createdBy: "student-a"
+  }));
+  await assertSucceeds(setDoc(doc(teacherA, "categories", "class-a"), {
+    name: "Class A renamed", ownerUid: "teacher-a", createdBy: "teacher-a"
+  }));
+  await assertFails(setDoc(doc(teacherA, "categories", "class-a"), {
+    name: "Ownership takeover", ownerUid: "teacher-b", createdBy: "teacher-a"
+  }));
+
   // Class boundary.
   await assertSucceeds(getDoc(doc(teacherA, "categories", "class-a")));
   await assertFails(getDoc(doc(teacherA, "categories", "class-b")));
