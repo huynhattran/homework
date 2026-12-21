@@ -60,7 +60,7 @@ Workflow thành công trên commit trước thay đổi regression test:
 - [x] Thêm regression test giới hạn truy cập Firestore từ browser.
 - [x] Bổ sung integration test rate limit theo endpoint trong Functions Emulator.
 - [x] Thêm frontend App Check SDK adapter, token header và regression test.
-- [x] CI chạy thành công trên commit `394d9f9a303ed28bceb9eb03c98ddda7d19eec06`: dependency audit, unit tests, Firestore Rules Emulator, Functions integration và inline JavaScript syntax đều pass.
+- [x] CI chạy thành công trên commit `97d4fad35c63055f2b6bb7ec68959964a9284a8b`: dependency audit, unit tests (bao gồm kiểm thử TTL config), Firestore Rules Emulator, Functions integration và inline JavaScript syntax đều pass.
 - [x] Khai báo TTL policy `_rate_limits.expiresAt` trong `firestore.indexes.json` và thêm regression test.
 - [ ] Deploy TTL policy lên Firebase và xác minh trạng thái active.
 - [ ] Chủ dự án cấu hình site key và smoke-test App Check trên môi trường thử nghiệm.
