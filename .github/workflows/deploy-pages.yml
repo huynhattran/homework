@@ -42,3 +42,11 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published website
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -eu
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 "$SITE_URL" -o /tmp/eduquiz-page.html
+          grep -qi "EduQuiz Pro" /tmp/eduquiz-page.html
+          grep -qi "firebase" /tmp/eduquiz-page.html
