@@ -1736,6 +1736,45 @@
         const FIREBASE_FUNCTIONS_REGION = 'us-central1';
         const USE_SERVER_ACCOUNT_PROVISIONING = false;
 
+        // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
+        const USE_SERVER_QUIZ_FLOW = false;
+
+        async function callQuizFunction(functionName, { method = 'POST', query = null, body = null } = {}) {
+            const currentUser = firebaseAuth.currentUser;
+            if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+            const token = await currentUser.getIdToken();
+            const endpoint = new URL(`https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/${functionName}`);
+            if (query && typeof query === 'object') {
+                Object.entries(query).forEach(([key, value]) => {
+                    if (value !== undefined && value !== null) endpoint.searchParams.set(key, String(value));
+                });
+            }
+            const response = await fetch(endpoint.toString(), {
+                method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    ...(body ? { 'Content-Type': 'application/json' } : {})
+                },
+                ...(body ? { body: JSON.stringify(body) } : {})
+            });
+            let result = {};
+            try { result = await response.json(); } catch (error) { /* Ignore non-JSON error responses. */ }
+            if (!response.ok) throw new Error(result.error || `Backend lỗi (${response.status}).`);
+            return result;
+        }
+
+        async function getStudentQuizViaFunction(quizId) {
+            return callQuizFunction('getStudentQuiz', { method: 'GET', query: { quizId } });
+        }
+
+        async function startStudentQuizViaFunction(quizId) {
+            return callQuizFunction('startStudentQuiz', { body: { quizId } });
+        }
+
+        async function submitStudentQuizViaFunction(quizId, attemptId, answers) {
+            return callQuizFunction('submitStudentQuiz', { body: { quizId, attemptId, answers } });
+        }
+
         async function createManagedUserViaFunction(input) {
             const currentUser = firebaseAuth.currentUser;
             if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
