@@ -408,39 +408,54 @@ export const teacherStudents = onRequest(async (req, res) => {
   try {
     let query = db.collection("users")
       .where("teacherUid", "==", actor.uid)
-      .orderBy(FieldPath.documentId())
-      .limit(200);
+      .orderBy(FieldPath.documentId());
+    let pageCursor = null;
     if (cursor) {
       const cursorSnap = await db.collection("users").doc(cursor).get();
       if (!cursorSnap.exists || cursorSnap.data()?.teacherUid !== actor.uid) {
         return send(res, 400, { error: "Invalid cursor" });
       }
-      query = query.startAfter(cursorSnap);
+      pageCursor = cursorSnap;
     }
-    const snapshot = await query.get();
-    const students = snapshot.docs
-      .map((doc) => ({ uid: doc.id, ...doc.data() }))
-      .filter((student) =>
-        student.role === "student" &&
-        student.status === "active" &&
-        student.createdBy === actor.uid &&
-        (!classId || student.classId === classId)
-      )
-      .slice(0, limit)
-      .map((student) => ({
-        uid: student.uid,
-        username: student.username || "",
-        name: student.name || student.fullName || "",
-        classId: student.classId || null,
-        mustChangePassword: student.mustChangePassword === true
-      }));
 
+    const students = [];
+    let scanned = 0;
+    let hasMore = false;
+    let lastScanned = pageCursor;
+    while (students.length <= limit) {
+      let pageQuery = query.limit(200);
+      if (lastScanned) pageQuery = pageQuery.startAfter(lastScanned);
+      const page = await pageQuery.get();
+      if (page.empty) break;
+      scanned += page.size;
+      lastScanned = page.docs[page.docs.length - 1];
+      for (const doc of page.docs) {
+        const student = doc.data();
+        if (student.role !== "student" || student.status !== "active" ||
+            student.createdBy !== actor.uid || (classId && student.classId !== classId)) continue;
+        students.push({
+          uid: doc.id,
+          username: student.username || "",
+          name: student.name || student.fullName || "",
+          classId: student.classId || null,
+          mustChangePassword: student.mustChangePassword === true
+        });
+        if (students.length > limit) break;
+      }
+      if (students.length > limit) {
+        hasMore = true;
+        break;
+      }
+      if (page.size < 200) break;
+    }
+
+    const pageStudents = students.slice(0, limit);
     return send(res, 200, {
       ok: true,
-      students,
+      students: pageStudents,
       limit,
-      scanned: snapshot.size,
-      nextCursor: snapshot.size === 200 ? snapshot.docs[snapshot.docs.length - 1].id : null
+      scanned,
+      nextCursor: hasMore && lastScanned ? lastScanned.id : null
     });
   } catch (error) {
     console.error("teacherStudents failed", error);
@@ -972,7 +987,11 @@ export const teacherSubmissions = onRequest(async (req, res) => {
         totalQuestions: Number(data.totalQuestions || 0),
         timeTakenSec: Number(data.timeTakenSec || 0),
         submittedAt: data.submittedAt?.toDate?.().toISOString?.() || null,
-        review: Array.isArray(data.review) ? data.review : []
+        review: Array.isArray(data.review) ? data.review.slice(0, 100).map((item) => ({
+          questionId: typeof item?.questionId === "string" ? item.questionId : "",
+          selected: OPTION_KEYS.includes(item?.selected) ? item.selected : "",
+          correct: item?.correct === true
+        })) : []
       };
     });
     return send(res, 200, {
