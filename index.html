@@ -2238,10 +2238,30 @@
                 if (['answer', 'correctAnswer', 'explanation'].some(key => Object.prototype.hasOwnProperty.call(data, key))) {
                     throw new Error('Phát hiện trường đáp án trong dữ liệu câu hỏi; đã dừng tải đề.');
                 }
-                return { ...data, id: doc.id };
+                const questionId = String(doc.id || '');
+                const questionText = String(data.text || data.question || '').trim();
+                const options = data.options;
+                if (!/^[A-Za-z0-9_-]{1,128}$/.test(questionId) ||
+                    !questionText || questionText.length > 2000 ||
+                    !options || typeof options !== 'object' ||
+                    !['A', 'B', 'C', 'D'].every(key =>
+                        typeof options[key] === 'string' && options[key].trim().length > 0 && options[key].length <= 500) ||
+                    Object.keys(options).some(key => !['A', 'B', 'C', 'D'].includes(key)) ||
+                    (data.image != null && (typeof data.image !== 'string' ||
+                        data.image.length > 2048 || !/^https:\/\//i.test(data.image)))) {
+                    throw new Error('Cấu trúc câu hỏi không hợp lệ; đã dừng tải đề.');
+                }
+                return {
+                    id: questionId, text: questionText,
+                    options: { A: options.A, B: options.B, C: options.C, D: options.D },
+                    image: data.image || null,
+                    order: Number.isInteger(data.order) && data.order >= 0 ? data.order : 0
+                };
             });
-            if (!questions.length || questions.length !== Number(quiz.questionCount)) {
-                throw new Error('Số lượng câu hỏi không khớp metadata của đề.');
+            if (!questions.length || questions.length > 100 ||
+                questions.length !== Number(quiz.questionCount) ||
+                new Set(questions.map(question => question.id)).size !== questions.length) {
+                throw new Error('Số lượng hoặc mã câu hỏi không hợp lệ.');
             }
             if (!includePracticeAnswers) return { quiz: { ...quiz, id: quizSnap.id }, questions };
 
@@ -2337,55 +2357,66 @@
                 throw new Error('Đề không thuộc lớp được phân công hoặc chưa xuất bản.');
             }
             if (!Array.isArray(questions) || !questions.length || questions.length > 100 ||
-                !answerKeys || typeof answerKeys !== 'object' || !userAnswers || typeof userAnswers !== 'object') {
+                !answerKeys || typeof answerKeys !== 'object' || Array.isArray(answerKeys) ||
+                !userAnswers || typeof userAnswers !== 'object' || Array.isArray(userAnswers)) {
                 throw new Error('Dữ liệu bài luyện tập không hợp lệ.');
             }
+            const questionIds = new Set();
             let correctCount = 0;
             const normalizedAnswers = {};
-            const review = [];
-            const questionsSnapshot = [];
             for (const question of questions) {
-                if (['answer', 'correctAnswer', 'explanation'].some(key =>
-                    Object.prototype.hasOwnProperty.call(question, key))) {
-                    throw new Error('Câu hỏi chứa dữ liệu đáp án; đã dừng nộp bài.');
+                const questionId = String(question?.id || '');
+                const text = String(question?.text || '').trim();
+                const options = question?.options;
+                if (!/^[A-Za-z0-9_-]{1,128}$/.test(questionId) || questionIds.has(questionId) ||
+                    !text || text.length > 2000 ||
+                    !options || typeof options !== 'object' ||
+                    !['A', 'B', 'C', 'D'].every(key =>
+                        typeof options[key] === 'string' && options[key].trim().length > 0 && options[key].length <= 500) ||
+                    Object.keys(options).some(key => !['A', 'B', 'C', 'D'].includes(key)) ||
+                    ['answer', 'correctAnswer', 'explanation'].some(key =>
+                        Object.prototype.hasOwnProperty.call(question, key)) ||
+                    (question.image != null && (typeof question.image !== 'string' ||
+                        question.image.length > 2048 || !/^https:\/\//i.test(question.image)))) {
+                    throw new Error('Cấu trúc câu hỏi luyện tập không hợp lệ.');
                 }
-                const key = answerKeys[question.id];
-                if (!key || !['A', 'B', 'C', 'D'].includes(key.answer)) {
-                    throw new Error('Thiếu đáp án luyện tập cho một hoặc nhiều câu.');
+                questionIds.add(questionId);
+                const key = answerKeys[questionId];
+                if (!key || !['A', 'B', 'C', 'D'].includes(key.answer) ||
+                    String(key.explanation || '').length > 3000) {
+                    throw new Error('Thiếu hoặc sai đáp án luyện tập.');
                 }
-                const selected = ['A', 'B', 'C', 'D'].includes(userAnswers[question.id])
-                    ? userAnswers[question.id] : '';
-                const correct = selected !== '' && selected === key.answer;
-                if (correct) correctCount++;
-                normalizedAnswers[question.id] = selected;
-                review.push({
-                    questionId: question.id, selected, correct,
-                    correctAnswer: key.answer, explanation: String(key.explanation || '')
-                });
-                questionsSnapshot.push({
-                    id: question.id, text: String(question.text || question.question || ''),
-                    options: question.options || {}, image: question.image || null,
-                    order: Number(question.order || 0)
-                });
+                const rawSelected = userAnswers[questionId];
+                if (rawSelected != null && rawSelected !== '' &&
+                    !['A', 'B', 'C', 'D'].includes(rawSelected)) {
+                    throw new Error('Lựa chọn trả lời không hợp lệ.');
+                }
+                const selected = rawSelected || '';
+                if (selected && selected === key.answer) correctCount++;
+                normalizedAnswers[questionId] = selected;
+            }
+            if (Object.keys(answerKeys).length !== questions.length ||
+                Object.keys(userAnswers).some(id => !questionIds.has(id))) {
+                throw new Error('Dữ liệu đáp án hoặc lựa chọn không khớp bộ câu hỏi.');
             }
             const totalQuestions = questions.length;
             const score = Math.round((correctCount / totalQuestions) * 1000) / 1000 * 10;
+            const safeTime = Number(timeTakenSec);
+            const boundedTime = Number.isFinite(safeTime) ? Math.max(0, Math.min(86400, Math.floor(safeTime))) : 0;
             const submissionRef = firestoreDb.collection('submissions').doc();
             const submission = {
-                id: submissionRef.id, quizId: quiz.id, quizTitle: String(quiz.title || ''),
-                categoryId: quiz.categoryId, teacherUid: quiz.teacherUid,
+                quizId: String(quiz.id || ''),
+                categoryId: quiz.categoryId,
+                teacherUid: quiz.teacherUid,
                 studentUid: authUser.uid,
-                username: String(profile.username || ''),
-                studentName: String(profile.name || profile.fullName || ''),
-                score, correctCount, wrongCount: totalQuestions - correctCount,
-                totalQuestions, timeTakenSec: Math.max(0, Math.min(86400, Number(timeTakenSec) || 0)),
-                timeTakenSource: 'client-practice-estimate',
-                userAnswers: normalizedAnswers, questionsSnapshot, review,
+                score,
+                userAnswers: normalizedAnswers,
+                totalQuestions,
                 submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                gradingVersion: 1, practiceOnly: true
+                practiceOnly: true
             };
             await submissionRef.set(submission);
-            return submission;
+            return { id: submissionRef.id, ...submission, timeTakenSec: boundedTime, correctCount };
         }
 
         async function deleteTeacherQuizFromCloud(quizId) {
