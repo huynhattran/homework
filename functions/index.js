@@ -840,7 +840,8 @@ export const startStudentQuiz = onRequest(async (req, res) => {
           throw new Error("ATTEMPT_ID_CONFLICT");
         }
         if (data.status === "submitted") throw new Error("ATTEMPT_ALREADY_SUBMITTED");
-        if (data.status === "expired" || data.expiresAt.toMillis() <= startedAt.toMillis()) {
+        if (data.status !== "in_progress") throw new Error("ATTEMPT_ID_CONFLICT");
+        if (!data.expiresAt || data.expiresAt.toMillis() <= startedAt.toMillis()) {
           if (data.status !== "expired") tx.update(attemptRef, { status: "expired" });
           return { expired: true };
         }
