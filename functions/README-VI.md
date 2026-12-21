@@ -122,3 +122,9 @@ node functions/scripts/migrate-legacy-quizzes.mjs --project=eduquiz-bef6d --appl
 ```
 
 Không chạy chế độ `--apply` trong CI hoặc tự động. Chưa có dữ liệu Firebase nào được đọc hoặc thay đổi trong quá trình phát triển công cụ này.
+
+## API danh sách dành cho học sinh
+
+- `GET /studentQuizzes?limit=50&cursor=<quiz-id>`: chỉ liệt kê metadata đề đã xuất bản thuộc lớp và giáo viên gắn với hồ sơ học sinh đang đăng nhập. Không trả câu hỏi hoặc đáp án; nội dung câu hỏi chỉ được tải qua `getStudentQuiz`, sau khi kiểm tra quyền.
+- `GET /studentSubmissions?limit=50&cursor=<submission-id>`: chỉ trả kết quả của UID học sinh hiện tại, gồm điểm, số câu đúng/sai, thời gian và review đã lọc các trường cho phép.
+- Frontend đã có transport adapters cho hai API này và adapter tạo đề phía giáo viên. Các adapter vẫn chưa nối vào màn hình và feature flags vẫn tắt.
