@@ -27,7 +27,7 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 
 ## Cổng bắt buộc trước khi mở website
 
-1. CI đầy đủ đã thành công trên commit `322ead0286dc9d1935308465e903d49b001761ee`: [run 50789748912](https://github.com/huynhattran/homework/actions/runs/50789748912). Commit cleanup sau đó đang được CI xác nhận riêng; không coi run cũ là xác nhận cho commit mới.
+1. CI đầy đủ đã thành công trên commit mới nhất `74e936cdfcdaa358bb52dee20709b3ccecf8c716`: [run 50795380912](https://github.com/huynhattran/homework/actions/runs/50795380912). Các bước unit test, Firestore Rules Emulator, Spark candidate Rules Emulator, Functions integration, kiểm tra cú pháp JavaScript và Playwright holding-screen smoke đều thành công.
 2. Rà soát diff cuối cùng của `index.html`, `firestore.spark.rules`, `firestore.indexes.json` và các test. Candidate Rules hiện khóa ghi câu hỏi/answer key sau khi đề được xuất bản.
 3. Hoàn thiện chuyển đổi giao diện: đăng nhập, lớp, danh sách học sinh, danh sách đề, làm bài luyện tập, nộp bài, lịch sử điểm luyện tập và tài liệu chỉ đọc.
 4. Thêm kiểm thử giao diện thực tế trên project thử nghiệm và tài khoản giả lập; không thử bằng hồ sơ học sinh thật.
@@ -36,6 +36,16 @@ Tài liệu này là cổng kiểm tra trước khi phát hành, không phải x
 7. Chỉ sau khi các bước trên đạt mới xem xét thay Firestore Rules production bằng candidate Rules.
 8. Chỉ sau khi Rules đã được kiểm tra trên project thử nghiệm mới xem xét hợp nhất nhánh phát hành GitHub Pages.
 9. Sau phát hành, kiểm tra trang công khai, đăng nhập, phân quyền hai lớp thử nghiệm và đăng xuất trên trình duyệt.
+
+## Cấu hình triển khai đã chuẩn bị và phần cần chủ dự án xác nhận
+
+- Workflow GitHub Pages đã có tại `.github/workflows/deploy-pages.yml`; workflow build đúng một tệp `index.html`, tạo `.nojekyll`, rồi deploy artifact bằng GitHub Pages Actions.
+- Workflow chỉ tự chạy khi có push vào nhánh `main`; cũng có `workflow_dispatch` để chạy thủ công. PR chưa được hợp nhất nên workflow chưa phát hành website.
+- Firebase web config trong `index.html` đang trỏ đúng project ID `eduquiz-bef6d`. Web API key là cấu hình client công khai, không phải service-account/private key; không dùng nó làm cơ chế bảo mật.
+- App Check site key hiện để trống và App Check chưa được kích hoạt. Không bật một provider có thể phát sinh chi phí khi chưa xác nhận giới hạn miễn phí và cấu hình provider.
+- Trước khi thử đăng nhập trên tên miền Pages, chủ dự án cần vào Firebase Console của `eduquiz-bef6d`: bật Authentication provider Email/Password nếu chưa bật; thêm `huynhattran.github.io` vào Authorized domains; và tạo tài khoản thử nghiệm cùng hồ sơ role/status tương ứng bằng dữ liệu giả.
+- Cấu hình Pages source phải là GitHub Actions trong Settings → Pages. Quyền này thuộc cài đặt repository; không thể xác nhận hoặc thay đổi chỉ bằng commit mã nguồn.
+- Chỉ mục Firestore trong `firestore.indexes.json` đã có trong repository nhưng chưa được triển khai lên Firebase project. Không deploy indexes hoặc candidate Rules production trước khi có project thử nghiệm và kiểm thử luồng đăng nhập/dữ liệu đầy đủ.
 
 ## Tài khoản
 
@@ -54,4 +64,4 @@ Không gửi mật khẩu, mã xác thực, service-account key hoặc thông ti
 
 ## Trạng thái phát hành hiện tại
 
-**Chưa phát hành.** Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi mọi cổng bắt buộc đạt.
+**Chưa phát hành.** CI trên commit hiện tại đã đạt, nhưng kiểm thử trình duyệt mới chỉ xác nhận holding screen. Giữ `SPARK_ONLY_PUBLIC_MODE = true`, giữ production `firestore.rules` deny-by-default, không hợp nhất PR và không deploy cho đến khi cấu hình Firebase Console, kiểm thử E2E với tài khoản giả và xác minh Rules/queries trên project thử nghiệm hoàn tất.
