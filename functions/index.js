@@ -368,6 +368,7 @@ export const moveStudentToClass = onRequest(async (req, res) => {
 });
 
 export const health = onRequest(async (req, res) => {
+  if (cors(req, res)) return;
   if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
   try {
     await db.collection("_system").doc("health").get();
