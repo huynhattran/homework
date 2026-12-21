@@ -70,3 +70,12 @@ Spark-only phù hợp với website tĩnh và nội dung luyện tập công kha
 - Trước khi phát hành, cần một lượt kiểm thử trình duyệt thực tế trên artifact Pages và kiểm tra nội dung tĩnh để xác nhận không có dữ liệu học sinh, answer key riêng tư hoặc thông tin bí mật.
 - PR #5 hiện chỉ là nhánh kế hoạch và kiểm tra bảo vệ; CI #494 đã thành công. PR chưa được merge và workflow Pages chưa được kích hoạt từ nhánh này.
 
+
+
+## Trạng thái chế độ phát hành an toàn
+
+- `index.html` hiện bật `SPARK_ONLY_PUBLIC_MODE = true`: khi mở trang, ứng dụng đăng xuất phiên Firebase còn sót lại, không khôi phục phiên cũ và hiển thị trang giới thiệu tĩnh.
+- Các màn hình đăng nhập, quản lý lớp, tài khoản học sinh, bài thi và bảng điểm bị khóa trong chế độ này. Điều hướng đến các màn hình nội bộ sẽ quay lại trang giới thiệu.
+- Chưa có bộ câu hỏi công khai được chủ dự án xác nhận để đưa lên website; vì vậy không tự ý xuất bản dữ liệu hoặc đáp án đang có.
+- Script kiểm tra frontend có thêm các điều kiện bắt buộc cho chế độ giới thiệu an toàn. Đây là kiểm tra mã nguồn tự động, không thay thế kiểm thử trình duyệt thật.
+- Cấu hình GitHub Pages trong Settings chưa thể đọc bằng quyền công cụ GitHub hiện có. Chủ dự án cần xác nhận Source là **GitHub Actions** trước khi phát hành; không bật billing.
