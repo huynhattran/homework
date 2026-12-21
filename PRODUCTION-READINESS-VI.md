@@ -5,11 +5,11 @@ Repository: `huynhattran/homework`
 
 ## Kết luận
 
-Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng cho người dùng thật**. Frontend đã có các API adapters và nhánh server-backed, nhưng chưa hoàn tất thay thế toàn bộ luồng Firestore cũ. `USE_SERVER_DATA_FLOW`, `USE_SERVER_QUIZ_FLOW` và `USE_SERVER_ACCOUNT_PROVISIONING` vẫn tắt; một số luồng cũ, gồm đồng bộ đề và lưu dữ liệu client, vẫn còn trong mã. Cloud Functions chưa deploy và dữ liệu chưa migration.
+Có thể chuẩn bị hosting tĩnh bằng GitHub Pages, nhưng **chưa nên mở ứng dụng cho người dùng thật**. Rà soát `index.html` trên nhánh backend xác nhận Firestore trực tiếp từ trình duyệt hiện chỉ đọc hồ sơ `users/{uid}` của chính người đăng nhập; dữ liệu nghiệp vụ đi qua các adapter Firebase Functions. Tuy nhiên `USE_SERVER_DATA_FLOW`, `USE_SERVER_QUIZ_FLOW` và `USE_SERVER_ACCOUNT_PROVISIONING` vẫn tắt; logic lưu trữ cục bộ/đề cũ vẫn còn và chưa được xác minh end-to-end. Cloud Functions chưa deploy và dữ liệu chưa migration.
 
 ## Các điểm chặn đã xác minh
 
-1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Backend adapters đã được chuẩn bị, nhưng frontend vẫn còn code Firestore cũ và chưa chuyển đổi end-to-end. Không nới Rules thành public read/write.
+1. **Firestore Rules đang khóa phần lớn ứng dụng.** `firestore.rules` chỉ cho người dùng đọc hồ sơ `users/{uid}` của chính họ; mọi ghi vào `users` và mọi truy cập collection khác đều bị từ chối. Các adapter backend đã được nối có điều kiện; rà soát mã hiện tại không thấy truy cập trực tiếp từ browser vào các collection nghiệp vụ. Chỉ hồ sơ cá nhân được đọc trực tiếp. Không nới Rules thành public read/write.
 
 2. **Cấp tài khoản:** có adapter cấp tài khoản qua Cloud Functions, nhưng `USE_SERVER_ACCOUNT_PROVISIONING` hiện tắt. Phải xác minh mọi đường cấp tài khoản cũ đã bị vô hiệu hóa trong luồng đang chạy trước khi bật; không coi adapter là migration hoàn tất.
 
