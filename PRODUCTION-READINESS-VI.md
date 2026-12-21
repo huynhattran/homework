@@ -80,8 +80,9 @@ Nhánh backend bổ sung `GET /teacherSubmissions`. Endpoint yêu cầu giáo vi
 
 ## Cập nhật quản lý đề thi
 
-- Đã bổ sung manageTeacherQuiz: giáo viên chỉ cập nhật metadata và publish/unpublish đề schema v2 do mình sở hữu.
-- Không cho sửa câu hỏi/answer key qua endpoint metadata; không cho xóa đề để tránh mất lịch sử và race condition với attempt đang được tạo. Endpoint chưa nối UI/deploy và cần kiểm thử tích hợp.
+- Đã bổ sung getTeacherQuiz/updateTeacherQuiz để đọc/sửa câu hỏi và answer key riêng tư cho đúng giáo viên sở hữu.
+- Chỉ cho sửa nội dung khi đề chưa có attempt/submission; thời lượng khóa sau attempt đầu tiên; không hỗ trợ xóa đề để bảo toàn lịch sử.
+- Frontend editor đã nối adapter có điều kiện, nhưng feature flag tắt và backend chưa deploy; cần kiểm thử tích hợp trước production.
 
 
 ## Cập nhật tích hợp backend
