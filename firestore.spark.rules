@@ -281,7 +281,7 @@ function writingQuizForStudent(quizId) {
       // Writing submissions are owned by one student; only the assigned teacher can grade them.
       allow create: if (isStudent()
         && request.resource.data.type == "writing"
-        && request.resource.data.keys().hasOnly(["id","type","assignmentId","quizId","quizTitle","classId","categoryId","studentId","studentUid","teacherUid","username","studentName","writingTask","essayText","wordCount","status","startedAt","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt"])
+        && request.resource.data.keys().hasOnly(["id","type","assignmentId","quizId","quizTitle","classId","categoryId","studentId","studentUid","teacherUid","username","studentName","writingTask","essayText","wordCount","status","startedAt","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt","antiCheat"])
         && request.resource.data.keys().hasAll(["type","quizId","categoryId","studentUid","teacherUid","writingTask","essayText","wordCount","status"])
         && request.resource.data.studentUid == request.auth.uid
         && request.resource.data.studentId == request.auth.uid
@@ -291,10 +291,22 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.status == "in_progress"
         && request.resource.data.writingTask in ["task1","task2"]
         && request.resource.data.essayText is string && request.resource.data.essayText.size() <= 30000
-        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000)
+        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000
+        && request.resource.data.antiCheat is map
+        && request.resource.data.antiCheat.keys().hasOnly(["tabSwitchCount","totalAwayMs","fullscreenExits","pasteCount","events"])
+        && request.resource.data.antiCheat.tabSwitchCount is int
+        && request.resource.data.antiCheat.tabSwitchCount >= 0 && request.resource.data.antiCheat.tabSwitchCount <= 1000
+        && request.resource.data.antiCheat.totalAwayMs is int
+        && request.resource.data.antiCheat.totalAwayMs >= 0 && request.resource.data.antiCheat.totalAwayMs <= 86400000
+        && request.resource.data.antiCheat.fullscreenExits is int
+        && request.resource.data.antiCheat.fullscreenExits >= 0 && request.resource.data.antiCheat.fullscreenExits <= 1000
+        && request.resource.data.antiCheat.pasteCount is int
+        && request.resource.data.antiCheat.pasteCount >= 0 && request.resource.data.antiCheat.pasteCount <= 1000
+        && request.resource.data.antiCheat.events is list
+        && request.resource.data.antiCheat.events.size() <= 60)
         || (isStudent()
-        && request.resource.data.keys().hasOnly(["quizId","categoryId","teacherUid","studentUid","score","userAnswers","totalQuestions","submittedAt","practiceOnly"])
-        && request.resource.data.keys().hasAll(["quizId","categoryId","teacherUid","studentUid","score","userAnswers","totalQuestions","submittedAt","practiceOnly"])
+        && request.resource.data.keys().hasOnly(["quizId","categoryId","teacherUid","studentUid","score","userAnswers","totalQuestions","submittedAt","practiceOnly","antiCheat"])
+        && request.resource.data.keys().hasAll(["quizId","categoryId","teacherUid","studentUid","score","userAnswers","totalQuestions","submittedAt","practiceOnly","antiCheat"])
         && request.resource.data.studentUid == request.auth.uid
         && request.resource.data.teacherUid == profile().teacherUid
         && request.resource.data.categoryId == profile().classId
@@ -302,7 +314,19 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.userAnswers is map
         && request.resource.data.score is number && request.resource.data.score >= 0 && request.resource.data.score <= 10
         && request.resource.data.totalQuestions is int && request.resource.data.totalQuestions >= 1 && request.resource.data.totalQuestions <= 100
-        && request.resource.data.practiceOnly == true);
+        && request.resource.data.practiceOnly == true
+        && request.resource.data.antiCheat is map
+        && request.resource.data.antiCheat.keys().hasOnly(["tabSwitchCount","totalAwayMs","fullscreenExits","pasteCount","events"])
+        && request.resource.data.antiCheat.tabSwitchCount is int
+        && request.resource.data.antiCheat.tabSwitchCount >= 0 && request.resource.data.antiCheat.tabSwitchCount <= 1000
+        && request.resource.data.antiCheat.totalAwayMs is int
+        && request.resource.data.antiCheat.totalAwayMs >= 0 && request.resource.data.antiCheat.totalAwayMs <= 86400000
+        && request.resource.data.antiCheat.fullscreenExits is int
+        && request.resource.data.antiCheat.fullscreenExits >= 0 && request.resource.data.antiCheat.fullscreenExits <= 1000
+        && request.resource.data.antiCheat.pasteCount is int
+        && request.resource.data.antiCheat.pasteCount >= 0 && request.resource.data.antiCheat.pasteCount <= 1000
+        && request.resource.data.antiCheat.events is list
+        && request.resource.data.antiCheat.events.size() <= 60);
 
       allow update: if (isStudent()
         && resource.data.type == "writing" && resource.data.studentUid == request.auth.uid
@@ -313,9 +337,16 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.quizId == resource.data.quizId
         && request.resource.data.type == "writing"
         && request.resource.data.status in ["in_progress","submitted"]
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["essayText","wordCount","status","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt"])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["essayText","wordCount","status","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt","antiCheat"])
         && request.resource.data.essayText is string && request.resource.data.essayText.size() <= 30000
-        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000)
+        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000
+        && request.resource.data.antiCheat is map
+        && request.resource.data.antiCheat.keys().hasOnly(["tabSwitchCount","totalAwayMs","fullscreenExits","pasteCount","events"])
+        && request.resource.data.antiCheat.tabSwitchCount is int && request.resource.data.antiCheat.tabSwitchCount >= 0 && request.resource.data.antiCheat.tabSwitchCount <= 1000
+        && request.resource.data.antiCheat.totalAwayMs is int && request.resource.data.antiCheat.totalAwayMs >= 0 && request.resource.data.antiCheat.totalAwayMs <= 86400000
+        && request.resource.data.antiCheat.fullscreenExits is int && request.resource.data.antiCheat.fullscreenExits >= 0 && request.resource.data.antiCheat.fullscreenExits <= 1000
+        && request.resource.data.antiCheat.pasteCount is int && request.resource.data.antiCheat.pasteCount >= 0 && request.resource.data.antiCheat.pasteCount <= 1000
+        && request.resource.data.antiCheat.events is list && request.resource.data.antiCheat.events.size() <= 60)
         || (isTeacher() && resource.data.type == "writing"
         && resource.data.teacherUid == request.auth.uid && ownsClass(resource.data.categoryId)
         && request.resource.data.studentUid == resource.data.studentUid

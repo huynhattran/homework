@@ -4564,7 +4564,8 @@ html.eq-dark .swr-suggest-box {
                 userAnswers: normalizedAnswers,
                 totalQuestions,
                 submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                practiceOnly: true
+                practiceOnly: true,
+                antiCheat: getAntiCheatSnapshot()
             };
             await submissionRef.set(submission);
             return { id: submissionRef.id, ...submission, timeTakenSec: boundedTime, correctCount };
@@ -5354,7 +5355,8 @@ function getQuizAccessStatus(quiz, options = {}) {
                 endAt: state.quizEndAt,
                 answers: state.userAnswers,
                 flagged: state.flaggedQuestions,
-                variant: state.activeQuizVariant
+                variant: state.activeQuizVariant,
+                antiCheat: getAntiCheatSnapshot()
             });
         }
 
@@ -10210,7 +10212,8 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                 status: 'in_progress',
                 startedAt: writingSession.startedAtIso,
                 lastSavedAtText: nowText,
-                lastSavedAt: firebase.firestore.FieldValue.serverTimestamp()
+                lastSavedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                antiCheat: getAntiCheatSnapshot()
             };
 
             writingSession.saveStatus = 'saving';
@@ -10445,7 +10448,8 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                     submittedAt: submittedAtText,
                     submittedAtServer: firebase.firestore.FieldValue.serverTimestamp(),
                     lastSavedAtText: submittedAtText,
-                    lastSavedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    lastSavedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    antiCheat: getAntiCheatSnapshot()
                 };
 
                 await firestoreDb.collection('submissions').doc(writingSession.submissionId).set(submitPatch, { merge: true });
@@ -13029,6 +13033,146 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                 showToast('Không thể mở lại bài: ' + (err.message || err), 'error');
             }
         }
+        
+        // ===== ANTI-CHEAT: MCQ + IELTS WRITING =====
+        // Client-side signals are audit hints, not tamper-proof proof of misconduct.
+        const ANTI_CHEAT_GRACE_MS = 1800;
+        const ANTI_CHEAT_MAX_LOG = 60;
+        let _antiCheatGraceTimer = null;
+        let _antiCheatPendingLeaveAt = null;
+        let _antiCheatAssessmentKey = '';
+        let _antiCheatBannerNode = null;
+
+        function createEmptyAntiCheat() {
+            return { tabSwitchCount: 0, totalAwayMs: 0, fullscreenExits: 0,
+                pasteCount: 0, autoSubmittedByAntiCheat: false, lastHiddenAt: null,
+                warningBanner: '', log: [] };
+        }
+        function getAntiCheatTarget() {
+            if (state.currentView === 'quiz_taking' && state.role === 'student') {
+                return { kind: 'mcq', id: String(state.activeQuizId || '') };
+            }
+            if (state.currentView === 'writing_taking' && state.role === 'student') {
+                return { kind: 'writing', id: String(writingSession.quizId || '') };
+            }
+            return null;
+        }
+        function getAntiCheatSnapshot() {
+            const a = state.antiCheat || createEmptyAntiCheat();
+            return {
+                tabSwitchCount: Math.max(0, Number(a.tabSwitchCount) || 0),
+                totalAwayMs: Math.max(0, Number(a.totalAwayMs) || 0),
+                fullscreenExits: Math.max(0, Number(a.fullscreenExits) || 0),
+                pasteCount: Math.max(0, Number(a.pasteCount) || 0),
+                events: (Array.isArray(a.log) ? a.log : []).slice(-ANTI_CHEAT_MAX_LOG)
+                    .map(x => ({ type: String(x.type || 'event').slice(0,32),
+                        at: String(x.at || '').slice(0,40),
+                        awayMs: Number.isFinite(Number(x.awayMs)) ? Math.max(0, Math.min(86400000, Number(x.awayMs))) : 0 }))
+            };
+        }
+        function recordAntiCheatEvent(type, extra = {}) {
+            if (!state.antiCheat) state.antiCheat = createEmptyAntiCheat();
+            if (!Array.isArray(state.antiCheat.log)) state.antiCheat.log = [];
+            state.antiCheat.log.push({ type, at: new Date().toISOString(), ...extra });
+            state.antiCheat.log = state.antiCheat.log.slice(-ANTI_CHEAT_MAX_LOG);
+            state.antiCheat.warningBanner = type === 'tab_return'
+                ? 'Hệ thống ghi nhận bạn đã rời khỏi bài làm. Giáo viên có thể xem nhật ký.'
+                : type === 'fullscreen_exit'
+                    ? 'Bạn đã thoát chế độ toàn màn hình trong khi làm bài.'
+                    : type === 'paste'
+                        ? 'Hệ thống ghi nhận thao tác dán nội dung trong bài Writing.'
+                        : 'Hệ thống ghi nhận một sự kiện cần lưu ý.';
+            updateAntiCheatBanner();
+            if (state.currentView === 'writing_taking' && writingSession.submissionId && typeof flushWritingAutoSave === 'function') {
+                flushWritingAutoSave('anti_cheat').catch(() => {});
+            }
+        }
+        function updateAntiCheatBanner() {
+            const target = getAntiCheatTarget();
+            if (!target) { if (_antiCheatBannerNode) _antiCheatBannerNode.remove(); _antiCheatBannerNode = null; return; }
+            const a = state.antiCheat || createEmptyAntiCheat();
+            const text = 'Giám sát bài làm: rời tab ' + a.tabSwitchCount + ' lần · thoát toàn màn hình ' +
+                a.fullscreenExits + ' lần · dán nội dung ' + a.pasteCount + ' lần.';
+            if (!_antiCheatBannerNode || !_antiCheatBannerNode.isConnected) {
+                _antiCheatBannerNode = document.createElement('div');
+                _antiCheatBannerNode.id = 'eq-anti-cheat-status';
+                _antiCheatBannerNode.className = 'mx-auto max-w-7xl px-3 sm:px-6 pt-2';
+                const inner = document.createElement('div');
+                inner.className = 'rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 flex flex-wrap items-center justify-between gap-2';
+                const status = document.createElement('span'); status.id = 'eq-anti-cheat-status-text';
+                const fsButton = document.createElement('button'); fsButton.type = 'button';
+                fsButton.className = 'rounded-lg border border-amber-300 px-2.5 py-1 hover:bg-amber-100';
+                fsButton.textContent = 'Bật toàn màn hình';
+                fsButton.addEventListener('click', () => { const root = document.documentElement; if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); });
+                inner.append(status, fsButton);
+                _antiCheatBannerNode.appendChild(inner);
+                const app = document.getElementById('app-container');
+                if (app && app.parentNode) app.parentNode.insertBefore(_antiCheatBannerNode, app);
+            }
+            const status = document.getElementById('eq-anti-cheat-status-text');
+            if (status) status.textContent = text + (a.warningBanner ? ' ' + a.warningBanner : '');
+        }
+        function beginAntiCheatAssessment() {
+            const target = getAntiCheatTarget();
+            if (!target || !target.id) return;
+            const key = target.kind + ':' + target.id + ':' + String(state.currentUser?.uid || '');
+            if (key !== _antiCheatAssessmentKey) {
+                _antiCheatAssessmentKey = key;
+                state.antiCheat = createEmptyAntiCheat();
+                if (target.kind === 'writing') writingSession.antiCheat = state.antiCheat;
+            }
+            updateAntiCheatBanner();
+        }
+        function handleAntiCheatLeave(reason) {
+            if (!getAntiCheatTarget() || !state.antiCheat || _antiCheatGraceTimer || state.antiCheat.lastHiddenAt) return;
+            _antiCheatPendingLeaveAt = Date.now();
+            _antiCheatGraceTimer = setTimeout(() => {
+                _antiCheatGraceTimer = null;
+                if (!getAntiCheatTarget() || (document.visibilityState === 'visible' && document.hasFocus?.())) {
+                    _antiCheatPendingLeaveAt = null; return;
+                }
+                state.antiCheat.lastHiddenAt = _antiCheatPendingLeaveAt || Date.now();
+                _antiCheatPendingLeaveAt = null;
+                state.antiCheat.tabSwitchCount = (state.antiCheat.tabSwitchCount || 0) + 1;
+                recordAntiCheatEvent(reason || 'tab_hide');
+                if (state.currentView === 'quiz_taking') saveQuizProgress();
+            }, ANTI_CHEAT_GRACE_MS);
+        }
+        function handleAntiCheatReturn() {
+            if (_antiCheatGraceTimer) { clearTimeout(_antiCheatGraceTimer); _antiCheatGraceTimer = null; _antiCheatPendingLeaveAt = null; return; }
+            if (!getAntiCheatTarget() || !state.antiCheat?.lastHiddenAt) return;
+            const awayMs = Math.max(0, Date.now() - state.antiCheat.lastHiddenAt);
+            state.antiCheat.lastHiddenAt = null;
+            state.antiCheat.totalAwayMs = (state.antiCheat.totalAwayMs || 0) + awayMs;
+            recordAntiCheatEvent('tab_return', { awayMs });
+            if (state.currentView === 'quiz_taking') saveQuizProgress();
+            showToast('Đã ghi nhận việc rời khỏi bài làm.', 'error');
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') handleAntiCheatLeave('tab_hide');
+            else handleAntiCheatReturn();
+        });
+        window.addEventListener('blur', () => handleAntiCheatLeave('window_blur'));
+        window.addEventListener('focus', handleAntiCheatReturn);
+        document.addEventListener('fullscreenchange', () => {
+            if (!getAntiCheatTarget() || document.fullscreenElement) return;
+            state.antiCheat = state.antiCheat || createEmptyAntiCheat();
+            state.antiCheat.fullscreenExits = (state.antiCheat.fullscreenExits || 0) + 1;
+            recordAntiCheatEvent('fullscreen_exit');
+        });
+        document.addEventListener('paste', (event) => {
+            if (state.currentView !== 'writing_taking' || state.role !== 'student') return;
+            state.antiCheat = state.antiCheat || createEmptyAntiCheat();
+            state.antiCheat.pasteCount = (state.antiCheat.pasteCount || 0) + 1;
+            recordAntiCheatEvent('paste');
+        }, true);
+        beginAntiCheatAssessment();
+        setInterval(() => {
+            if (getAntiCheatTarget()) { beginAntiCheatAssessment(); updateAntiCheatBanner(); }
+            else if (_antiCheatBannerNode) { _antiCheatBannerNode.remove(); _antiCheatBannerNode = null; _antiCheatAssessmentKey = ''; }
+        }, 700);
+        // ===== END ANTI-CHEAT =====
+
         // ==================== END IELTS WRITING MODULE ===========================
 
 
