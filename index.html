@@ -6948,7 +6948,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                 </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
 
             container.innerHTML = `
-                <div class="fixed inset-x-0 top-16 bottom-0 z-10 overflow-hidden flex flex-col gap-3 px-[22px] pb-3">
+                <div class="class-workspace-viewport fixed inset-x-0 top-[4.5rem] bottom-6 z-10 overflow-hidden flex flex-col gap-2 px-[22px] pb-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-arrow-left"></i>Danh sách lớp</button>
                         <div class="flex items-center gap-2">
@@ -9154,7 +9154,11 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                 .question{break-inside:avoid;margin:0 0 16px}.question p{margin:0 0 7px}.options{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;padding-left:12px}
                 .answer-key{break-before:page}.answer-key h2{text-align:center}.keys{line-height:2.1}
                 @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-                </style></head><body>
+                /* Teacher class workspace: lock page scroll and hide visible scrollbars while retaining inner scrolling. */
+html:has(.class-workspace-viewport), body:has(.class-workspace-viewport) { height: 100%; overflow: hidden !important; }
+body:has(.class-workspace-viewport) * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+body:has(.class-workspace-viewport) *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+</style></head><body>
                 <h1>${safe(quiz.title)}</h1><div class="meta">${safe(quiz.subject || 'Môn học')} · ${questions.length} câu · Thời gian: ${Number(quiz.duration) || 0} phút</div>
                 <div class="student"><span>Họ và tên: ...................................................</span><span>Lớp: ....................</span></div>
                 ${examHtml}
