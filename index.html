@@ -6694,6 +6694,12 @@ function getQuizAccessStatus(quiz, options = {}) {
             navigateView('teacher_students');
         }
 
+        function openTeacherClassAssignments() {
+            state.teacherClassWorkspace = 'assignments';
+            state.teacherClassTab = 'assignments';
+            renderCurrentView();
+        }
+
         function returnTeacherClassOverview() {
             state.teacherClassWorkspace = 'overview';
             state.teacherClassTab = 'quizzes';
@@ -6908,7 +6914,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                     </button>
                 </div>
                 <div class="mt-5 flex justify-end">
-                    <button type="button" onclick="switchTeacherClassTab('assignments')" class="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"><i class="fa-solid fa-book-open"></i>Bài tập và tài liệu lớp</button>
+                    <button type="button" onclick="openTeacherClassAssignments()" class="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"><i class="fa-solid fa-book-open"></i>Bài tập và tài liệu lớp</button>
                 </div>`;
             const mainWorkspace = workspace === 'overview'
                 ? workspaceCards
