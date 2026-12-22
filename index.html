@@ -6727,7 +6727,8 @@ function getQuizAccessStatus(quiz, options = {}) {
             const activeQuizType = state.teacherQuizTypeTab === 'writing' ? 'writing' : 'mcq';
             const visibleQuizzes = activeQuizType === 'writing' ? writingQuizzes : mcqQuizzes;
             const materials = state.classMaterials.filter(m => m.classId === cat.id);
-            const activeTab = state.teacherClassTab === 'assignments' ? 'assignments' : 'quizzes';
+            const activeTab = ['students', 'assignments'].includes(state.teacherClassTab) ? state.teacherClassTab : 'quizzes';
+            const classStudents = state.users.filter(u => u.classId === cat.id).sort((a,b) => String(a.username || '').localeCompare(String(b.username || ''), 'vi', {numeric:true, sensitivity:'base'}));
 
             const rowsHtml = visibleQuizzes.length === 0 
                 ? `<tr><td colspan="6" class="py-12 text-center text-slate-400 text-sm">Chưa có bài kiểm tra nào trong ${escapeHtml(cat.name)}. Bấm "Thêm bài kiểm tra" để tạo hoặc bóc tách đề từ Word/PDF/HTML.</td></tr>`
@@ -6804,7 +6805,12 @@ function getQuizAccessStatus(quiz, options = {}) {
                     </div>
                 `;
 
-            const activeSectionHtml = activeTab === 'quizzes' ? `
+            const classStudentRows = classStudents.map(u => {
+                const clsOptions = state.categories.filter(c => c.ownerUid === state.currentUser?.uid).map(c => '<option value="' + escapeHtml(c.id) + '" ' + (u.classId === c.id ? 'selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
+                return '<tr class="hover:bg-slate-50"><td class="px-4 py-3 font-semibold text-slate-800">' + escapeHtml(u.username || u.name || 'Học sinh') + '</td><td class="px-4 py-3 text-xs text-slate-500">' + escapeHtml(u.name || '') + '</td><td class="px-4 py-3 text-right">' + (USE_SERVER_DATA_FLOW ? '<select onchange="moveManagedStudent(\'' + escapeHtml(u.username) + '\',this.value)" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"><option value="">Chuyển lớp</option>' + clsOptions + '</select>' : '<span class="text-xs text-slate-400">Chỉ xem</span>') + '</td></tr>';
+            }).join('') || '<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-slate-400">Lớp này chưa có học sinh.</td></tr>';
+            const studentsSectionHtml = '<section class="bg-white border border-slate-200 rounded-2xl overflow-hidden"><div class="p-4 border-b border-slate-200"><h3 class="font-bold text-slate-800">Học sinh lớp ' + escapeHtml(cat.name) + '</h3><p class="text-xs text-slate-500 mt-1">' + classStudents.length + ' học sinh</p></div><div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr><th class="px-4 py-3">Tài khoản</th><th class="px-4 py-3">Họ tên</th><th class="px-4 py-3 text-right">Chuyển lớp</th></tr></thead><tbody class="divide-y divide-slate-100 text-sm">' + classStudentRows + '</tbody></table></div>' + (USE_SPARK_CLIENT_CLASS_FLOW ? '<p class="m-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">Tạo tài khoản học sinh cần cấp quyền máy chủ; chế độ Spark hiện chỉ cho phép xem danh sách để bảo vệ dữ liệu.</p>' : '<div class="p-4"><button type="button" onclick="navigateView(\'teacher_students\')" class="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Thêm / cấp tài khoản học sinh</button></div>') + '</section>';
+            const activeSectionHtml = activeTab === 'students' ? studentsSectionHtml : activeTab === 'quizzes' ? `
                 <!-- Bài kiểm tra Section -->
 <div class="flex flex-wrap items-center gap-2 mb-3">
   <button type="button" onclick="switchTeacherQuizTypeTab('mcq')" class="px-3 py-2 rounded-xl text-xs font-semibold border bg-blue-50 text-blue-700">Trắc nghiệm</button>
@@ -6894,7 +6900,10 @@ function getQuizAccessStatus(quiz, options = {}) {
                     </div>
 
                     <!-- Class Sub-tabs: Bài kiểm tra vs Bài tập -->
-                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs w-fit">
+                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs w-fit flex-wrap">
+                        <button type="button" onclick="switchTeacherClassTab('students')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center gap-2 ${activeTab === 'students' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
+                            <i class="fa-solid fa-users"></i><span>Học sinh (${classStudents.length})</span>
+                        </button>
                         <button type="button" onclick="switchTeacherClassTab('quizzes')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center gap-2 ${activeTab === 'quizzes' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
                             <i class="fa-solid fa-file-signature"></i>
                             <span>Bài kiểm tra (${classQuizzes.length})</span>
