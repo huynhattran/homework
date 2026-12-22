@@ -8281,6 +8281,98 @@ html.eq-dark .swr-suggest-box {
             return classId;
         }
 
+        function getQuizAccessStatus(quiz, options = {}) {
+            if (!quiz || !state.currentUser || state.role !== 'student') {
+                return { allowed: false, code: 'wrong_class', reason: 'Không có quyền truy cập đề thi.', attemptsUsed: 0, maxAttempts: 0, remainingAttempts: null, openAtMs: null, closeAtMs: null, badgeText: '', badgeClass: '' };
+            }
+            const assignedClassId = getCurrentStudentClassId();
+            if (!assignedClassId || quiz.categoryId !== assignedClassId) {
+                return { allowed: false, code: 'wrong_class', reason: 'Bài kiểm tra này không thuộc lớp bạn được phân công.', attemptsUsed: 0, maxAttempts: 0, remainingAttempts: null, openAtMs: null, closeAtMs: null, badgeText: '', badgeClass: '' };
+            }
+
+            const maxAttempts = Math.max(0, parseInt(quiz.maxAttempts, 10) || 0);
+            const attemptsUsed = getStudentAttemptCountForQuiz(quiz.id);
+            const remainingAttempts = maxAttempts > 0 ? Math.max(0, maxAttempts - attemptsUsed) : null;
+            const openAtMs = parseScheduleTimeMs(quiz.openAt);
+            const closeAtMs = parseScheduleTimeMs(quiz.closeAt);
+            const nowMs = getServerNowMs();
+
+            if (!options.ignoreSchedule) {
+                if (openAtMs && nowMs < openAtMs) {
+                    const openStr = formatScheduleShort(openAtMs);
+                    return {
+                        allowed: false,
+                        code: 'not_open',
+                        reason: 'Chưa đến giờ mở',
+                        attemptsUsed,
+                        maxAttempts,
+                        remainingAttempts,
+                        openAtMs,
+                        closeAtMs,
+                        badgeText: `Mở lúc ${openStr}`,
+                        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+                        detailText: `Còn ${formatCountdownShort(openAtMs, nowMs)} nữa mở`
+                    };
+                }
+                if (closeAtMs && nowMs > closeAtMs) {
+                    return {
+                        allowed: false,
+                        code: 'closed',
+                        reason: 'Đã đóng',
+                        attemptsUsed,
+                        maxAttempts,
+                        remainingAttempts,
+                        openAtMs,
+                        closeAtMs,
+                        badgeText: 'Đã đóng',
+                        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+                        detailText: `Đã đóng lúc ${formatScheduleShort(closeAtMs)}`
+                    };
+                }
+            }
+
+            if (!options.ignoreAttempts && maxAttempts > 0 && attemptsUsed >= maxAttempts) {
+                return {
+                    allowed: false,
+                    code: 'max_attempts',
+                    reason: 'Hết số lần làm',
+                    attemptsUsed,
+                    maxAttempts,
+                    remainingAttempts: 0,
+                    openAtMs,
+                    closeAtMs,
+                    badgeText: `Hết lượt (${attemptsUsed}/${maxAttempts})`,
+                    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+                    detailText: 'Đã dùng hết số lần làm bài cho phép'
+                };
+            }
+
+            let badgeText = '';
+            let badgeClass = 'bg-brand-50 text-brand-700 border-brand-100';
+            if (maxAttempts > 0) {
+                badgeText = `Còn ${remainingAttempts}/${maxAttempts} lần`;
+            } else if (closeAtMs) {
+                badgeText = `Đóng lúc ${formatScheduleShort(closeAtMs)}`;
+                badgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
+            }
+            const detailText = closeAtMs ? `Còn ${formatCountdownShort(closeAtMs, nowMs)} trước khi đóng` : '';
+            return {
+                allowed: true,
+                code: 'ok',
+                reason: '',
+                attemptsUsed,
+                maxAttempts,
+                remainingAttempts,
+                openAtMs,
+                closeAtMs,
+                badgeText,
+                badgeClass,
+                detailText
+            };
+        }
+
+        // --- Feature 1: Tính toán thống kê & vẽ biểu đồ SVG/CSS thuần ---
+
         function canStudentAccessQuiz(quiz) {
             if (!quiz || !state.currentUser || state.role !== 'student') return false;
             const assignedClassId = getCurrentStudentClassId();
