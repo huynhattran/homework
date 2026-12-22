@@ -34,7 +34,8 @@ function openTeacherWritingEditorNew() {
             }
         }
 
-const writingSession = {
+state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
+        const writingSession = {
             quizId: null,
             submissionId: null,
             essayText: '',
@@ -7744,61 +7745,62 @@ html.eq-dark .swr-suggest-box {
             if (!authUser || state.role !== 'teacher' || state.currentUser?.uid !== authUser.uid) {
                 throw new Error('Phiên giáo viên chưa được xác thực.');
             }
-            const snapshot = await firestoreDb.collection('quizzes')
-                .where('teacherUid', '==', authUser.uid)
-                .get();
+            const snapshot = await firestoreDb.collection('quizzes').where('teacherUid', '==', authUser.uid).get();
             return snapshot.docs.map(doc => {
                 const data = doc.data() || {};
+                if (data.type === 'writing') {
+                    if (data.ownerUid !== authUser.uid || data.teacherUid !== authUser.uid) throw new Error('Bài Writing không thuộc giáo viên hiện tại.');
+                    return { id: doc.id, ...data, type: 'writing', status: data.status || 'draft', published: data.status === 'published', questions: [] };
+                }
                 if (data.sparkReady !== true || data.schemaVersion !== 2) return null;
                 if (data.ownerUid !== authUser.uid || data.teacherUid !== authUser.uid ||
-                    !Number.isInteger(data.questionCount) ||
-                    data.questionCount < 1 || data.questionCount > 100) {
+                    !Number.isInteger(data.questionCount) || data.questionCount < 1 || data.questionCount > 100) {
                     throw new Error('Metadata đề không hợp lệ hoặc không thuộc giáo viên hiện tại.');
                 }
                 return {
-                    id: doc.id, title: String(data.title || ''),
-                    categoryId: String(data.categoryId || ''),
-                    teacherUid: data.teacherUid, ownerUid: data.ownerUid,
-                    duration: Number(data.duration || 0), published: data.published === true,
-                    questionCount: data.questionCount, subject: String(data.subject || ''),
+                    id: doc.id, title: String(data.title || ''), categoryId: String(data.categoryId || ''),
+                    teacherUid: data.teacherUid, ownerUid: data.ownerUid, duration: Number(data.duration || 0),
+                    published: data.published === true, questionCount: data.questionCount, subject: String(data.subject || ''),
                     schemaVersion: 2, sparkReady: true, shuffleQuestions: data.shuffleQuestions !== false,
-                    shuffleOptions: data.shuffleOptions !== false, hasAttempts: data.hasAttempts === true,
-                    questions: []
+                    shuffleOptions: data.shuffleOptions !== false, hasAttempts: data.hasAttempts === true, questions: []
                 };
             }).filter(Boolean);
         }
 
         async function getStudentQuizzesFromFirestore(profile = state.currentUser) {
             const authUser = firebaseAuth.currentUser;
-            if (!authUser || state.role !== 'student' || !profile?.uid ||
-                profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid) {
+            if (!authUser || state.role !== 'student' || !profile?.uid || profile.uid !== authUser.uid || state.currentUser?.uid !== authUser.uid) {
                 throw new Error('Phiên học sinh chưa được xác thực.');
             }
             if (!profile.classId || !profile.teacherUid) return [];
-            const snapshot = await firestoreDb.collection('quizzes')
-                .where('published', '==', true)
-                .where('schemaVersion', '==', 2)
-                .where('sparkReady', '==', true)
-                .where('categoryId', '==', profile.classId)
-                .where('teacherUid', '==', profile.teacherUid)
-                .get();
-            return snapshot.docs.map(doc => {
+            const [mcqSnap, writingSnap] = await Promise.all([
+                firestoreDb.collection('quizzes').where('published', '==', true).where('schemaVersion', '==', 2)
+                    .where('sparkReady', '==', true).where('categoryId', '==', profile.classId)
+                    .where('teacherUid', '==', profile.teacherUid).get(),
+                firestoreDb.collection('quizzes').where('type', '==', 'writing').where('status', '==', 'published')
+                    .where('categoryId', '==', profile.classId).where('teacherUid', '==', profile.teacherUid).get()
+            ]);
+            const mcq = mcqSnap.docs.map(doc => {
                 const data = doc.data() || {};
                 if (data.published !== true || data.schemaVersion !== 2 || data.sparkReady !== true ||
                     data.categoryId !== profile.classId || data.teacherUid !== profile.teacherUid ||
                     Object.keys(data).some(key => ['questions', 'answer', 'correctAnswer', 'explanation'].includes(key))) {
                     throw new Error('Đề không đáp ứng cấu trúc Spark an toàn.');
                 }
-                return {
-                    id: doc.id, title: String(data.title || ''),
-                    categoryId: data.categoryId, teacherUid: data.teacherUid,
-                    duration: Number(data.duration || 0), published: true,
-                    questionCount: Number(data.questionCount || 0),
+                return { id: doc.id, title: String(data.title || ''), categoryId: data.categoryId, teacherUid: data.teacherUid,
+                    duration: Number(data.duration || 0), published: true, questionCount: Number(data.questionCount || 0),
                     subject: String(data.subject || ''), schemaVersion: 2, sparkReady: true,
-                    shuffleQuestions: data.shuffleQuestions !== false,
-                    shuffleOptions: data.shuffleOptions !== false, questions: []
-                };
+                    shuffleQuestions: data.shuffleQuestions !== false, shuffleOptions: data.shuffleOptions !== false, questions: [] };
             });
+            const writing = writingSnap.docs.map(doc => {
+                const data = doc.data() || {};
+                if (data.type !== 'writing' || data.status !== 'published' || data.categoryId !== profile.classId ||
+                    data.teacherUid !== profile.teacherUid || typeof data.writingPrompt !== 'string') {
+                    throw new Error('Bài Writing không hợp lệ hoặc không thuộc lớp hiện tại.');
+                }
+                return { id: doc.id, ...data, published: true, type: 'writing', questions: [] };
+            });
+            return [...mcq, ...writing];
         }
 
         async function getQuizQuestionsFromFirestore(quizId, { includePracticeAnswers = false } = {}) {
@@ -12586,6 +12588,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
 
         function renderTeacherScoreboardView(container) {
             const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
+            if (quiz && quiz.type === 'writing') { renderTeacherWritingScoreboardView(container, quiz); return; }
             if (!quiz) {
                 navigateView('teacher_categories');
                 return;
