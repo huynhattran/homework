@@ -1,4 +1,5 @@
 name: Deploy EduQuiz Pro to GitHub Pages
+# The main index contains the integrated IELTS Writing workspace.
 
 on:
   push:
