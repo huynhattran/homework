@@ -5459,6 +5459,8 @@ function getQuizAccessStatus(quiz, options = {}) {
         }
 
         async function launchQuizTaking() {
+            // Must run before the first await so the browser still recognizes the student's click.
+            requestExamFullscreenFromUserGesture();
             state.flaggedQuestions = {};
             state.navFilterMode = 'all';
             state.isMobileNavOpen = false;
@@ -10107,6 +10109,8 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
         }
 
         async function openStudentWritingFlow(quizId) {
+            // Must run before the first await so the browser still recognizes the student's click.
+            requestExamFullscreenFromUserGesture();
             const quiz = state.quizzes.find(q => q.id === quizId && q.type === 'writing');
             if (!quiz) {
                 showToast('Không tìm thấy bài tập Writing.', 'error');
@@ -13139,6 +13143,23 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
         let _antiCheatPendingLeaveAt = null;
         let _antiCheatAssessmentKey = '';
         let _antiCheatBannerNode = null;
+
+        function requestExamFullscreenFromUserGesture() {
+            if (document.fullscreenElement) return true;
+            const root = document.documentElement;
+            if (!root || typeof root.requestFullscreen !== 'function') return false;
+            try {
+                const result = root.requestFullscreen();
+                if (result && typeof result.catch === 'function') {
+                    result.catch(() => {
+                        // The persistent in-exam button remains available when the browser blocks fullscreen.
+                    });
+                }
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
 
         function createEmptyAntiCheat() {
             return { tabSwitchCount: 0, totalAwayMs: 0, fullscreenExits: 0,
