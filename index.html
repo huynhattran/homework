@@ -7042,6 +7042,9 @@ function getQuizAccessStatus(quiz, options = {}) {
             const durEl = document.getElementById('ed-duration');
             const shufQEl = document.getElementById('ed-shuffle-questions');
             const shufOEl = document.getElementById('ed-shuffle-options');
+            const antiEnabledEl = document.getElementById('ed-anti-cheat-enabled');
+            const antiFullscreenEl = document.getElementById('ed-anti-cheat-fullscreen');
+            const antiThresholdEl = document.getElementById('ed-anti-cheat-threshold');
 
             if (titleEl) state.editorQuiz.title = titleEl.value;
             if (catEl && catEl.value) state.editorQuiz.categoryId = catEl.value;
@@ -7049,6 +7052,9 @@ function getQuizAccessStatus(quiz, options = {}) {
             if (durEl && durEl.value) state.editorQuiz.duration = parseInt(durEl.value, 10) || 15;
             if (shufQEl) state.editorQuiz.shuffleQuestions = !!shufQEl.checked;
             if (shufOEl) state.editorQuiz.shuffleOptions = !!shufOEl.checked;
+            if (antiEnabledEl) state.editorQuiz.antiCheatEnabled = !!antiEnabledEl.checked;
+            if (antiFullscreenEl) state.editorQuiz.antiCheatRequireFullscreen = !!antiFullscreenEl.checked;
+            if (antiThresholdEl) state.editorQuiz.antiCheatMaxSwitches = Math.max(1, Math.min(10, parseInt(antiThresholdEl.value, 10) || 2));
 
             PersistStore.setItem(STORAGE_KEYS.EDITOR_DRAFT, {
                 editorQuiz: state.editorQuiz,
@@ -7129,6 +7135,9 @@ function getQuizAccessStatus(quiz, options = {}) {
                     duration: 15,
                     shuffleQuestions: true,
                     shuffleOptions: true,
+                    antiCheatEnabled: true,
+                    antiCheatRequireFullscreen: false,
+                    antiCheatMaxSwitches: 2,
                     questions: []
                 };
             }
@@ -7450,6 +7459,29 @@ function getQuizAccessStatus(quiz, options = {}) {
                                     <input id="ed-shuffle-options" onchange="saveEditorDraft()" type="checkbox" ${quiz.shuffleOptions !== false ? 'checked' : ''} class="w-4 h-4 accent-blue-600">
                                     <span>Trộn thứ tự phương án A–D (tự ánh xạ lại đáp án đúng)</span>
                                 </label>
+                            </div>
+                        </div>
+                        <div class="border-t border-slate-100 pt-4 space-y-3">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-shield-halved text-amber-600"></i>
+                                <h4 class="text-xs font-extrabold text-slate-800">Giám sát chống gian lận</h4>
+                            </div>
+                            <div class="flex flex-wrap gap-3">
+                                <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-900 cursor-pointer">
+                                    <input id="ed-anti-cheat-enabled" onchange="saveEditorDraft()" type="checkbox" ${quiz.antiCheatEnabled !== false ? 'checked' : ''} class="w-4 h-4 accent-amber-600">
+                                    Bật giám sát khi học sinh làm bài
+                                </label>
+                                <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
+                                    <input id="ed-anti-cheat-fullscreen" onchange="saveEditorDraft()" type="checkbox" ${quiz.antiCheatRequireFullscreen === true ? 'checked' : ''} class="w-4 h-4 accent-amber-600">
+                                    Nhắc học sinh bật toàn màn hình
+                                </label>
+                            </div>
+                            <div class="max-w-xs">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Ngưỡng rời tab để gắn cờ</label>
+                                <select id="ed-anti-cheat-threshold" onchange="saveEditorDraft()" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-sm">
+                                    ${[1,2,3,4,5].map(n => `<option value="${n}" ${(Number(quiz.antiCheatMaxSwitches) || 2) === n ? 'selected' : ''}>${n} lần</option>`).join('')}
+                                </select>
+                                <p class="text-[11px] text-slate-500 mt-1">Các sự kiện chỉ là tín hiệu để giáo viên xem lại, không tự kết luận học sinh gian lận.</p>
                             </div>
                         </div>
                     </div>
@@ -9078,6 +9110,9 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             state.editorQuiz.duration = duration;
             state.editorQuiz.shuffleQuestions = !!document.getElementById('ed-shuffle-questions')?.checked;
             state.editorQuiz.shuffleOptions = !!document.getElementById('ed-shuffle-options')?.checked;
+            state.editorQuiz.antiCheatEnabled = !!document.getElementById('ed-anti-cheat-enabled')?.checked;
+            state.editorQuiz.antiCheatRequireFullscreen = !!document.getElementById('ed-anti-cheat-fullscreen')?.checked;
+            state.editorQuiz.antiCheatMaxSwitches = Math.max(1, Math.min(10, parseInt(document.getElementById('ed-anti-cheat-threshold')?.value, 10) || 2));
 
             pendingAnswerQuestionIds = [];
             clearEditorDraft();
@@ -13112,6 +13147,8 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
         }
         function getAntiCheatTarget() {
             if (state.currentView === 'quiz_taking' && state.role === 'student') {
+                const activeQuiz = (state.quizzes || []).find(q => String(q.id) === String(state.activeQuizId || ''));
+                if (activeQuiz && activeQuiz.antiCheatEnabled === false) return null;
                 return { kind: 'mcq', id: String(state.activeQuizId || '') };
             }
             if (state.currentView === 'writing_taking' && state.role === 'student') {
