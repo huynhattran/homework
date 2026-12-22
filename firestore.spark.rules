@@ -328,8 +328,7 @@ function writingQuizForStudent(quizId) {
     }
 
     match /writing_grade_drafts/{submissionId} {
-      allow get, list: if isTeacher() && resource.data.teacherUid == request.auth.uid
-        && ownsClass(resource.data.categoryId);
+      allow get, list: if isTeacher() && resource.data.teacherUid == request.auth.uid;
       allow create, update: if isTeacher()
         && request.resource.data.keys().hasOnly(["submissionId","quizId","categoryId","studentUid","teacherUid","grade","updatedAt"])
         && request.resource.data.keys().hasAll(["submissionId","quizId","categoryId","studentUid","teacherUid","grade"])
