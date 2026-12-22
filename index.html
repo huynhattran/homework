@@ -2355,6 +2355,10 @@ html.eq-dark .swr-suggest-box {
 }
 
     
+/* Teacher class workspace: lock page scroll and hide visible scrollbars while retaining inner scrolling. */
+html:has(.class-workspace-viewport), body:has(.class-workspace-viewport) { height: 100%; overflow: hidden !important; }
+body:has(.class-workspace-viewport) * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+body:has(.class-workspace-viewport) *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 </style>
     <script>(function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}})();</script>
 </head>
@@ -9154,11 +9158,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
                 .question{break-inside:avoid;margin:0 0 16px}.question p{margin:0 0 7px}.options{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;padding-left:12px}
                 .answer-key{break-before:page}.answer-key h2{text-align:center}.keys{line-height:2.1}
                 @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-                /* Teacher class workspace: lock page scroll and hide visible scrollbars while retaining inner scrolling. */
-html:has(.class-workspace-viewport), body:has(.class-workspace-viewport) { height: 100%; overflow: hidden !important; }
-body:has(.class-workspace-viewport) * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
-body:has(.class-workspace-viewport) *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
-</style></head><body>
+                </style></head><body>
                 <h1>${safe(quiz.title)}</h1><div class="meta">${safe(quiz.subject || 'Môn học')} · ${questions.length} câu · Thời gian: ${Number(quiz.duration) || 0} phút</div>
                 <div class="student"><span>Họ và tên: ...................................................</span><span>Lớp: ....................</span></div>
                 ${examHtml}
