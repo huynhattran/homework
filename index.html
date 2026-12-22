@@ -2355,6 +2355,10 @@ html.eq-dark .swr-suggest-box {
 }
 
     
+/* Teacher class workspace: lock page scroll and hide visible scrollbars while retaining inner scrolling. */
+html:has(.class-workspace-viewport), body:has(.class-workspace-viewport) { height: 100%; overflow: hidden !important; }
+body:has(.class-workspace-viewport) * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+body:has(.class-workspace-viewport) *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 </style>
     <script>(function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}})();</script>
 </head>
@@ -6948,7 +6952,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                 </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
 
             container.innerHTML = `
-                <div class="fixed inset-x-0 top-16 bottom-0 z-10 overflow-hidden flex flex-col gap-3 px-[22px] pb-3">
+                <div class="class-workspace-viewport fixed inset-x-0 top-16 bottom-6 z-10 overflow-hidden flex flex-col gap-2 px-[22px] pb-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-arrow-left"></i>Danh sách lớp</button>
                         <div class="flex items-center gap-2">
