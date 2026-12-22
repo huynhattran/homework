@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8fafc"><title>Luyện tập miễn phí | EduQuiz Pro</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f5f7fb}*{box-sizing:border-box}body{margin:0}.wrap{max-width:900px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:850;font-size:20px;color:#3157c8}.link,button{border:0;border-radius:12px;padding:11px 15px;font-weight:700;cursor:pointer;text-decoration:none}.link{background:#e9efff;color:#294bb1}.hero{padding:34px 0 22px}.hero h1{font-size:clamp(28px,5vw,42px);margin:8px 0}.muted{color:#65718a;line-height:1.65}.panel{background:white;border:1px solid #e3e8f2;border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 8px 28px #1d31500a}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pill{font-size:12px;color:#3157c8;background:#eef2ff;padding:6px 10px;border-radius:30px;font-weight:750}.primary{background:#3157c8;color:white}.secondary{background:#edf1f7;color:#26344d}.choice{display:block;width:100%;text-align:left;background:#f8faff;border:1px solid #e2e8f2;margin:9px 0;padding:14px;border-radius:12px;color:#172033}.choice:hover,.choice:focus{border-color:#3157c8;background:#f0f4ff}.choice[aria-pressed=true]{border-color:#3157c8;background:#eaf0ff}.choice:disabled{cursor:default}.progress{height:8px;background:#e9edf5;border-radius:10px;overflow:hidden;margin:14px 0}.bar{height:100%;background:#3157c8;width:0}.hidden{display:none}.notice{background:#fff8e7;border:1px solid #f3dfaa;color:#76510a;padding:13px;border-radius:12px;font-size:13px;line-height:1.6}.small{font-size:12px}.score{font-size:38px;font-weight:850;color:#3157c8}
+</style></head>
+<body><main class="wrap">
+<header class="top"><a class="brand" href="index.html">EduQuiz Pro</a><a class="link" href="index.html">Về trang chính</a></header>
+<section class="hero"><span class="pill">MIỄN PHÍ · KHÔNG CẦN TÀI KHOẢN</span><h1>Góc luyện tập của bạn</h1><p class="muted">Làm thử bộ câu hỏi mẫu, xem kết quả và luyện lại ngay trên thiết bị này.</p></section>
+<div class="notice">Đây là chế độ tự luyện công khai. Kết quả chỉ lưu trên trình duyệt hiện tại, không đồng bộ với giáo viên và không phải điểm thi chính thức. Không nhập thông tin cá nhân hoặc mật khẩu vào trang luyện tập.</div>
+<section id="home" class="panel"><div class="row"><div><h2>Kiến thức nền tảng</h2><p class="muted">Bộ câu hỏi mẫu tổng hợp · 5 câu · Không giới hạn lượt làm</p></div><span class="pill">TỰ LUYỆN</span></div><button class="primary" id="start">Bắt đầu luyện tập</button><p class="muted small" id="best"></p></section>
+<section id="quiz" class="panel hidden"><div class="row"><span class="pill" id="counter"></span><span class="muted small">Chọn một đáp án</span></div><div class="progress"><div class="bar" id="bar"></div></div><h2 id="question"></h2><div id="choices"></div><div class="row"><button class="secondary" id="back">Quay lại</button><button class="primary" id="next" disabled>Câu tiếp theo</button></div></section>
+<section id="result" class="panel hidden"><span class="pill">HOÀN THÀNH</span><h2>Kết quả luyện tập</h2><div class="score" id="score"></div><p class="muted" id="feedback"></p><button class="primary" id="again">Luyện lại</button> <button class="secondary" id="homeBtn">Trang luyện tập</button></section>
+<footer class="muted small" style="text-align:center;padding-top:22px">EduQuiz Pro · Phiên bản luyện tập miễn phí · Dữ liệu lưu cục bộ trên thiết bị</footer>
+</main>
+<script>
+const qs=[
+{q:"Trong phép tính 12 × 8, kết quả là bao nhiêu?",a:["86","96","98","108"],c:1},
+{q:"Từ nào sau đây là danh từ?",a:["Chạy","Xanh","Học sinh","Nhanh"],c:2},
+{q:"Nước tinh khiết ở áp suất khí quyển tiêu chuẩn sôi ở khoảng bao nhiêu?",a:["50°C","80°C","100°C","120°C"],c:2},
+{q:"Thủ đô của Việt Nam là thành phố nào?",a:["Huế","Hà Nội","Đà Nẵng","TP. Hồ Chí Minh"],c:1},
+{q:"Trong tiếng Anh, 'book' có nghĩa là gì?",a:["Cây bút","Quyển sách","Cái bàn","Cửa sổ"],c:1}
+];
+let i=0,answers=[];
+const $=id=>document.getElementById(id);
+function show(id){["home","quiz","result"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+function render(){const q=qs[i];$("counter").textContent="Câu "+(i+1)+" / "+qs.length;$("bar").style.width=((i+1)/qs.length*100)+"%";$("question").textContent=q.q;$("choices").innerHTML="";q.a.forEach((v,n)=>{const b=document.createElement("button");b.className="choice";b.textContent=String.fromCharCode(65+n)+". "+v;b.setAttribute("aria-pressed",answers[i]===n?"true":"false");b.onclick=()=>{answers[i]=n;renderChoices();$("next").disabled=false};$("choices").appendChild(b)});$("back").disabled=i===0;$("next").textContent=i===qs.length-1?"Nộp bài":"Câu tiếp theo";$("next").disabled=answers[i]===undefined}
+function renderChoices(){[...$("choices").children].forEach((b,n)=>b.setAttribute("aria-pressed",answers[i]===n?"true":"false"))}
+function finish(){const score=answers.reduce((s,a,n)=>s+(a===qs[n].c?1:0),0);$("score").textContent=score+"/"+qs.length;$("feedback").textContent=score===qs.length?"Xuất sắc! Bạn trả lời đúng tất cả câu hỏi.":score>=3?"Làm tốt! Hãy xem lại các câu chưa đúng rồi thử lại.":"Đừng nản nhé. Hãy đọc kỹ câu hỏi và luyện thêm một lượt.";try{const old=Number(localStorage.getItem("eduquiz-practice-best")||0);localStorage.setItem("eduquiz-practice-best",String(Math.max(old,score)));$("best").textContent="Điểm tốt nhất trên thiết bị này: "+Math.max(old,score)+"/"+qs.length}catch(e){}show("result")}
+$("start").onclick=()=>{i=0;answers=[];show("quiz");render()};$("next").onclick=()=>{if(i<qs.length-1){i++;render()}else finish()};$("back").onclick=()=>{if(i>0){i--;render()}};$("again").onclick=()=>{$("start").click()};$("homeBtn").onclick=()=>show("home");try{const best=Number(localStorage.getItem("eduquiz-practice-best")||0);if(best)$("best").textContent="Điểm tốt nhất trên thiết bị này: "+best+"/"+qs.length}catch(e){}
+</script></body></html>
