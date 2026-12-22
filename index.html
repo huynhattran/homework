@@ -4846,7 +4846,54 @@ html.eq-dark .swr-suggest-box {
             return classId;
         }
 
-        function getQuizAccessStatus(quiz, options = {}) {
+        function getServerNowMs() {
+            return Date.now() + (Number(state.serverTimeOffsetMs) || 0);
+        }
+
+function parseScheduleTimeMs(value) {
+            if (!value) return null;
+            if (typeof value === 'number' && Number.isFinite(value)) return value;
+            if (typeof value?.toMillis === 'function') return value.toMillis();
+            const parsed = Date.parse(String(value));
+            return Number.isFinite(parsed) ? parsed : null;
+        }
+
+function formatScheduleShort(value) {
+            const ms = parseScheduleTimeMs(value);
+            if (!ms) return '';
+            const d = new Date(ms);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mo = String(d.getMonth() + 1).padStart(2, '0');
+            return `${hh}:${mm} ${dd}/${mo}`;
+        }
+
+function formatCountdownShort(targetMs, nowMs = getServerNowMs()) {
+            const diff = Math.max(0, targetMs - nowMs);
+            const totalMin = Math.floor(diff / 60000);
+            if (totalMin < 1) return 'dưới 1 phút';
+            if (totalMin < 60) return `${totalMin} phút`;
+            const hours = Math.floor(totalMin / 60);
+            const mins = totalMin % 60;
+            if (hours < 24) return mins > 0 ? `${hours}g ${mins}p` : `${hours} giờ`;
+            const days = Math.floor(hours / 24);
+            const remH = hours % 24;
+            return remH > 0 ? `${days} ngày ${remH}g` : `${days} ngày`;
+        }
+
+function getStudentAttemptCountForQuiz(quizId) {
+            const curUsername = (state.currentUser?.username || '').toLowerCase();
+            const curUid = state.currentUser?.uid || '';
+            return (state.submissions || []).filter(s =>
+                s.quizId === quizId && (
+                    (curUid && s.studentUid === curUid) ||
+                    (curUsername && String(s.username || '').toLowerCase() === curUsername)
+                )
+            ).length;
+        }
+
+function getQuizAccessStatus(quiz, options = {}) {
             if (!quiz || !state.currentUser || state.role !== 'student') {
                 return { allowed: false, code: 'wrong_class', reason: 'Không có quyền truy cập đề thi.', attemptsUsed: 0, maxAttempts: 0, remainingAttempts: null, openAtMs: null, closeAtMs: null, badgeText: '', badgeClass: '' };
             }
@@ -9654,11 +9701,6 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                 writingSession.pendingRetry = false;
                 flushWritingAutoSave('reconnect');
             }
-            if (getPendingQuizSubmit()) {
-                renderPendingSubmitBanner();
-                showToast('Đã có mạng trở lại. Bạn có bài chưa nộp xong — bấm "Nộp lại ngay" để hoàn tất.', 'info');
-            }
-            retryUnsyncedSubmissions().catch(err => console.warn('Automatic submission sync retry failed:', err));
         });
 
         window.addEventListener('offline', () => {
