@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0369a1">
-    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#F6F7F7">
+    <meta name="color-scheme" content="light dark">
     <meta name="format-detection" content="telephone=no">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,25 +17,24 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons CDN -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Google Fonts: Lexend -->
+    <!-- Google Fonts: Source Sans 3 and Source Serif 4 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
     
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Lexend', 'sans-serif'],
+                        sans: ['Source Sans 3', 'sans-serif'],
+                        display: ['Source Serif 4', 'serif'],
                     },
                     colors: {
                         brand: {
-                            50: '#f0f9ff',
-                            100: '#e0f2fe',
-                            500: '#0284c7',
-                            600: '#0369a1',
-                            700: '#095196',
+                            50: '#E8F1F1', 100: '#D4E5E5', 500: '#0F5C63',
+                            600: '#0F5C63', 700: '#0A474D'
                         }
                     }
                 }
@@ -122,7 +121,87 @@
         @media (hover: hover) and (pointer: fine) {
             button, [role="button"], a { cursor: pointer; }
         }
+
+        :root {
+            color-scheme: light;
+            --page:#F6F7F7; --surface:#FFFFFF; --surface-muted:#EEF1F1;
+            --text:#1C2526; --text-muted:#5C6769; --border:#DDE2E2;
+            --primary:#0F5C63; --primary-hover:#0A474D; --primary-soft:#E8F1F1;
+            --success:#2E7D32; --danger:#B42318; --warning:#A15C00; --focus:#0F5C63;
+        }
+        html.dark {
+            color-scheme:dark;
+            --page:#121718; --surface:#1A2123; --surface-muted:#202A2C;
+            --text:#E6ECEC; --text-muted:#9FADAF; --border:#2C3739;
+            --primary:#5FB8BF; --primary-hover:#7FCBD1; --primary-soft:#17343A;
+            --success:#6CC070; --danger:#F2857A; --warning:#E5A54B; --focus:#7FCBD1;
+        }
+        html,body { background:var(--page)!important; color:var(--text); }
+        body { font-family:'Source Sans 3',sans-serif; font-size:16px; font-weight:400; }
+        h1,h2,h3,h4,.font-display { font-family:'Source Serif 4',serif; }
+        .bg-white,.bg-slate-50 { background-color:var(--surface)!important; }
+        .bg-slate-100,.bg-slate-200 { background-color:var(--surface-muted)!important; }
+        .text-slate-900,.text-slate-800,.text-slate-700 { color:var(--text)!important; }
+        .text-slate-600,.text-slate-500,.text-slate-400 { color:var(--text-muted)!important; }
+        .border-slate-100,.border-slate-200,.border-slate-300 { border-color:var(--border)!important; }
+        .bg-brand-50,.bg-brand-100 { background-color:var(--primary-soft)!important; }
+        .text-brand-600,.text-brand-700 { color:var(--primary)!important; }
+        .bg-brand-500,.bg-brand-600 { background-color:var(--primary)!important; }
+        .hover\\:bg-brand-700:hover,.hover\\:bg-brand-600:hover { background-color:var(--primary-hover)!important; }
+        .border-brand-100,.border-brand-200 { border-color:var(--border)!important; }
+        .bg-gradient-to-br,.bg-gradient-to-tr,.bg-gradient-to-r { background-image:none!important; }
+        .shadow-xl,.shadow-2xl,.shadow-lg,.shadow-md,.shadow-sm { box-shadow:none!important; }
+        button,input,select,textarea { border-radius:8px!important; }
+        .rounded-3xl,.rounded-2xl { border-radius:10px!important; }
+        .rounded-xl,.rounded-full { border-radius:8px!important; }
+        button,a,input,select,textarea { transition-duration:160ms!important; }
+        input,select,textarea { border:1px solid var(--border)!important; background:var(--surface)!important; color:var(--text)!important; }
+        input::placeholder,textarea::placeholder { color:var(--text-muted); opacity:.8; }
+        button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible { outline:2px solid var(--focus)!important; outline-offset:2px; }
+        #app-header { background:var(--surface)!important; border-color:var(--border)!important; backdrop-filter:none!important; }
+        #modal-container { background:rgba(0,0,0,.58)!important; backdrop-filter:none!important; align-items:flex-end; }
+        #modal-content { background:var(--surface)!important; color:var(--text)!important; border:1px solid var(--border); border-radius:10px!important; box-shadow:0 8px 28px rgba(0,0,0,.18)!important; }
+        #toast-container>div { border-radius:8px!important; box-shadow:none!important; }
+        .word-paste-area u,.word-paste-area ins { text-decoration-color:var(--primary)!important; color:var(--primary)!important; }
+        .word-paste-area b,.word-paste-area strong { color:var(--text)!important; font-weight:700; }
+        ::-webkit-scrollbar-track { background:var(--surface-muted); }
+        ::-webkit-scrollbar-thumb { background:var(--text-muted); border-radius:4px; }
+        .dark .bg-slate-900 { background-color:var(--primary)!important; color:#08272A!important; }
+        .dark .text-white { color:#08272A; }
+        .dark .bg-emerald-50,.dark .bg-green-50 { background:#17351F!important; }
+        .dark .text-emerald-600,.dark .text-emerald-700,.dark .text-green-600,.dark .text-green-700 { color:#6CC070!important; }
+        .dark .bg-rose-50,.dark .bg-red-50 { background:#3A2222!important; }
+        .dark .border-rose-100,.dark .border-rose-200,.dark .border-red-100,.dark .border-red-200 { border-color:#70413D!important; }
+        .dark .text-rose-600,.dark .text-rose-700,.dark .text-red-600,.dark .text-red-700 { color:#F2857A!important; }
+        .dark .bg-amber-50,.dark .bg-yellow-50 { background:#3A3020!important; }
+        .dark .border-amber-100,.dark .border-amber-200 { border-color:#6A512C!important; }
+        .dark .text-amber-700,.dark .text-amber-800 { color:#E5A54B!important; }
+        .dark .bg-brand-50,.dark .bg-brand-100 { background:#17343A!important; }
+        .dark .text-brand-600,.dark .text-brand-700 { color:#7FCBD1!important; }
+        .dark .border-brand-100,.dark .border-brand-200 { border-color:#2C5054!important; }
+        html,body { overflow-x:hidden; }
+        table { border-color:var(--border); }
+        td,th { border-color:var(--border)!important; }
+        .word-paste-area { background:var(--surface); color:var(--text); }
+                .text-xs { font-size:13px!important; }
+        [class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"] { font-size:13px!important; }
+        button,a,label,select,summary,[role="button"] { min-height:44px; }
+        button,a,[role="button"] { touch-action:manipulation; }
+.theme-control { min-height:44px; padding:0 10px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:13px; }
+        @media(max-width:639px) {
+            #modal-container { padding:0 0 env(safe-area-inset-bottom,0px)!important; }
+            #modal-content { width:100%; max-width:none; max-height:88dvh!important; overflow-y:auto; border-radius:10px 10px 0 0!important; padding:20px!important; }
+            #app-header>div { height:auto; min-height:56px; }
+            #app-container { padding-top:16px; }
+        }
+        @media(prefers-reduced-motion:reduce) {
+            *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
+        }
     </style>
+    <script>
+        (function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}}
+        )();
+    </script>
 </head>
 <body class="h-full flex flex-col font-sans text-slate-800 bg-slate-50 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -134,17 +213,17 @@
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
             <!-- Brand Logo -->
             <div class="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer shrink-0" onclick="handleBrandLogoClick()">
-                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-brand-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
                     <i class="fa-solid fa-graduation-cap text-base sm:text-lg"></i>
                 </div>
                 <div>
-                    <span class="text-lg sm:text-xl font-bold bg-gradient-to-r from-brand-600 to-indigo-600 bg-clip-text text-transparent">EduQuiz Pro</span>
+                    <span class="text-lg sm:text-xl font-bold bg-gradient-to-r from-brand-600 to-brand-600 bg-clip-text text-transparent">EduQuiz Pro</span>
                     <span id="role-badge" class="hidden sm:inline-block text-xs font-semibold px-2.5 py-0.5 ml-2 bg-brand-50 text-brand-600 rounded-full border border-brand-100">Học Sinh</span>
                 </div>
             </div>
 
             <!-- Header Right Action Controls -->
-            <div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"></div>
+            <div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"><select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select></div>
         </div>
     </header>
 
@@ -166,6 +245,33 @@
 
     <!-- MAIN APPLICATION JAVASCRIPT -->
     <script>
+
+        function getEduQuizThemePreference(){try{return localStorage.getItem('eduquiz_theme')||'system';}catch(e){return 'system';}}
+        function getEduQuizThemeControlHtml(){
+            const p=getEduQuizThemePreference();
+            return '<select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system" '+(p==='system'?'selected':'')+'>Theo hệ thống</option><option value="light" '+(p==='light'?'selected':'')+'>Sáng</option><option value="dark" '+(p==='dark'?'selected':'')+'>Tối</option></select>';
+        }
+        function applyEduQuizTheme(){
+            const p=getEduQuizThemePreference();
+            const d=p==='dark'||(p==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark',!!d);
+            document.documentElement.dataset.themePreference=p;
+            document.documentElement.style.colorScheme=d?'dark':'light';
+            const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',d?'#121718':'#F6F7F7');
+            document.querySelectorAll('.theme-control').forEach(el=>{el.value=p;});
+        }
+        function setEduQuizTheme(p){
+            if(!['system','light','dark'].includes(p))p='system';
+            try{localStorage.setItem('eduquiz_theme',p);}catch(e){}
+            applyEduQuizTheme();
+        }
+        if(window.matchMedia){
+            const q=window.matchMedia('(prefers-color-scheme: dark)');
+            const onChange=()=>{if(getEduQuizThemePreference()==='system')applyEduQuizTheme();};
+            if(q.addEventListener)q.addEventListener('change',onChange);else if(q.addListener)q.addListener(onChange);
+        }
+        applyEduQuizTheme();
+
         // ================= 1. INITIAL DEFAULT DATA =================
         const DEFAULT_CATEGORIES = [
             { id: 'cat_10', name: 'Lớp 10', icon: 'fa-graduation-cap' },
@@ -926,11 +1032,11 @@
 
             if (state.role === 'teacher' && state.isTeacherAuthenticated) {
                 roleBadge.innerText = 'Giáo Viên';
-                roleBadge.className = "hidden sm:inline-block text-xs font-semibold px-2.5 py-0.5 ml-2 bg-purple-50 text-purple-700 rounded-full border border-purple-200";
+                roleBadge.className = "hidden sm:inline-block text-xs font-semibold px-2.5 py-0.5 ml-2 bg-brand-50 text-brand-700 rounded-full border border-brand-200";
 
                 const teacherName = state.currentUser.username || state.currentUser.name;
                 authSection.innerHTML = `
-                    <span class="hidden sm:inline-flex text-xs font-bold px-3 py-1.5 bg-purple-100 text-purple-800 rounded-xl items-center gap-1.5">
+                    <span class="hidden sm:inline-flex text-xs font-bold px-3 py-1.5 bg-brand-100 text-brand-800 rounded-xl items-center gap-1.5">
                         <i class="fa-solid fa-user-shield"></i> ${escapeHtml(teacherName)}
                     </span>
                     <button type="button" onclick="openModal('change_teacher_password')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition text-xs font-semibold" title="Đổi mật khẩu giáo viên">
@@ -941,6 +1047,7 @@
                         <i class="fa-solid fa-right-from-bracket"></i>
                         <span>Đăng Xuất</span>
                     </button>
+                    ${getEduQuizThemeControlHtml()}
                 `;
             } else {
                 roleBadge.innerText = 'Học Sinh';
@@ -950,7 +1057,7 @@
                 const initial = displayName.charAt(0).toUpperCase();
 
                 authSection.innerHTML = `
-                    <button type="button" onclick="navigateView('student_history')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition text-xs font-semibold">
+                    <button type="button" onclick="navigateView('student_history')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-brand-50 text-brand-700 hover:bg-brand-100 transition text-xs font-semibold">
                         <i class="fa-solid fa-clock-rotate-left"></i>
                         <span class="hidden min-[400px]:inline">Lịch Sử</span>
                     </button>
@@ -967,6 +1074,7 @@
                         <i class="fa-solid fa-right-from-bracket"></i>
                         <span class="hidden sm:inline">Đăng Xuất</span>
                     </button>
+                    ${getEduQuizThemeControlHtml()}
                 `;
             }
         }
@@ -978,7 +1086,7 @@
                 innerHtml = `
                     <div class="space-y-6">
                         <div class="text-center space-y-2">
-                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 text-white mx-auto flex items-center justify-center text-3xl shadow-lg shadow-brand-500/25">
+                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-600 text-white mx-auto flex items-center justify-center text-3xl shadow-lg shadow-brand-500/25">
                                 <i class="fa-solid fa-graduation-cap"></i>
                             </div>
                             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">EduQuiz Pro</h1>
@@ -1007,20 +1115,20 @@
                             </button>
 
                             <!-- Chọn Giáo Viên -->
-                            <button type="button" onclick="selectAuthRole('teacher')" class="group text-left p-6 rounded-3xl border-2 border-slate-200 hover:border-purple-500 bg-gradient-to-br from-white to-purple-50/60 hover:shadow-xl hover:shadow-purple-500/10 transition-all space-y-4">
+                            <button type="button" onclick="selectAuthRole('teacher')" class="group text-left p-6 rounded-3xl border-2 border-slate-200 hover:border-brand-500 bg-gradient-to-br from-white to-brand-50/60 hover:shadow-xl hover:shadow-brand-500/10 transition-all space-y-4">
                                 <div class="flex items-center justify-between">
-                                    <div class="w-14 h-14 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-105 transition-transform">
+                                    <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center text-2xl shadow-md group-hover:scale-105 transition-transform">
                                         <i class="fa-solid fa-chalkboard-user"></i>
                                     </div>
-                                    <span class="px-3 py-1 bg-purple-100 text-purple-700 text-[11px] font-bold rounded-full">
+                                    <span class="px-3 py-1 bg-brand-100 text-brand-700 text-[11px] font-bold rounded-full">
                                         Chỉ đăng nhập
                                     </span>
                                 </div>
                                 <div>
-                                    <h2 class="text-xl font-extrabold text-slate-900 group-hover:text-purple-700 transition-colors">Tôi là Giáo Viên</h2>
+                                    <h2 class="text-xl font-extrabold text-slate-900 group-hover:text-brand-700 transition-colors">Tôi là Giáo Viên</h2>
                                     <p class="text-xs text-slate-500 mt-1 leading-relaxed">Quản lý lớp học, nhập đề từ Word/PDF/HTML và theo dõi bảng điểm học sinh.</p>
                                 </div>
-                                <div class="pt-1 text-xs font-bold text-purple-700 flex items-center gap-1.5">
+                                <div class="pt-1 text-xs font-bold text-brand-700 flex items-center gap-1.5">
                                     <span>Đăng nhập Giáo viên</span>
                                     <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
                                 </div>
@@ -1051,13 +1159,13 @@
                             <button type="button" onclick="backToRoleSelect()" class="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-arrow-left"></i> Chọn lại vai trò
                             </button>
-                            <span class="px-2.5 py-1 bg-purple-50 text-purple-700 text-[11px] font-bold rounded-full border border-purple-200">
+                            <span class="px-2.5 py-1 bg-brand-50 text-brand-700 text-[11px] font-bold rounded-full border border-brand-200">
                                 <i class="fa-solid fa-user-shield mr-1"></i> Giáo Viên
                             </span>
                         </div>
 
                         <div class="text-center space-y-2">
-                            <div class="w-14 h-14 rounded-2xl bg-purple-600 text-white mx-auto flex items-center justify-center text-2xl shadow-md shadow-purple-500/20">
+                            <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white mx-auto flex items-center justify-center text-2xl shadow-md shadow-brand-500/20">
                                 <i class="fa-solid fa-chalkboard-user"></i>
                             </div>
                             <h2 class="text-2xl font-extrabold text-slate-900">Đăng Nhập Giáo Viên</h2>
@@ -1069,25 +1177,25 @@
                         <form onsubmit="handleTeacherLoginSubmit(event)" class="space-y-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tên Tài Khoản Giáo Viên *</label>
-                                <input type="text" id="teacher-username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" enterkeyhint="next" value="${escapeHtml(state.authDraft.teacherLoginUser)}" oninput="updateAuthDraft('teacherLoginUser', this.value)" required placeholder="VD: giaovien" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm">
+                                <input type="text" id="teacher-username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" enterkeyhint="next" value="${escapeHtml(state.authDraft.teacherLoginUser)}" oninput="updateAuthDraft('teacherLoginUser', this.value)" required placeholder="VD: giaovien" class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
                             </div>
 
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mật Khẩu / Mã PIN *</label>
                                 <div class="relative">
-                                    <input type="password" id="teacher-password" autocomplete="current-password" enterkeyhint="go" required placeholder="Nhập mật khẩu giáo viên..." class="w-full px-4 py-3 pr-11 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm">
+                                    <input type="password" id="teacher-password" autocomplete="current-password" enterkeyhint="go" required placeholder="Nhập mật khẩu giáo viên..." class="w-full px-4 py-3 pr-11 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
                                     <button type="button" onclick="togglePasswordVisibility('teacher-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
                                         <i class="fa-regular fa-eye"></i>
                                     </button>
                                 </div>
                             </div>
 
-                            <div class="p-3 rounded-xl bg-purple-50/70 border border-purple-100 text-[11px] text-purple-800 flex items-center gap-2">
-                                <i class="fa-solid fa-lock text-purple-600 shrink-0"></i>
+                            <div class="p-3 rounded-xl bg-brand-50/70 border border-brand-100 text-[11px] text-brand-800 flex items-center gap-2">
+                                <i class="fa-solid fa-lock text-brand-600 shrink-0"></i>
                                 <span>Tài khoản mặc định: <strong>giaovien</strong> — Mật khẩu: <strong>123456</strong></span>
                             </div>
 
-                            <button type="submit" class="w-full py-3.5 bg-slate-900 hover:bg-purple-700 text-white font-bold text-sm rounded-xl shadow-lg transition">
+                            <button type="submit" class="w-full py-3.5 bg-slate-900 hover:bg-brand-700 text-white font-bold text-sm rounded-xl shadow-lg transition">
                                 Đăng Nhập Cổng Giáo Viên
                             </button>
                         </form>
@@ -1096,10 +1204,9 @@
             }
 
             container.innerHTML = `
-                <div class="min-h-[calc(100vh-4rem)] flex items-center justify-center py-4">
-                    <div class="w-full max-w-2xl">
-                        ${innerHtml}
-                    </div>
+                <div class="min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center py-4 gap-4">
+                    <div class="w-full max-w-2xl flex justify-end">${getEduQuizThemeControlHtml()}</div>
+                    <div class="w-full max-w-2xl">${innerHtml}</div>
                 </div>
             `;
         }
@@ -1353,7 +1460,7 @@
                     <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 group">
                         <div class="space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="px-3 py-1 bg-indigo-50 text-indigo-700 text-xs font-bold rounded-full border border-indigo-100">
+                                <span class="px-3 py-1 bg-brand-50 text-brand-700 text-xs font-bold rounded-full border border-brand-100">
                                     ${escapeHtml(catName)}
                                 </span>
                                 <span class="text-xs text-slate-400 font-medium">
@@ -1381,7 +1488,7 @@
             container.innerHTML = `
                 <div class="space-y-6">
                     <!-- Hero Banner -->
-                    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 text-white p-8 sm:p-10 shadow-xl">
+                    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand-600 via-brand-600 to-brand-600 text-white p-8 sm:p-10 shadow-xl">
                         <div class="relative z-10 max-w-2xl space-y-3">
                             <span class="inline-block px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold tracking-wide uppercase">Xin chào, ${escapeHtml(state.currentUser?.username || state.currentUser?.name)}</span>
                             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Rèn Luyện Kiến Thức, Bứt Phá Điểm Số!</h1>
@@ -1514,13 +1621,13 @@
                         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-6">
                             <div class="space-y-2">
                                 <div class="flex items-center gap-2">
-                                    <span class="px-3 py-1 bg-indigo-50 text-indigo-700 text-xs font-bold rounded-full border border-indigo-100">${escapeHtml(catName)}</span>
+                                    <span class="px-3 py-1 bg-brand-50 text-brand-700 text-xs font-bold rounded-full border border-brand-100">${escapeHtml(catName)}</span>
                                     <span class="px-3 py-1 bg-brand-50 text-brand-700 text-xs font-bold rounded-full border border-brand-100">${escapeHtml(quiz.subject || 'Môn Học')}</span>
                                 </div>
                                 <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">${escapeHtml(quiz.title)}</h2>
                             </div>
 
-                            <button onclick="launchQuizTaking()" class="px-8 py-3.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-brand-600/30 transition-all flex items-center gap-2 transform hover:scale-[1.02]">
+                            <button onclick="launchQuizTaking()" class="px-8 py-3.5 bg-gradient-to-r from-brand-600 to-brand-600 hover:from-brand-700 hover:to-brand-700 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-brand-600/30 transition-all flex items-center gap-2 transform hover:scale-[1.02]">
                                 <i class="fa-solid fa-play"></i>
                                 <span>${attempts.length > 0 ? 'Làm Lại Bài Thi' : 'Bắt Đầu Làm Bài'}</span>
                             </button>
@@ -1549,7 +1656,7 @@
                             </div>
 
                             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center font-bold text-lg">
+                                <div class="w-10 h-10 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center font-bold text-lg">
                                     <i class="fa-solid fa-rotate-right"></i>
                                 </div>
                                 <div>
@@ -1968,7 +2075,7 @@
                 <button onclick="goBackOrNavigate('teacher_scoreboard')" class="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl transition shadow">
                     <i class="fa-solid fa-arrow-left mr-2"></i> Quay lại bảng điểm
                 </button>
-                <button onclick="navigateView('teacher_categories')" class="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-sm rounded-xl transition shadow">
+                <button onclick="navigateView('teacher_categories')" class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl transition shadow">
                     <i class="fa-solid fa-folder-open mr-2"></i> Quản lý lớp học
                 </button>
             ` : `
@@ -1978,7 +2085,7 @@
                 <button onclick="navigateView('quiz_preview')" class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl transition shadow">
                     <i class="fa-solid fa-rotate-right mr-2"></i> Chi tiết bài thi
                 </button>
-                <button onclick="navigateView('student_history')" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition shadow">
+                <button onclick="navigateView('student_history')" class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl transition shadow">
                     <i class="fa-solid fa-clock-rotate-left mr-2"></i> Lịch sử bài làm
                 </button>
             `;
@@ -2117,7 +2224,7 @@
                     <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-4 group">
                         <div class="space-y-4">
                             <div class="flex items-center justify-between">
-                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xl shadow-md">
+                                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-brand-600 text-white flex items-center justify-center font-bold text-xl shadow-md">
                                     <i class="fa-solid ${cat.icon || 'fa-folder'}"></i>
                                 </div>
                                 <div class="flex items-center gap-1">
@@ -2161,10 +2268,10 @@
                         </div>
                     </div>
 
-                    <section class="bg-white rounded-3xl border border-indigo-100 p-6 shadow-sm space-y-4 mb-6">
-<div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-lg font-extrabold text-slate-900"><i class="fa-solid fa-users-gear text-indigo-600 mr-2"></i>Quản lý tài khoản học sinh</h3><p class="text-xs text-slate-500">Tạo tài khoản, xếp lớp và chuyển học sinh giữa các lớp.</p></div><span class="text-xs font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full">${state.users.length} tài khoản</span></div>
+                    <section class="bg-white rounded-3xl border border-brand-100 p-6 shadow-sm space-y-4 mb-6">
+<div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-lg font-extrabold text-slate-900"><i class="fa-solid fa-users-gear text-brand-600 mr-2"></i>Quản lý tài khoản học sinh</h3><p class="text-xs text-slate-500">Tạo tài khoản, xếp lớp và chuyển học sinh giữa các lớp.</p></div><span class="text-xs font-bold bg-brand-50 text-brand-700 px-3 py-1 rounded-full">${state.users.length} tài khoản</span></div>
 <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-<input id="new-student-username" required placeholder="Tên học sinh (dùng để đăng nhập và hiển thị)" class="px-3 py-2.5 border rounded-xl text-sm"><input id="new-student-password" required placeholder="Mật khẩu cấp" class="px-3 py-2.5 border rounded-xl text-sm"><select id="new-student-class" required class="px-3 py-2.5 border rounded-xl text-sm">${state.categories.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}</select><button class="px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-bold"><i class="fa-solid fa-user-plus mr-1"></i>Tạo tài khoản</button></form>
+<input id="new-student-username" required placeholder="Tên học sinh (dùng để đăng nhập và hiển thị)" class="px-3 py-2.5 border rounded-xl text-sm"><input id="new-student-password" required placeholder="Mật khẩu cấp" class="px-3 py-2.5 border rounded-xl text-sm"><select id="new-student-class" required class="px-3 py-2.5 border rounded-xl text-sm">${state.categories.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}</select><button class="px-4 py-2.5 bg-brand-600 text-white rounded-xl text-sm font-bold"><i class="fa-solid fa-user-plus mr-1"></i>Tạo tài khoản</button></form>
 <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="text-xs text-slate-500 border-b"><th class="py-2">Tên học sinh / tài khoản</th><th>Lớp hiện tại</th><th>Chuyển lớp</th></tr></thead><tbody class="divide-y">${state.users.map(u=>{const cl=state.categories.find(c=>c.id===u.classId);return `<tr><td class="py-3 font-semibold">${escapeHtml(u.username)}</td><td>${cl?escapeHtml(cl.name):'<span class="text-slate-400">Chưa xếp lớp / tài khoản mẫu</span>'}</td><td><select onchange="moveManagedStudent('${u.username}',this.value)" class="border rounded-lg px-2 py-1 text-xs"><option value="">Chọn lớp...</option>${state.categories.map(c=>`<option value="${c.id}" ${u.classId===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('')}</select></td></tr>`}).join('') || '<tr><td colspan="3" class="py-4 text-slate-400">Chưa có tài khoản học sinh.</td></tr>'}</tbody></table></div></section>
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         ${cardsHtml}
@@ -2227,8 +2334,8 @@
                             </button>
                             <h2 class="text-2xl font-bold text-slate-900">Quản Lý Bài Thi: ${escapeHtml(cat.name)}</h2>
                             <p class="text-sm text-slate-500">Danh sách bộ đề được lưu trữ trong thư mục này.</p>
-                            <form onsubmit="uploadClassMaterial(event)" class="mt-3 flex flex-wrap gap-2 items-center"><input type="file" id="class-material-file" required class="text-xs border rounded-xl p-2 max-w-full"><button class="px-3 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl"><i class="fa-solid fa-paper-plane mr-1"></i>Gửi tài liệu cho lớp</button></form>
-                            <div class="flex flex-wrap gap-2">${state.classMaterials.filter(m=>m.classId===cat.id).map(m=>`<span class="text-xs bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg">${escapeHtml(m.name)} <button type="button" onclick="deleteClassMaterial('${m.id}')" class="ml-1 text-rose-500">×</button></span>`).join('')}</div>
+                            <form onsubmit="uploadClassMaterial(event)" class="mt-3 flex flex-wrap gap-2 items-center"><input type="file" id="class-material-file" required class="text-xs border rounded-xl p-2 max-w-full"><button class="px-3 py-2 bg-brand-600 text-white text-xs font-bold rounded-xl"><i class="fa-solid fa-paper-plane mr-1"></i>Gửi tài liệu cho lớp</button></form>
+                            <div class="flex flex-wrap gap-2">${state.classMaterials.filter(m=>m.classId===cat.id).map(m=>`<span class="text-xs bg-brand-50 text-brand-700 px-3 py-1.5 rounded-lg">${escapeHtml(m.name)} <button type="button" onclick="deleteClassMaterial('${m.id}')" class="ml-1 text-rose-500">×</button></span>`).join('')}</div>
                         </div>
 
                         <button onclick="openTeacherEditorView(null)" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-md transition flex items-center gap-1.5">
@@ -2379,9 +2486,9 @@
                     </div>
 
                     <!-- HTML / PDF / WORD EXAM IMPORT TOOL -->
-                    <div class="bg-white border border-indigo-200 rounded-3xl p-6 space-y-4 shadow-sm">
+                    <div class="bg-white border border-brand-200 rounded-3xl p-6 space-y-4 shadow-sm">
                         <div class="flex items-start gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                            <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
                                 <i class="fa-solid fa-file-arrow-up text-lg"></i>
                             </div>
                             <div>
@@ -2390,8 +2497,8 @@
                             </div>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-3">
-                            <input id="exam-html-file" type="file" accept=".html,.htm,.pdf,.docx,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-semibold hover:file:bg-indigo-100">
-                            <button type="button" onclick="importExamHtmlFile()" class="shrink-0 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow transition">
+                            <input id="exam-html-file" type="file" accept=".html,.htm,.pdf,.docx,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:bg-brand-50 file:text-brand-700 file:font-semibold hover:file:bg-brand-100">
+                            <button type="button" onclick="importExamHtmlFile()" class="shrink-0 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow transition">
                                 <i class="fa-solid fa-file-import mr-2"></i>Đọc và bóc tách file
                             </button>
                         </div>
@@ -2399,7 +2506,7 @@
                     </div>
 
                     <!-- SMART WORD AUTO-PARSER TOOL -->
-                    <div class="bg-gradient-to-br from-brand-50 to-indigo-50 border border-brand-200 rounded-3xl p-6 space-y-4">
+                    <div class="bg-gradient-to-br from-brand-50 to-brand-50 border border-brand-200 rounded-3xl p-6 space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
@@ -2809,7 +2916,7 @@ Câu 2: ..." class="word-paste-area w-full min-h-[140px] max-h-[240px] overflow-
                     <!-- Metrics Overview -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="bg-white rounded-2xl p-5 border border-slate-200 flex items-center gap-4">
-                            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl font-bold">
+                            <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-xl font-bold">
                                 <i class="fa-solid fa-users"></i>
                             </div>
                             <div>
@@ -2913,7 +3020,7 @@ Câu 2: ..." class="word-paste-area w-full min-h-[140px] max-h-[240px] overflow-
                     if (!catToEdit) return closeModal();
                     content.innerHTML = `
                         <div class="text-center space-y-2">
-                            <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 mx-auto flex items-center justify-center text-2xl font-bold">
+                            <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 mx-auto flex items-center justify-center text-2xl font-bold">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </div>
                             <h3 class="text-2xl font-bold text-slate-900">Đổi Tên Lớp Học</h3>
@@ -2922,11 +3029,11 @@ Câu 2: ..." class="word-paste-area w-full min-h-[140px] max-h-[240px] overflow-
                         <form onsubmit="handleConfirmEditCategory(event, '${catToEdit.id}')" class="space-y-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tên Lớp Học Mới *</label>
-                                <input type="text" id="cat-edit-name-input" value="${escapeHtml(catToEdit.name)}" required class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium">
+                                <input type="text" id="cat-edit-name-input" value="${escapeHtml(catToEdit.name)}" required class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm font-medium">
                             </div>
                             <div class="pt-2 flex items-center gap-3">
                                 <button type="button" onclick="closeModal()" class="w-1/2 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">Hủy</button>
-                                <button type="submit" class="w-1/2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow-lg transition">Lưu Thay Đổi</button>
+                                <button type="submit" class="w-1/2 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-lg transition">Lưu Thay Đổi</button>
                             </div>
                         </form>
                     `;
@@ -2994,7 +3101,7 @@ Câu 2: ..." class="word-paste-area w-full min-h-[140px] max-h-[240px] overflow-
                 case 'change_teacher_password':
                     content.innerHTML = `
                         <div class="text-center space-y-2">
-                            <div class="w-14 h-14 rounded-2xl bg-purple-50 text-purple-600 mx-auto flex items-center justify-center text-2xl font-bold">
+                            <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 mx-auto flex items-center justify-center text-2xl font-bold">
                                 <i class="fa-solid fa-key"></i>
                             </div>
                             <h3 class="text-xl font-bold text-slate-900">Đổi Mật Khẩu Giáo Viên</h3>
@@ -3003,15 +3110,15 @@ Câu 2: ..." class="word-paste-area w-full min-h-[140px] max-h-[240px] overflow-
                         <form onsubmit="handleChangeTeacherPassword(event)" class="space-y-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mật Khẩu Hiện Tại *</label>
-                                <input type="password" id="tp-current" required placeholder="Nhập mật khẩu hiện tại..." class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm">
+                                <input type="password" id="tp-current" required placeholder="Nhập mật khẩu hiện tại..." class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mật Khẩu Mới *</label>
-                                <input type="password" id="tp-new" required placeholder="Nhập mật khẩu mới..." class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm">
+                                <input type="password" id="tp-new" required placeholder="Nhập mật khẩu mới..." class="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-sm">
                             </div>
                             <div class="pt-2 flex items-center gap-3">
                                 <button type="button" onclick="closeModal()" class="w-1/2 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">Hủy</button>
-                                <button type="submit" class="w-1/2 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-sm rounded-xl shadow-lg transition">Lưu Mật Khẩu</button>
+                                <button type="submit" class="w-1/2 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-lg transition">Lưu Mật Khẩu</button>
                             </div>
                         </form>
                     `;
