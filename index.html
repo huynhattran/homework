@@ -446,7 +446,11 @@
         .dark .text-amber-700,.dark .text-amber-800{color:#E5A54B!important}
         .dark .bg-brand-50,.dark .bg-brand-100,.dark .bg-blue-50,.dark .bg-blue-100{background:#17343A!important}
         .dark .text-brand-600,.dark .text-brand-700,.dark .text-blue-600,.dark .text-blue-700{color:#7FCBD1!important}
-        .theme-control{min-height:44px;padding:0 10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px}
+                .text-xs { font-size:13px!important; }
+        [class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"] { font-size:13px!important; }
+        button,a,label,select,summary,[role="button"] { min-height:44px; }
+        button,a,[role="button"] { touch-action:manipulation; }
+.theme-control{min-height:44px;padding:0 10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px}
         @media(max-width:639px){#modal-container{padding:0 0 env(safe-area-inset-bottom,0px)!important}#modal-content{width:100%;max-width:none;max-height:88dvh!important;overflow-y:auto;border-radius:10px 10px 0 0!important;padding:20px!important}#app-header>div{height:auto;min-height:56px}#app-container{padding-top:16px}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
     </style>
