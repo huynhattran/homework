@@ -6376,6 +6376,7 @@ function getQuizAccessStatus(quiz, options = {}) {
 
             container.innerHTML = `
                 <div class="space-y-5">
+                    ${renderQuizSubmissionRoster(quiz)}
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Lịch sử làm bài</h2>
@@ -9243,6 +9244,18 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             container.classList.remove('hidden');
         }
 
+        function renderQuizSubmissionRoster(quiz) {
+            const students = state.users.filter(u => u.classId === quiz.categoryId && u.status !== 'deleted');
+            const submissions = state.submissions.filter(sub => sub.quizId === quiz.id && sub.status !== 'in_progress');
+            const submittedKeys = new Set();
+            submissions.forEach(sub => { if (sub.studentUid) submittedKeys.add('uid:' + sub.studentUid); if (sub.username) submittedKeys.add('user:' + String(sub.username).toLowerCase()); });
+            const submitted = []; const pending = [];
+            students.forEach(student => { const done = submittedKeys.has('uid:' + student.uid) || submittedKeys.has('user:' + String(student.username || '').toLowerCase()); (done ? submitted : pending).push(student); });
+            const renderNames = list => list.length ? list.map(student => '<div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-slate-100 text-sm text-slate-700"><span class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[11px] font-bold">' + escapeHtml(String(student.name || student.username || '?').charAt(0).toUpperCase()) + '</span><span class="min-w-0 truncate font-medium">' + escapeHtml(student.name || student.username || 'Học sinh') + '</span><span class="ml-auto text-[11px] text-slate-400">' + escapeHtml(student.username || '') + '</span></div>').join('') : '<p class="text-xs text-slate-400 py-3 text-center">Chưa có học sinh</p>';
+            return '<section class="grid grid-cols-1 md:grid-cols-2 gap-3" aria-label="Trạng thái nộp bài">' +
+                '<div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2"><div class="flex items-center justify-between"><h3 class="font-bold text-emerald-800 text-sm"><i class="fa-solid fa-circle-check mr-1.5"></i>Đã nộp bài</h3><span class="text-xs font-bold text-emerald-700">' + submitted.length + '</span></div><div class="space-y-1.5 max-h-56 overflow-y-auto">' + renderNames(submitted) + '</div></div>' +
+                '<div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2"><div class="flex items-center justify-between"><h3 class="font-bold text-amber-800 text-sm"><i class="fa-regular fa-clock mr-1.5"></i>Chưa nộp bài</h3><span class="text-xs font-bold text-amber-700">' + pending.length + '</span></div><div class="space-y-1.5 max-h-56 overflow-y-auto">' + renderNames(pending) + '</div></div></section>';
+        }
         function renderTeacherScoreboardView(container) {
             const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (quiz && quiz.type === 'writing') { renderTeacherWritingScoreboardView(container, quiz); return; }
@@ -12923,6 +12936,7 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                         </div>
                     </div>
 
+                    ${renderQuizSubmissionRoster(quiz)}
                     <!-- Mobile/Small-Tablet Pane Switcher (<1024px) -->
                     <div class="shrink-0 grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-slate-200 lg:hidden text-xs font-bold">
                         <button type="button" onclick="setWritingExaminerMobilePane('students')" class="py-2 rounded-lg transition ${mobilePane === 'students' ? 'bg-blue-600 text-white' : 'text-slate-600'}">Học sinh (${rows.length})</button>
