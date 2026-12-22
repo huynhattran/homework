@@ -7473,7 +7473,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                                 </label>
                                 <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
                                     <input id="ed-anti-cheat-fullscreen" onchange="saveEditorDraft()" type="checkbox" ${quiz.antiCheatRequireFullscreen === true ? 'checked' : ''} class="w-4 h-4 accent-amber-600">
-                                    Yêu cầu học sinh bật toàn màn hình
+                                    Nhắc học sinh bật toàn màn hình
                                 </label>
                             </div>
                             <div class="max-w-xs">
@@ -13147,6 +13147,8 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
         }
         function getAntiCheatTarget() {
             if (state.currentView === 'quiz_taking' && state.role === 'student') {
+                const activeQuiz = (state.quizzes || []).find(q => String(q.id) === String(state.activeQuizId || ''));
+                if (activeQuiz && activeQuiz.antiCheatEnabled === false) return null;
                 return { kind: 'mcq', id: String(state.activeQuizId || '') };
             }
             if (state.currentView === 'writing_taking' && state.role === 'student') {
