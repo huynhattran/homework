@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0047AB">
+    <meta name="theme-color" content="#F6F7F7">
     <!-- Public reCAPTCHA Enterprise site key: set after registering this web app in Firebase App Check. -->
     <meta name="firebase-app-check-site-key" content="">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light dark">
     <meta name="format-detection" content="telephone=no">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,48 +19,49 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons CDN -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Google Fonts: Be Vietnam Pro (thiết kế cho tiếng Việt) -->
+    <!-- Google Fonts: Source Sans 3 và Source Serif 4 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
     
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['"Be Vietnam Pro"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        sans: ['Source Sans 3', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        display: ['Source Serif 4', 'serif'],
                     },
                     borderRadius: {
-                        lg: '12px', xl: '16px', '2xl': '22px', '3xl': '28px',
+                        lg: '8px', xl: '8px', '2xl': '10px', '3xl': '10px',
                     },
                     boxShadow: {
-                        '2xs': '0 1px 1px rgba(23, 36, 58, 0.04)',
-                        xs: '0 1px 2px rgba(27, 24, 48, 0.05), 0 4px 12px -4px rgba(0, 71, 171, 0.08)',
-                        sm: '0 1px 2px rgba(27, 24, 48, 0.05), 0 6px 16px -6px rgba(0, 71, 171, 0.12)',
-                        md: '0 2px 4px rgba(23, 36, 58, 0.04), 0 12px 28px -10px rgba(0, 71, 171, 0.22)',
-                        lg: '0 4px 8px rgba(23, 36, 58, 0.04), 0 20px 40px -14px rgba(0, 71, 171, 0.28)',
-                        xl: '0 24px 48px -16px rgba(27, 24, 48, 0.30)',
-                        '2xl': '0 32px 64px -20px rgba(27, 24, 48, 0.38)',
+                        '2xs': 'none',
+                        xs: 'none',
+                        sm: 'none',
+                        md: 'none',
+                        lg: 'none',
+                        xl: 'none',
+                        '2xl': 'none',
                     },
                     colors: {
                         /* Tông chủ đạo giao diện học sinh: xanh coban */
                         brand: {
-                            50: '#EEF4FF', 100: '#DCE8FF', 200: '#B8D0FF', 300: '#8DB4FF',
-                            400: '#5E93F5', 500: '#2868D7', 600: '#0047AB', 700: '#003B8E',
-                            800: '#002F73', 900: '#002454',
+                            50: '#E8F1F1', 100: '#D4E5E5', 200: '#B9D2D3', 300: '#8CBABB',
+                            400: '#5F9699', 500: '#0F5C63', 600: '#0F5C63', 700: '#0A474D',
+                            800: '#083A3F', 900: '#062D31',
                         },
                         /* Khu vực giáo viên giữ màu xanh ngọc riêng */
                         blue: {
-                            50: '#ECFAFC', 100: '#D0F1F6', 200: '#A5E3EC', 300: '#6CCBDB',
-                            400: '#33AEC4', 500: '#1590A8', 600: '#0E7490', 700: '#0B5F77',
-                            800: '#0A4C60', 900: '#093E4F',
+                            50: '#E8F1F1', 100: '#D4E5E5', 200: '#B9D2D3', 300: '#8CBABB',
+                            400: '#5F9699', 500: '#0F5C63', 600: '#0F5C63', 700: '#0A474D',
+                            800: '#083A3F', 900: '#062D31',
                         },
                         /* Màu trung tính xanh xám, không ngả tím */
                         slate: {
-                            50: '#F4F7FC', 100: '#EEF4FF', 200: '#E2E8F0', 300: '#B8D0FF',
-                            400: '#64748B', 500: '#64748B', 600: '#475569', 700: '#334155',
-                            800: '#1E293B', 900: '#17243A',
+                            50: '#F6F7F7', 100: '#EEF1F1', 200: '#DDE2E2', 300: '#C5CECE',
+                            400: '#9AA6A7', 500: '#5C6769', 600: '#465254', 700: '#354143',
+                            800: '#263234', 900: '#1C2526',
                         }
                     }
                 }
@@ -404,7 +405,52 @@
         .bg-rose-50 { background-color: #FEF2F2 !important; }
         .bg-amber-500, .bg-amber-600 { background-color: #F59E0B !important; }
         .text-amber-600 { color: #D97706 !important; }
+
+        :root{color-scheme:light;--page:#F6F7F7;--surface:#FFFFFF;--surface-muted:#EEF1F1;--text:#1C2526;--text-muted:#5C6769;--border:#DDE2E2;--primary:#0F5C63;--primary-hover:#0A474D;--primary-soft:#E8F1F1;--focus:#0F5C63}
+        html.dark{color-scheme:dark;--page:#121718;--surface:#1A2123;--surface-muted:#202A2C;--text:#E6ECEC;--text-muted:#9FADAF;--border:#2C3739;--primary:#5FB8BF;--primary-hover:#7FCBD1;--primary-soft:#17343A;--focus:#7FCBD1}
+        html,body{background:var(--page)!important;color:var(--text);overflow-x:hidden}
+        body{font-family:'Source Sans 3',sans-serif;font-size:16px;font-weight:400}
+        h1,h2,h3,h4,.font-display{font-family:'Source Serif 4',serif}
+        .bg-white,.bg-slate-50{background-color:var(--surface)!important}
+        .bg-slate-100,.bg-slate-200{background-color:var(--surface-muted)!important}
+        .text-slate-900,.text-slate-800,.text-slate-700{color:var(--text)!important}
+        .text-slate-600,.text-slate-500,.text-slate-400{color:var(--text-muted)!important}
+        .border-slate-100,.border-slate-200,.border-slate-300{border-color:var(--border)!important}
+        .bg-brand-50,.bg-brand-100,.bg-blue-50,.bg-blue-100{background-color:var(--primary-soft)!important}
+        .text-brand-600,.text-brand-700,.text-blue-600,.text-blue-700{color:var(--primary)!important}
+        .bg-brand-500,.bg-brand-600,.bg-blue-600{background-color:var(--primary)!important}
+        .hover\\:bg-brand-700:hover,.hover\\:bg-blue-700:hover{background-color:var(--primary-hover)!important}
+        .border-brand-100,.border-brand-200,.border-blue-100,.border-blue-200{border-color:var(--border)!important}
+        .bg-gradient-to-br,.bg-gradient-to-tr,.bg-gradient-to-r{background-image:none!important}
+        .shadow-xl,.shadow-2xl,.shadow-lg,.shadow-md,.shadow-sm,.shadow-xs{box-shadow:none!important}
+        button,input,select,textarea{border-radius:8px!important}
+        .rounded-3xl,.rounded-2xl{border-radius:10px!important}.rounded-xl,.rounded-full{border-radius:8px!important}
+        button,a,input,select,textarea{transition-duration:160ms!important}
+        input,select,textarea{border:1px solid var(--border)!important;background:var(--surface)!important;color:var(--text)!important}
+        input::placeholder,textarea::placeholder{color:var(--text-muted);opacity:.8}
+        button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus)!important;outline-offset:2px}
+        #app-header{background:var(--surface)!important;border-color:var(--border)!important;backdrop-filter:none!important}
+        #modal-container{background:rgba(0,0,0,.58)!important;backdrop-filter:none!important;align-items:flex-end}
+        #modal-content{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--border);border-radius:10px!important;box-shadow:0 8px 28px rgba(0,0,0,.18)!important}
+        #toast-container>div{border-radius:8px!important;box-shadow:none!important}
+        .word-paste-area{background:var(--surface);color:var(--text)}
+        .word-paste-area u,.word-paste-area ins{color:var(--primary)!important;text-decoration-color:var(--primary)!important}
+        .word-paste-area b,.word-paste-area strong{color:var(--text)!important;font-weight:700}
+        .dark .bg-slate-900{background:var(--primary)!important;color:#08272A!important}
+        .dark .text-white{color:#08272A}
+        .dark .bg-emerald-50,.dark .bg-green-50{background:#17351F!important}
+        .dark .text-emerald-600,.dark .text-emerald-700,.dark .text-green-600,.dark .text-green-700{color:#6CC070!important}
+        .dark .bg-rose-50,.dark .bg-red-50{background:#3A2222!important}
+        .dark .text-rose-600,.dark .text-rose-700,.dark .text-red-600,.dark .text-red-700{color:#F2857A!important}
+        .dark .bg-amber-50,.dark .bg-yellow-50{background:#3A3020!important}
+        .dark .text-amber-700,.dark .text-amber-800{color:#E5A54B!important}
+        .dark .bg-brand-50,.dark .bg-brand-100,.dark .bg-blue-50,.dark .bg-blue-100{background:#17343A!important}
+        .dark .text-brand-600,.dark .text-brand-700,.dark .text-blue-600,.dark .text-blue-700{color:#7FCBD1!important}
+        .theme-control{min-height:44px;padding:0 10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px}
+        @media(max-width:639px){#modal-container{padding:0 0 env(safe-area-inset-bottom,0px)!important}#modal-content{width:100%;max-width:none;max-height:88dvh!important;overflow-y:auto;border-radius:10px 10px 0 0!important;padding:20px!important}#app-header>div{height:auto;min-height:56px}#app-container{padding-top:16px}}
+        @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
     </style>
+    <script>(function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}})();</script>
 </head>
 <body class="h-full flex flex-col font-sans text-slate-800 bg-slate-50 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -426,7 +472,7 @@
             </div>
 
             <!-- Header Right Action Controls -->
-            <div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"></div>
+            <div class="flex items-center gap-2 sm:gap-3"><select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select><div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"></div></div>
         </div>
     </header>
 
@@ -482,6 +528,14 @@
             firebaseAuth.useEmulator('http://127.0.0.1:9099');
             firestoreDb.useEmulator('127.0.0.1', 8080);
         }
+
+        function getEduQuizThemePreference(){try{return localStorage.getItem('eduquiz_theme')||'system';}catch(e){return 'system';}}
+        function getEduQuizThemeControlHtml(){const p=getEduQuizThemePreference();return '<select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system" '+(p==='system'?'selected':'')+'>Theo hệ thống</option><option value="light" '+(p==='light'?'selected':'')+'>Sáng</option><option value="dark" '+(p==='dark'?'selected':'')+'>Tối</option></select>';}
+        function applyEduQuizTheme(){const p=getEduQuizThemePreference();const d=p==='dark'||(p==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',!!d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?'dark':'light';const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',d?'#121718':'#F6F7F7');document.querySelectorAll('.theme-control').forEach(el=>{el.value=p;});}
+        function setEduQuizTheme(p){if(!['system','light','dark'].includes(p))p='system';try{localStorage.setItem('eduquiz_theme',p);}catch(e){}applyEduQuizTheme();}
+        if(window.matchMedia){const q=window.matchMedia('(prefers-color-scheme: dark)');const onChange=()=>{if(getEduQuizThemePreference()==='system')applyEduQuizTheme();};if(q.addEventListener)q.addEventListener('change',onChange);else if(q.addListener)q.addListener(onChange);}
+        applyEduQuizTheme();document.addEventListener('DOMContentLoaded',applyEduQuizTheme);
+
         // ================= 1. INITIAL DEFAULT DATA =================
         // Không tạo sẵn lớp mẫu; giáo viên tự tạo lớp theo nhu cầu.
         const DEFAULT_CATEGORIES = [];
@@ -1290,7 +1344,7 @@
         function renderAuthGateView(container) {
             if (SPARK_ONLY_PUBLIC_MODE) {
                 container.innerHTML = `
-                    <section class="max-w-3xl mx-auto my-10 bg-white rounded-3xl border border-slate-200 p-7 sm:p-10 shadow-sm space-y-6">
+                    <section class="max-w-3xl mx-auto my-10 bg-white rounded-3xl border border-slate-200 p-7 sm:p-10 shadow-sm space-y-6"><div class="flex justify-end">${getEduQuizThemeControlHtml()}</div>
                         <div class="text-center space-y-3">
                             <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-700 mx-auto flex items-center justify-center text-3xl">
                                 <i class="fa-solid fa-graduation-cap"></i>
@@ -1511,10 +1565,9 @@
             }
 
             container.innerHTML = `
-                <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center py-6">
-                    <div class="w-full max-w-4xl">
-                        ${innerHtml}
-                    </div>
+                <div class="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center py-6 gap-4">
+                    <div class="w-full max-w-4xl flex justify-end">${getEduQuizThemeControlHtml()}</div>
+                    <div class="w-full max-w-4xl">${innerHtml}</div>
                 </div>
             `;
         }
