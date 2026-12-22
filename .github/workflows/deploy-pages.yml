@@ -25,6 +25,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
+          cp practice.html _site/practice.html
           touch _site/.nojekyll
 
       - name: Upload Pages artifact
@@ -50,3 +51,5 @@ jobs:
           curl --fail --silent --show-error --retry 10 --retry-delay 3 "$SITE_URL" -o /tmp/eduquiz-page.html
           grep -qi "EduQuiz Pro" /tmp/eduquiz-page.html
           grep -qi "firebase" /tmp/eduquiz-page.html
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 "$SITE_URL/practice.html" -o /tmp/eduquiz-practice.html
+          grep -qi "Góc luyện tập" /tmp/eduquiz-practice.html
