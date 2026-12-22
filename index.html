@@ -4173,6 +4173,9 @@ html.eq-dark .swr-suggest-box {
                     writingPrompt: String(quiz.writingPrompt || '').slice(0,12000),
                     writingInstructions: String(quiz.writingInstructions || '').slice(0,4000),
                     writingGeneralNotes: String(quiz.writingGeneralNotes || '').slice(0,4000),
+                    antiCheatEnabled: quiz.antiCheatEnabled !== false,
+                    antiCheatRequireFullscreen: quiz.antiCheatRequireFullscreen === true,
+                    antiCheatMaxSwitches: Math.max(1, Math.min(5, Number(quiz.antiCheatMaxSwitches) || 2)),
                     questions: [], hasSeparateAnswerKey: false,
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
@@ -9859,6 +9862,9 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
             if (el('w-ed-task')) q.writingTask = el('w-ed-task').value === 'task1' ? 'task1' : 'task2';
             if (el('w-ed-prompt')) q.writingPrompt = el('w-ed-prompt').value;
             if (el('w-ed-instructions')) q.writingInstructions = el('w-ed-instructions').value;
+            if (el('w-ed-anti-cheat-enabled')) q.antiCheatEnabled = !!el('w-ed-anti-cheat-enabled').checked;
+            if (el('w-ed-anti-cheat-fullscreen')) q.antiCheatRequireFullscreen = !!el('w-ed-anti-cheat-fullscreen').checked;
+            if (el('w-ed-anti-cheat-threshold')) q.antiCheatMaxSwitches = Math.max(1, Math.min(5, parseInt(el('w-ed-anti-cheat-threshold').value, 10) || 2));
 
             const preview = el('w-ed-prompt-preview');
             if (preview) {
@@ -9943,6 +9949,29 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Hạn nộp bài (không bắt buộc)</label>
                                 <input type="datetime-local" id="w-ed-close-at" onchange="syncWritingEditorDraftFromDom()" value="${escapeHtml(quiz.closeAt || '')}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <section class="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+                                    <div class="flex items-center gap-2 text-amber-900">
+                                        <i class="fa-solid fa-shield-halved"></i>
+                                        <h4 class="text-xs font-extrabold">Giám sát chống gian lận – IELTS Writing</h4>
+                                    </div>
+                                    <label class="flex items-center gap-2 text-xs font-semibold text-amber-950 cursor-pointer">
+                                        <input id="w-ed-anti-cheat-enabled" type="checkbox" onchange="syncWritingEditorDraftFromDom()" ${quiz.antiCheatEnabled !== false ? 'checked' : ''} class="w-4 h-4 accent-amber-600">
+                                        Bật ghi nhận sự kiện khi học sinh làm bài
+                                    </label>
+                                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                        <input id="w-ed-anti-cheat-fullscreen" type="checkbox" onchange="syncWritingEditorDraftFromDom()" ${quiz.antiCheatRequireFullscreen === true ? 'checked' : ''} class="w-4 h-4 accent-amber-600">
+                                        Yêu cầu học sinh bật toàn màn hình khi bắt đầu
+                                    </label>
+                                    <div class="max-w-xs">
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Số lần rời tab để gắn cờ</label>
+                                        <select id="w-ed-anti-cheat-threshold" onchange="syncWritingEditorDraftFromDom()" class="w-full px-3 py-2 border border-amber-200 rounded-lg bg-white text-sm">
+                                            ${[1,2,3,4,5].map(n => `<option value="${n}" ${(Number(quiz.antiCheatMaxSwitches) || 2) === n ? 'selected' : ''}>${n} lần</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <p class="text-[11px] text-slate-600">Nhật ký gồm rời tab, thoát toàn màn hình và thao tác dán. Đây là tín hiệu để giáo viên xem lại, không phải kết luận tự động.</p>
+                                </section>
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Hướng dẫn chung (không bắt buộc)</label>
@@ -13173,6 +13202,8 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                 return { kind: 'mcq', id: String(state.activeQuizId || '') };
             }
             if (state.currentView === 'writing_taking' && state.role === 'student') {
+                const writingQuiz = (state.quizzes || []).find(q => String(q.id) === String(writingSession.quizId || ''));
+                if (writingQuiz && writingQuiz.antiCheatEnabled === false) return null;
                 return { kind: 'writing', id: String(writingSession.quizId || '') };
             }
             return null;
