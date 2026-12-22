@@ -6967,7 +6967,6 @@ function getQuizAccessStatus(quiz, options = {}) {
                                 <i class="fa-solid fa-users text-blue-600"></i>
                             </div>
                             <button type="button" onclick="openTeacherStudentManagerForClass('${cat.id}')" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-2.5 text-xs font-bold text-white"><i class="fa-solid fa-user-plus"></i>Tạo tài khoản học sinh</button>
-                            ${USE_SPARK_CLIENT_CLASS_FLOW ? '<p class="rounded-lg bg-sky-50 border border-sky-200 p-2.5 text-[11px] leading-relaxed text-sky-800">Cấp tài khoản cần backend an toàn. Nút trên mở trang quản lý để xem hướng dẫn/cấp tài khoản khi backend được bật.</p>' : ''}
                             <div class="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${studentSidebarRows}</div>
                         </aside>
                         <main class="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-7 h-full min-h-0 overflow-y-auto">
