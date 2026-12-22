@@ -339,7 +339,14 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.status in ["in_progress","submitted"]
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["essayText","wordCount","status","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt","antiCheat"])
         && request.resource.data.essayText is string && request.resource.data.essayText.size() <= 30000
-        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000)
+        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000
+        && request.resource.data.antiCheat is map
+        && request.resource.data.antiCheat.keys().hasOnly(["tabSwitchCount","totalAwayMs","fullscreenExits","pasteCount","events"])
+        && request.resource.data.antiCheat.tabSwitchCount is int && request.resource.data.antiCheat.tabSwitchCount >= 0 && request.resource.data.antiCheat.tabSwitchCount <= 1000
+        && request.resource.data.antiCheat.totalAwayMs is int && request.resource.data.antiCheat.totalAwayMs >= 0 && request.resource.data.antiCheat.totalAwayMs <= 86400000
+        && request.resource.data.antiCheat.fullscreenExits is int && request.resource.data.antiCheat.fullscreenExits >= 0 && request.resource.data.antiCheat.fullscreenExits <= 1000
+        && request.resource.data.antiCheat.pasteCount is int && request.resource.data.antiCheat.pasteCount >= 0 && request.resource.data.antiCheat.pasteCount <= 1000
+        && request.resource.data.antiCheat.events is list && request.resource.data.antiCheat.events.size() <= 60)
         || (isTeacher() && resource.data.type == "writing"
         && resource.data.teacherUid == request.auth.uid && ownsClass(resource.data.categoryId)
         && request.resource.data.studentUid == resource.data.studentUid
