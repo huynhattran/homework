@@ -4784,7 +4784,7 @@ html.eq-dark .swr-suggest-box {
             renderCurrentView();
         }
         function switchTeacherClassTab(tab) {
-            state.teacherClassTab = tab === 'assignments' ? 'assignments' : 'quizzes';
+            state.teacherClassTab = ['students', 'assignments'].includes(tab) ? tab : 'quizzes';
             renderCurrentView();
         }
         async function uploadClassMaterial(e) {
