@@ -4746,12 +4746,29 @@ html.eq-dark .swr-suggest-box {
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
             let secondaryUser = null;
             try {
-                if (!USE_SERVER_ACCOUNT_PROVISIONING) {
-                    throw new Error('Backend cấp tài khoản chưa được triển khai. Không thể tạo tài khoản an toàn từ trình duyệt.');
-                }
-                const created = await createManagedUserViaFunction({
-                    username, name: username, password, role: 'student', classId
+                let secondaryApp = firebase.apps.find(app => app.name === 'eduquiz-student-provisioning');
+                if (!secondaryApp) secondaryApp = firebase.initializeApp(firebaseConfig, 'eduquiz-student-provisioning');
+                const secondaryAuth = secondaryApp.auth();
+                const credential = await secondaryAuth.createUserWithEmailAndPassword(eduQuizInternalEmail(username), password);
+                secondaryUser = credential.user;
+                const uid = secondaryUser.uid;
+                const batch = firestoreDb.batch();
+                const usernameRef = firestoreDb.collection('usernames').doc(username);
+                const profileRef = firestoreDb.collection('users').doc(uid);
+                batch.set(usernameRef, {
+                    uid, username, classId, teacherUid: state.currentUser.uid,
+                    createdBy: state.currentUser.uid, status: 'active',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
                 });
+                batch.set(profileRef, {
+                    uid, username, name: username, fullName: username, role: 'student',
+                    status: 'active', classId, teacherUid: state.currentUser.uid,
+                    createdBy: state.currentUser.uid, authProvider: 'password',
+                    mustChangePassword: true,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                await batch.commit();
+                const created = { uid, username, name: username, classId };
                 state.users.push({
                     uid: created.uid, username: created.username, name: created.name || username,
                     classId: created.classId || classId, createdBy: state.currentUser.uid
