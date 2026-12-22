@@ -183,7 +183,11 @@
         table { border-color:var(--border); }
         td,th { border-color:var(--border)!important; }
         .word-paste-area { background:var(--surface); color:var(--text); }
-        .theme-control { min-height:44px; padding:0 10px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:13px; }
+                .text-xs { font-size:13px!important; }
+        [class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"] { font-size:13px!important; }
+        button,a,label,select,summary,[role="button"] { min-height:44px; }
+        button,a,[role="button"] { touch-action:manipulation; }
+.theme-control { min-height:44px; padding:0 10px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:13px; }
         @media(max-width:639px) {
             #modal-container { padding:0 0 env(safe-area-inset-bottom,0px)!important; }
             #modal-content { width:100%; max-width:none; max-height:88dvh!important; overflow-y:auto; border-radius:10px 10px 0 0!important; padding:20px!important; }
