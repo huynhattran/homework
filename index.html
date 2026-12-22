@@ -6948,7 +6948,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                 </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
 
             container.innerHTML = `
-                <div class="space-y-5 w-[calc(100vw-44px)] max-w-none relative left-1/2 -translate-x-1/2 min-h-[calc(100vh-100px)]">
+                <div class="fixed inset-x-0 top-16 bottom-0 z-10 overflow-hidden flex flex-col gap-3 px-[22px] pb-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-arrow-left"></i>Danh sách lớp</button>
                         <div class="flex items-center gap-2">
@@ -6956,17 +6956,17 @@ function getQuizAccessStatus(quiz, options = {}) {
                             <h2 class="text-lg font-extrabold text-slate-800">${escapeHtml(cat.name)}</h2>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-stretch min-h-[calc(100vh-120px)]">
-                        <aside class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4 flex flex-col min-h-[calc(100vh-120px)]">
+                    <div class="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-stretch flex-1 min-h-0">
+                        <aside class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4 flex flex-col min-h-0 overflow-hidden">
                             <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
                                 <div><h3 class="font-extrabold text-slate-800">Học sinh</h3><p class="text-xs text-slate-500 mt-0.5">${classStudents.length} học sinh</p></div>
                                 <i class="fa-solid fa-users text-blue-600"></i>
                             </div>
                             <button type="button" onclick="openTeacherStudentManagerForClass('${cat.id}')" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-2.5 text-xs font-bold text-white"><i class="fa-solid fa-user-plus"></i>Tạo tài khoản học sinh</button>
                             ${USE_SPARK_CLIENT_CLASS_FLOW ? '<p class="rounded-lg bg-sky-50 border border-sky-200 p-2.5 text-[11px] leading-relaxed text-sky-800">Cấp tài khoản cần backend an toàn. Nút trên mở trang quản lý để xem hướng dẫn/cấp tài khoản khi backend được bật.</p>' : ''}
-                            <div class="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">${studentSidebarRows}</div>
+                            <div class="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${studentSidebarRows}</div>
                         </aside>
-                        <main class="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-7 min-h-[calc(100vh-120px)]">
+                        <main class="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-7 h-full min-h-0 overflow-y-auto">
                             ${mainWorkspace}
                         </main>
                     </div>
