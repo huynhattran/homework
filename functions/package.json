@@ -1,0 +1,23 @@
+{
+  "name": "eduquiz-pro-functions",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "test:rules": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only firestore --project demo-eduquiz \"node functions/scripts/run-firestore-rules-check.mjs\"",
+    "test:functions": "cd .. && functions/node_modules/.bin/firebase emulators:exec --only auth,firestore,functions --project demo-eduquiz \"node functions/scripts/run-functions-integration-check.mjs\""
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.3.2"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^14.0.0"
+  }
+}

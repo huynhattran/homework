@@ -1,0 +1,49 @@
+name: Test Firebase Functions
+
+on:
+  pull_request:
+    paths:
+      - "functions/**"
+      - "index.html"
+      - "scripts/**"
+      - "firebase.json"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - ".github/workflows/functions-tests.yml"
+concurrency:
+  group: functions-tests-pr-${{ github.event.pull_request.number || github.ref }}
+  # Keep only the latest validation run for this pull request.
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: functions/package.json
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --prefix functions
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high --prefix functions
+      - name: Run unit tests
+        run: npm test --prefix functions
+      - name: Run Firestore Rules Emulator tests
+        run: npm run test:rules --prefix functions
+      - name: Run Firebase Functions integration tests
+        run: npm run test:functions --prefix functions
+      - name: Check inline frontend JavaScript syntax
+        run: node scripts/check-inline-js.mjs

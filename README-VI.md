@@ -1,41 +1,77 @@
-# EduQuiz Pro — Firebase + Netlify (bản nền)
+# EduQuiz Pro
 
-Bản này giữ nguyên HTML được cung cấp trong `public/index.html` và thêm bộ khung backend bảo mật. **Đây chưa phải bản tích hợp hoàn chỉnh vào giao diện**: đăng nhập hiện tại trong HTML vẫn dùng dữ liệu cục bộ. Không đưa website này vào sử dụng thật cho đến khi hoàn tất bước nối giao diện, phân quyền lớp/đề/bài nộp và kiểm thử.
+Repository hiện được chuẩn bị theo hướng **GitHub Pages (frontend tĩnh) + Firebase (Auth, Firestore và Cloud Functions)**. Netlify không còn là nền tảng triển khai mục tiêu. Ứng dụng chưa được phát hành production.
 
-## Đã có
-- Cấu trúc Netlify Functions.
-- Firebase Admin SDK ở phía server.
-- Endpoint kiểm tra API: `/.netlify/functions/health`
-- Endpoint tra username để đăng nhập bằng tên tài khoản.
-- Endpoint Admin tạo tài khoản giáo viên/học sinh, chỉ người có hồ sơ `role: admin` và trạng thái `active` mới gọi được.
-- Firestore rules mặc định deny-by-default.
-- HTML gốc được giữ nguyên để không mất chức năng.
+## Thành phần chính
 
-## Cần cấu hình bảo mật trên Netlify
-Trong Project configuration → Environment variables, thêm:
-- `FIREBASE_PROJECT_ID` = `eduquiz-bef6d`
-- `FIREBASE_SERVICE_ACCOUNT_JSON` = toàn bộ JSON Service Account của đúng project.
+- `index.html` ở thư mục gốc: frontend hiện tại và là file được workflow GitHub Pages đóng gói.
+- `functions/`: Firebase Cloud Functions v2 dùng Firebase Admin SDK.
+- `firestore.rules`: Rules đang deny-by-default ngoài quyền người dùng đọc hồ sơ của chính mình.
+- `firebase.json`, `.firebaserc.example`: cấu hình Firebase mẫu; project ID mục tiêu là `eduquiz-bef6d`.
+- `.github/workflows/deploy-pages.yml`: workflow triển khai frontend tĩnh khi PR triển khai được merge và GitHub Pages được cấu hình dùng GitHub Actions.
+- `firebase-check.html`: trang chẩn đoán Firebase độc lập; không nằm trong gói GitHub Pages hiện tại.
 
-Service Account JSON là bí mật tuyệt đối: chỉ lưu trong Netlify Environment Variables, không commit lên GitHub, không gửi qua chat.
+## Trạng thái triển khai
 
-## Cách triển khai
-1. Giải nén ZIP.
-2. Đưa nội dung thư mục vào repository GitHub đã kết nối Netlify (giữ cấu trúc thư mục).
-3. Netlify tự build/deploy. Publish directory là `public`.
-4. Kiểm tra `https://TEN-SITE.netlify.app/.netlify/functions/health` trả `{ "ok": true, ... }`.
-5. Chưa thay Firestore Rules hiện tại cho tới khi kiểm tra chắc chắn project/UID Admin và các rule phù hợp. File `firestore.rules` trong gói đang khóa toàn bộ truy cập client theo nguyên tắc an toàn.
+Hai pull request đang được chuẩn bị theo thứ tự:
 
-## Cảnh báo quan trọng về dữ liệu hiện tại
-HTML gốc chứa tài khoản mẫu và cơ chế xác thực bằng mật khẩu trong localStorage. Bản nền này chưa loại bỏ/di chuyển dữ liệu đó và chưa thay thế luồng đăng nhập. Không dùng tài khoản mẫu cho dữ liệu thật.
+1. [PR #1 – GitHub Pages baseline](https://github.com/huynhattran/homework/pull/1): workflow Pages và tài liệu triển khai.
+2. [PR #2 – Firebase Functions foundation](https://github.com/huynhattran/homework/pull/2): backend bảo mật, kiểm thử, adapters frontend và kế hoạch migration; PR này dựa trên nhánh PR #1.
 
-## Việc còn lại trước khi vận hành
-- Bootstrap/kiểm tra hồ sơ Admin hiện tại trong `users/{UID}` (role phải là `admin`, status `active`).
-- Nối form đăng nhập HTML với Firebase Auth (username lookup → signInWithEmailAndPassword).
-- Nối tạo tài khoản Admin với Function; giáo viên chỉ được cấp học sinh thuộc lớp mình.
-- Chuyển classes, quizzes, questions, answer keys, submissions, materials sang Firestore.
-- Tách đáp án khỏi dữ liệu học sinh đọc được; chấm điểm phía server.
-- Thiết kế và kiểm thử Firestore Rules theo quyền từng lớp.
-- Bổ sung rate limiting, đổi mật khẩu lần đầu, xử lý file Storage và kiểm thử phục hồi dữ liệu.
+Cả hai PR được giữ ở trạng thái draft. Không merge hoặc công bố website trước khi hoàn tất các chốt bảo mật trong tài liệu `PRODUCTION-READINESS-VI.md`.
 
-## Lưu ý về Firebase username
-Tài khoản dùng email nội bộ dạng `username@eduquiz.invalid`; đây là định danh đăng nhập Firebase, không phải hộp thư nhận email. Không dùng chức năng gửi email đặt lại mật khẩu cho loại tài khoản này; cần luồng đặt lại mật khẩu do Admin/giáo viên được phân quyền thực hiện ở backend.
+## Backend hiện có
+
+Các Cloud Functions nền tảng đã được viết và có unit tests:
+
+- Cấp tài khoản giáo viên/học sinh với xác thực token, vai trò và quyền sở hữu lớp.
+- Quản lý lớp, chuyển học sinh giữa các lớp do cùng giáo viên sở hữu.
+- Liệt kê học sinh có cursor phân trang.
+- Tạo, xem và sửa đề schema v2; chỉ sửa nội dung trước attempt/submission, đáp án luôn nằm trong answer key riêng.
+- Publish/unpublish đề; không cho ẩn khi còn attempt đang làm và không cho xóa đề để giữ lịch sử.
+- Liệt kê metadata đề/kết quả của giáo viên; API học sinh chỉ liệt kê đề đã xuất bản trong lớp được gán và kết quả của chính học sinh.
+- Phân phối câu hỏi cho đúng học sinh/lớp, tạo phiên thi bằng đồng hồ máy chủ và chấm điểm ở backend; kết quả có nhãn phân biệt dữ liệu legacy với điểm đã xác minh bởi server.
+- Công cụ migration quiz legacy chạy dry-run mặc định, backup bản gốc và tách câu hỏi công khai khỏi answer key; chưa chạy trên Firebase thật.
+- Firestore composite indexes, Rules Emulator tests và Functions/Auth/Firestore Emulator integration tests cho ownership, server grading, attempt lifecycle, concurrent submissions và password change.
+
+Backend **chưa được deploy**. Frontend đã nối các màn hình dữ liệu giáo viên/học sinh, quản lý lớp, chuyển học sinh, editor, tạo/sửa đề trước attempt, công khai/ẩn đề, attempt và nộp bài qua API adapters. Các feature flags vẫn tắt cho tới khi Functions deploy, migration được duyệt và smoke-test. Truy cập Firestore trực tiếp vào collection đặc quyền và xác thực localStorage đã bị loại bỏ.
+
+## Kiểm thử
+
+Từ thư mục gốc:
+
+```bash
+npm install --prefix functions
+npm test --prefix functions
+node scripts/check-inline-js.mjs
+npm run test:rules --prefix functions
+npm run test:functions --prefix functions
+```
+
+GitHub Actions tự chạy unit tests và kiểm tra cú pháp JavaScript frontend khi các file liên quan thay đổi.
+
+## Các chốt bắt buộc trước production
+
+- Hoàn thiện migration dữ liệu quiz/submission cũ; không để học sinh đọc được answer key hoặc dữ liệu đề legacy có đáp án nhúng.
+- Deploy Functions và bật feature flags sau khi smoke-test; hiện chưa bật để tránh giao diện gọi endpoint chưa tồn tại.
+- CI đã có Functions Emulator integration tests cho các luồng cốt lõi; vẫn cần kiểm thử thêm ma trận đầy đủ và smoke-test trên project thử nghiệm.
+- Chính sách hiện tại: mỗi học sinh một attempt/đề, không thi lại; đáp án/review chỉ trả sau nộp; khóa nội dung/thời lượng khi đã có attempt.
+- Rate limiting đã có; cấu hình App Check provider ở frontend trước khi bật ENFORCE_APP_CHECK. Hoàn thiện backup/restore và monitoring.
+- Xác minh Firestore region và cấu hình đúng Functions region.
+- Hướng dẫn văn bản lớp học đã dùng Functions; upload tệp đính kèm bị tắt cho tới khi cấu hình Firebase Storage và Rules.
+- Chỉ sau khi các kiểm thử đạt mới thiết kế/triển khai Firestore Rules tối thiểu và thực hiện smoke test trên dữ liệu thử nghiệm.
+
+Không nới Firestore Rules thành public read/write. Không commit service-account JSON, token, mật khẩu hoặc secrets.
+
+## Firebase Cloud Functions và chi phí
+
+Firebase Cloud Functions yêu cầu project đáp ứng điều kiện billing của Firebase/Google Cloud. Chủ dự án/người lớn chịu trách nhiệm cần tự xem xét chi phí, ngân sách và thiết lập trước khi triển khai. Không cần cung cấp thông tin thanh toán trong repository hoặc cuộc trò chuyện.
+
+## Tài liệu chi tiết
+
+- `PRODUCTION-READINESS-VI.md`
+- `FRONTEND-MIGRATION-AUDIT-VI.md`
+- `FIRESTORE-DATA-MIGRATION-PLAN-VI.md`
+- `functions/README-VI.md`
+
+- Bài tập/hướng dẫn văn bản của lớp đã dùng Functions; file đính kèm đang bị tắt cho tới khi cấu hình Firebase Storage và kiểm thử Rules.

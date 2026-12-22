@@ -29,7 +29,7 @@
     <button id="submitBtn" type="submit">Kiểm tra Firebase</button>
   </form>
   <div id="result" role="status">Đang chờ kiểm tra…</div>
-  <div class="hint">Mật khẩu không được lưu vào trang này. Dùng tài khoản đã được tạo trong Firebase Authentication, không dùng tài khoản demo cũ của trình duyệt.</div>
+  <div class="hint">Mật khẩu không được lưu vào trang này. Dùng tài khoản đã được tạo trong Firebase Authentication; username được ánh xạ sang @accounts.eduquiz.local.</div>
 </main>
 <script>
 (() => {
@@ -57,7 +57,7 @@
     event.preventDefault();
     if (!auth || !db) return;
     const accountInput = document.getElementById('username').value.trim().toLowerCase();
-    const email = accountInput.includes('@') ? accountInput : accountInput + '@eduquiz.invalid';
+    const email = accountInput.includes('@') ? accountInput : accountInput + '@accounts.eduquiz.local';
     const password = document.getElementById('password').value;
     if (!email.includes('@') || email.length > 254) {
       result.textContent = '❌ Nhập tên tài khoản hợp lệ hoặc email đã đăng ký trong Firebase Authentication.';
