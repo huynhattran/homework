@@ -6677,7 +6677,27 @@ function getQuizAccessStatus(quiz, options = {}) {
             if (!cat) return;
             state.selectedClassCategory = cat;
             state.teacherClassTab = 'quizzes';
+            state.teacherClassWorkspace = 'overview';
             navigateView('teacher_class_quizzes');
+        }
+
+        function openTeacherClassWorkspace(kind) {
+            if (!['writing', 'mcq'].includes(kind)) return;
+            state.teacherClassWorkspace = kind;
+            state.teacherClassTab = 'quizzes';
+            state.teacherQuizTypeTab = kind;
+            renderCurrentView();
+        }
+
+        function openTeacherStudentManagerForClass(classId) {
+            state.teacherStudentTargetClassId = classId || state.selectedClassCategory?.id || '';
+            navigateView('teacher_students');
+        }
+
+        function returnTeacherClassOverview() {
+            state.teacherClassWorkspace = 'overview';
+            state.teacherClassTab = 'quizzes';
+            renderCurrentView();
         }
 
         // VIEW 7: TEACHER CLASS QUIZZES & ASSIGNMENTS LIST (BÀI KIỂM TRA & BÀI TẬP TRONG LỚP)
@@ -6871,52 +6891,65 @@ function getQuizAccessStatus(quiz, options = {}) {
                 </div>
             `;
 
+            const workspace = state.teacherClassWorkspace || 'overview';
+            const workspaceCards = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <button type="button" onclick="openTeacherClassWorkspace('writing')" class="group text-left rounded-2xl border-2 border-indigo-200 bg-white hover:border-indigo-400 hover:shadow-lg p-6 sm:p-8 transition-all">
+                        <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-2xl"><i class="fa-solid fa-pen-nib"></i></div>
+                        <h3 class="mt-5 text-xl font-extrabold text-slate-800">IELTS Writing</h3>
+                        <p class="mt-2 text-sm text-slate-500">Không gian tạo đề, quản lý bài viết và xem kết quả IELTS Writing.</p>
+                        <span class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-indigo-700">Vào không gian <i class="fa-solid fa-arrow-right"></i></span>
+                    </button>
+                    <button type="button" onclick="openTeacherClassWorkspace('mcq')" class="group text-left rounded-2xl border-2 border-blue-200 bg-white hover:border-blue-400 hover:shadow-lg p-6 sm:p-8 transition-all">
+                        <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center text-2xl"><i class="fa-solid fa-list-check"></i></div>
+                        <h3 class="mt-5 text-xl font-extrabold text-slate-800">Trắc nghiệm</h3>
+                        <p class="mt-2 text-sm text-slate-500">Không gian tạo đề trắc nghiệm, quản lý bài kiểm tra và kết quả.</p>
+                        <span class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-blue-700">Vào không gian <i class="fa-solid fa-arrow-right"></i></span>
+                    </button>
+                </div>
+                <div class="mt-5 flex justify-end">
+                    <button type="button" onclick="switchTeacherClassTab('assignments')" class="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100"><i class="fa-solid fa-book-open"></i>Bài tập và tài liệu lớp</button>
+                </div>`;
+            const mainWorkspace = workspace === 'overview'
+                ? workspaceCards
+                : `<div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" onclick="returnTeacherClassOverview()" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-700"><i class="fa-solid fa-arrow-left"></i>Quay lại không gian lớp</button>
+                        <span class="rounded-lg px-3 py-1.5 text-xs font-bold ${workspace === 'writing' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${workspace === 'writing' ? 'IELTS Writing' : 'Trắc nghiệm'}</span>
+                    </div>
+                    ${activeSectionHtml}
+                </div>`;
+            const studentSidebarRows = classStudents.length ? classStudents.map(u => `
+                <div class="flex items-center gap-2.5 rounded-xl border border-slate-100 px-3 py-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold">${escapeHtml((u.username || 'H').charAt(0).toUpperCase())}</span>
+                    <div class="min-w-0"><p class="truncate text-xs font-bold text-slate-800">${escapeHtml(u.name || u.username || 'Học sinh')}</p><p class="truncate text-[11px] text-slate-500">${escapeHtml(u.username || '')}</p></div>
+                </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
+
             container.innerHTML = `
                 <div class="space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition">
-                            <i class="fa-solid fa-arrow-left"></i> Quay lại Quản lý lớp
-                        </button>
-                    </div>
-
-                    <!-- Class Header Card -->
-                    <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div class="space-y-1">
-                            <span class="text-xs font-semibold text-blue-600 uppercase tracking-wider">Quản lý lớp học</span>
-                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">${escapeHtml(cat.name)}</h2>
-                            <p class="text-xs sm:text-sm text-slate-500">Thêm bài kiểm tra trắc nghiệm (tự động bóc tách đề thi) và giao bài tập cho học sinh trong lớp.</p>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                            <button type="button" onclick="openTeacherEditorView(null)" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition inline-flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-file-circle-plus"></i>
-                                <span>Thêm bài kiểm tra</span>
-                            </button>
-                            <button type="button" onclick="switchTeacherClassTab('assignments')" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs sm:text-sm rounded-xl transition inline-flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-book-open"></i>
-                                <span>Thêm bài tập</span>
-                            </button>
+                        <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-arrow-left"></i>Danh sách lớp</button>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-slate-500">Không gian lớp</span>
+                            <h2 class="text-lg font-extrabold text-slate-800">${escapeHtml(cat.name)}</h2>
                         </div>
                     </div>
-
-                    <!-- Class Sub-tabs: Bài kiểm tra vs Bài tập -->
-                    <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs w-fit flex-wrap">
-                        <button type="button" onclick="switchTeacherClassTab('students')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center gap-2 ${activeTab === 'students' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
-                            <i class="fa-solid fa-users"></i><span>Học sinh (${classStudents.length})</span>
-                        </button>
-                        <button type="button" onclick="switchTeacherClassTab('quizzes')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center gap-2 ${activeTab === 'quizzes' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
-                            <i class="fa-solid fa-file-signature"></i>
-                            <span>Bài kiểm tra (${classQuizzes.length})</span>
-                        </button>
-                        <button type="button" onclick="switchTeacherClassTab('assignments')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center gap-2 ${activeTab === 'assignments' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
-                            <i class="fa-solid fa-book-open"></i>
-                            <span>Bài tập (${materials.length})</span>
-                        </button>
+                    <div class="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5 items-start">
+                        <aside class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                                <div><h3 class="font-extrabold text-slate-800">Học sinh</h3><p class="text-xs text-slate-500 mt-0.5">${classStudents.length} học sinh</p></div>
+                                <i class="fa-solid fa-users text-blue-600"></i>
+                            </div>
+                            <button type="button" onclick="openTeacherStudentManagerForClass('${cat.id}')" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-2.5 text-xs font-bold text-white"><i class="fa-solid fa-user-plus"></i>Tạo tài khoản học sinh</button>
+                            ${USE_SPARK_CLIENT_CLASS_FLOW ? '<p class="rounded-lg bg-sky-50 border border-sky-200 p-2.5 text-[11px] leading-relaxed text-sky-800">Cấp tài khoản cần backend an toàn. Nút trên mở trang quản lý để xem hướng dẫn/cấp tài khoản khi backend được bật.</p>' : ''}
+                            <div class="space-y-2 max-h-[65vh] overflow-y-auto pr-1">${studentSidebarRows}</div>
+                        </aside>
+                        <main class="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-6 min-h-[420px]">
+                            ${mainWorkspace}
+                        </main>
                     </div>
+                </div>`;
 
-                    ${activeSectionHtml}
-                </div>
-            `;
         }
 
         // ================= TEACHER EXAM IMPORT & ANSWER SYNC ENGINE =================
