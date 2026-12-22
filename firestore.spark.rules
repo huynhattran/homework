@@ -90,7 +90,8 @@ function writingQuizForStudent(quizId) {
 
       // Only an active Admin may create a teacher profile. The client cannot
       // create Admin/student roles, change existing roles, or edit/delete profiles.
-      allow create: if isAdmin()
+      allow create: if (
+        isAdmin()
         && request.resource.data.keys().hasOnly(["username", "name", "role", "status", "createdAt"])
         && request.resource.data.keys().hasAll(["username", "name", "role", "status"])
         && request.resource.data.role == "teacher"
@@ -100,8 +101,47 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.username.size() <= 50
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 80;
+        && request.resource.data.name.size() <= 80
+      ) || (
+        isTeacher()
+        && request.resource.data.keys().hasOnly(["uid","username","name","fullName","role","status","classId","teacherUid","createdBy","authProvider","mustChangePassword","createdAt"])
+        && request.resource.data.keys().hasAll(["uid","username","name","role","status","classId","teacherUid","createdBy","authProvider","mustChangePassword"])
+        && request.resource.data.uid == uid
+        && request.resource.data.username is string
+        && request.resource.data.username.matches("^[a-z0-9._-]{3,30}$")
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.fullName == request.resource.data.name
+        && request.resource.data.role == "student"
+        && request.resource.data.status == "active"
+        && request.resource.data.classId is string
+        && ownsClass(request.resource.data.classId)
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.authProvider == "password"
+        && request.resource.data.mustChangePassword == true
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid
+      );
       allow update, delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow create: if isTeacher()
+        && username.matches("^[a-z0-9._-]{3,30}$")
+        && request.resource.data.keys().hasOnly(["uid","username","classId","teacherUid","createdBy","status","createdAt"])
+        && request.resource.data.keys().hasAll(["uid","username","classId","teacherUid","createdBy","status"])
+        && request.resource.data.username == username
+        && request.resource.data.uid is string
+        && request.resource.data.classId is string
+        && ownsClass(request.resource.data.classId)
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == "active"
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.username == username
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == "student";
+      allow get: if isTeacher() && resource.data.teacherUid == request.auth.uid;
+      allow list, update, delete: if false;
     }
 
     match /categories/{classId} {
