@@ -217,13 +217,9 @@
         /* ---- Nền: lớp sáng loang tĩnh (không animation, không blur) ---- */
         html { background: var(--page) !important; }
         body {
-            background:
-                radial-gradient(620px 380px at 88% -60px, rgba(0, 71, 171, 0.16), transparent 70%),
-                radial-gradient(520px 340px at -40px 40px, rgba(40, 104, 215, 0.10), transparent 70%),
-                var(--page) !important;
-            background-repeat: no-repeat !important;
+            background: var(--page) !important;
             color: var(--ink);
-            font-family: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+            font-family: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif !important;
             letter-spacing: 0;
             line-height: 1.55;
         }
@@ -456,6 +452,10 @@
         button.bg-brand-600,a.bg-brand-600,label.bg-brand-600,button.bg-blue-600,a.bg-blue-600,button.bg-blue-700{background-image:none!important;box-shadow:none!important}
         .dark .bg-blue-50,.dark .bg-blue-100{background:#17343A!important}
         .dark .text-blue-600,.dark .text-blue-700{color:#7FCBD1!important}
+        button[class*="px-"][class*="py-"]:not(.w-full):not(.text-left).rounded-xl,
+        button[class*="px-"][class*="py-"]:not(.w-full):not(.text-left).rounded-lg,
+        a[class*="px-"][class*="py-"].rounded-xl,a[class*="px-"][class*="py-"].rounded-lg,
+        span[class*="px-"].rounded-md,span[class*="px-"].rounded-lg{border-radius:8px!important}
         .text-xs { font-size:13px!important; }
         [class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"] { font-size:13px!important; }
         button,a,label,select,summary,[role="button"] { min-height:44px; }
