@@ -7616,60 +7616,83 @@ html.eq-dark .swr-suggest-box {
             }
             const ownedClass = state.categories.find(c => c.id === quiz.categoryId && c.ownerUid === state.currentUser.uid);
             if (!ownedClass) throw new Error('Chỉ được giao bài trong lớp do chính giáo viên này tạo.');
-            quiz.teacherUid = state.currentUser.uid;
-            quiz.ownerUid = state.currentUser.uid;
-
             if (quiz.type === 'writing') {
+                quiz.teacherUid = state.currentUser.uid;
+                quiz.ownerUid = state.currentUser.uid;
                 const quizRef = firestoreDb.collection('quizzes').doc(String(quiz.id));
                 await quizRef.set({
-                    id: String(quiz.id),
-                    type: 'writing',
+                    id: String(quiz.id), type: 'writing',
                     status: quiz.status === 'draft' ? 'draft' : 'published',
                     title: String(quiz.title || '').trim(),
                     subject: String(quiz.subject || 'IELTS Writing').trim(),
-                    categoryId: ownedClass.id,
-                    teacherUid: state.currentUser.uid,
-                    ownerUid: state.currentUser.uid,
+                    categoryId: ownedClass.id, teacherUid: state.currentUser.uid, ownerUid: state.currentUser.uid,
                     duration: Math.max(0, parseInt(quiz.duration, 10) || 0),
-                    openAt: quiz.openAt || '',
-                    closeAt: quiz.closeAt || '',
+                    openAt: quiz.openAt || '', closeAt: quiz.closeAt || '',
                     writingTask: quiz.writingTask === 'task1' ? 'task1' : 'task2',
-                    writingPrompt: String(quiz.writingPrompt || ''),
-                    writingInstructions: String(quiz.writingInstructions || ''),
-                    writingGeneralNotes: String(quiz.writingGeneralNotes || ''),
-                    questions: [],
-                    hasSeparateAnswerKey: false,
+                    writingPrompt: String(quiz.writingPrompt || '').slice(0,12000),
+                    writingInstructions: String(quiz.writingInstructions || '').slice(0,4000),
+                    writingGeneralNotes: String(quiz.writingGeneralNotes || '').slice(0,4000),
+                    questions: [], hasSeparateAnswerKey: false,
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
                 return;
             }
 
-            const answerKeyItems = extractQuizAnswerKeyMap(quiz);
-            const sanitizedQuiz = stripQuizAnswerKeys(quiz);
-            const batch = firestoreDb.batch();
 
-            const quizRef = firestoreDb.collection('quizzes').doc(String(quiz.id));
-            batch.set(quizRef, {
-                ...sanitizedQuiz,
-                type: sanitizedQuiz.type || 'mcq',
-                id: quiz.id,
-                categoryId: ownedClass.id,
-                teacherUid: state.currentUser.uid,
-                ownerUid: state.currentUser.uid,
-                hasSeparateAnswerKey: true,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
 
-            const keyRef = firestoreDb.collection('answer_keys').doc(String(quiz.id));
-            batch.set(keyRef, {
-                quizId: String(quiz.id),
-                categoryId: ownedClass.id,
-                teacherUid: state.currentUser.uid,
-                items: answerKeyItems,
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
+            if (USE_SERVER_QUIZ_FLOW) {
+                const existing = quiz.schemaVersion === 2 && quiz.teacherUid === state.currentUser.uid;
+                if (existing) {
+                    if (quiz.hasAttempts === true) {
+                        throw new Error('Đề đã có lượt làm bài nên không thể sửa nội dung. Hãy tạo đề mới để bảo toàn lịch sử.');
+                    }
+                    const updated = await updateTeacherQuizViaFunction(quiz.id, quiz);
+                    quiz.questionCount = updated.quiz.questionCount;
+                    quiz.hasAttempts = false;
+                    return updated.quiz;
+                }
+                const created = await createTeacherQuizViaFunction({
+                    title: quiz.title,
+                    categoryId: ownedClass.id,
+                    subject: quiz.subject || '',
+                    duration: Number(quiz.duration),
+                    shuffleQuestions: quiz.shuffleQuestions !== false,
+                    shuffleOptions: quiz.shuffleOptions !== false,
+                    questions: (quiz.questions || []).map((q, index) => ({
+                        id: String(q.id || 'q_' + (index + 1)),
+                        text: q.text || q.question || '',
+                        options: q.options || {},
+                        answer: q.answer || q.correctAnswer || '',
+                        explanation: q.explanation || '',
+                        image: q.image || null
+                    }))
+                });
+                quiz.id = created.quiz.id;
+                quiz.teacherUid = state.currentUser.uid;
+                quiz.ownerUid = state.currentUser.uid;
+                quiz.schemaVersion = 2;
+                quiz.questionCount = created.quiz.questionCount;
+                quiz.published = true;
+                quiz.hasAttempts = false;
+                return created.quiz;
+            }
 
-            await batch.commit();
+            if (USE_SPARK_CLIENT_CLASS_FLOW) {
+                if (quiz.id && state.quizzes.some(item => item.id === quiz.id && item.sparkReady === true)) {
+                    throw new Error('Bản Spark hiện chỉ cho tạo đề mới; chưa hỗ trợ sửa đề đã lưu để tránh làm sai lịch sử.');
+                }
+                const created = await createTeacherQuizInFirestore(quiz);
+                quiz.id = created.id;
+                quiz.teacherUid = created.teacherUid;
+                quiz.ownerUid = created.ownerUid;
+                quiz.schemaVersion = 2;
+                quiz.sparkReady = true;
+                quiz.questionCount = created.questionCount;
+                quiz.published = true;
+                quiz.hasAttempts = false;
+                return created;
+            }
+            throw new Error('Backend tạo đề thi chưa được triển khai. Không thể ghi đề có đáp án trực tiếp từ trình duyệt.');
         }
 
         // Create a new Spark quiz in three safe stages: unpublished metadata,
@@ -8290,6 +8313,9 @@ html.eq-dark .swr-suggest-box {
                 return { allowed: false, code: 'wrong_class', reason: 'Bài kiểm tra này không thuộc lớp bạn được phân công.', attemptsUsed: 0, maxAttempts: 0, remainingAttempts: null, openAtMs: null, closeAtMs: null, badgeText: '', badgeClass: '' };
             }
 
+            if (quiz.type === 'writing' && quiz.status !== 'published') {
+                return { allowed: false, code: 'not_published', reason: 'Bài Writing chưa được giao', attemptsUsed: 0, maxAttempts: 0, remainingAttempts: null, openAtMs: null, closeAtMs: null, badgeText: 'Chưa mở', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' };
+            }
             const maxAttempts = Math.max(0, parseInt(quiz.maxAttempts, 10) || 0);
             const attemptsUsed = getStudentAttemptCountForQuiz(quiz.id);
             const remainingAttempts = maxAttempts > 0 ? Math.max(0, maxAttempts - attemptsUsed) : null;
@@ -10205,125 +10231,38 @@ html.eq-dark .swr-suggest-box {
             }
 
             const classQuizzes = state.quizzes.filter(q => q.categoryId === cat.id);
-            const mcqQuizzes = classQuizzes.filter(q => q.type !== 'writing');
             const writingQuizzes = classQuizzes.filter(q => q.type === 'writing');
             const materials = state.classMaterials.filter(m => m.classId === cat.id);
             const activeTab = state.teacherClassTab === 'assignments' ? 'assignments' : 'quizzes';
-            if (state.teacherQuizTypeTab !== 'mcq' && state.teacherQuizTypeTab !== 'writing') {
-                state.teacherQuizTypeTab = 'mcq';
-            }
-            const quizTypeTab = state.teacherQuizTypeTab;
-            const isWritingTab = quizTypeTab === 'writing';
-            const visibleQuizzes = isWritingTab ? writingQuizzes : mcqQuizzes;
-            const mcqTotalSubs = mcqQuizzes.reduce((acc, q) => acc + state.submissions.filter(s => s.quizId === q.id).length, 0);
-            const writingTotalSubs = writingQuizzes.reduce((acc, q) => acc + state.submissions.filter(s => s.quizId === q.id && (s.status === 'submitted' || s.status === 'graded')).length, 0);
 
-            const quizCardsHtml = visibleQuizzes.length === 0
-                ? (isWritingTab
-                    ? `
-                        <div class="col-span-full py-12 px-4 text-center text-slate-400 text-sm space-y-2">
-                            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 mx-auto flex items-center justify-center text-xl">
-                                <i class="fa-solid fa-pen-nib"></i>
-                            </div>
-                            <p class="font-semibold text-slate-600">Chưa có bài IELTS Writing nào trong ${escapeHtml(cat.name)}</p>
-                            <p class="text-xs text-slate-400">Bấm "Thêm bài Writing" để tạo đề. Mỗi bài sau khi tạo sẽ hiển thị thành một mục riêng để bạn bấm vào xem bài làm và điểm học sinh.</p>
-                        </div>`
-                    : `
-                        <div class="col-span-full py-12 px-4 text-center text-slate-400 text-sm space-y-2">
-                            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-500 mx-auto flex items-center justify-center text-xl">
-                                <i class="fa-solid fa-list-check"></i>
-                            </div>
-                            <p class="font-semibold text-slate-600">Chưa có bài kiểm tra trắc nghiệm nào trong ${escapeHtml(cat.name)}</p>
-                            <p class="text-xs text-slate-400">Bấm "Thêm bài kiểm tra" để tạo đề mới. Mỗi bài sau khi tạo sẽ hiển thị thành một mục riêng để bạn bấm vào xem bài làm và điểm học sinh.</p>
-                        </div>`)
-                : visibleQuizzes.map(quiz => {
-                    const isWriting = quiz.type === 'writing';
-                    const quizSubs = state.submissions.filter(s => s.quizId === quiz.id);
-                    const submittedSubs = isWriting
-                        ? quizSubs.filter(s => s.status === 'submitted' || s.status === 'graded')
-                        : quizSubs;
-                    const subCount = submittedSubs.length;
-                    const gradedWritingCount = isWriting
-                        ? quizSubs.filter(s => s.status === 'graded' || (s.grade && s.grade.gradeStatus === 'published')).length
-                        : 0;
-                    const avgScore = (!isWriting && submittedSubs.length > 0)
-                        ? (submittedSubs.reduce((sum, s) => sum + (Number(s.score) || 0), 0) / submittedSubs.length)
-                        : null;
-                    const qMax = Math.max(0, parseInt(quiz.maxAttempts, 10) || 0);
-                    const qBadges = [];
-                    if (isWriting) {
-                        qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-semibold">${quiz.writingTask === 'task1' ? 'Task 1' : 'Task 2'}</span>`);
-                        if (quiz.status === 'draft') qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-300 text-[11px] font-semibold">Bản nháp</span>`);
-                    } else {
-                        qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold">${escapeHtml(quiz.subject || 'Tổng hợp')}</span>`);
-                        if (qMax > 0) qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-medium">Tối đa ${qMax} lần</span>`);
-                        if (quiz.antiCheatEnabled !== false) qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-medium"><i class="fa-solid fa-shield-halved text-[10px] mr-1"></i>Chống gian lận</span>`);
-                    }
-                    if (quiz.openAt) qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">Mở: ${escapeHtml(formatScheduleShort(quiz.openAt))}</span>`);
-                    if (quiz.closeAt) qBadges.push(`<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-medium">Hạn: ${escapeHtml(formatScheduleShort(quiz.closeAt))}</span>`);
-
-                    const countCol = isWriting ? `Mốc ${getWritingTargetWords(quiz.writingTask)} từ` : `${quiz.questions ? quiz.questions.length : 0} câu`;
-                    const durCol = isWriting ? ((parseInt(quiz.duration, 10) || 0) > 0 ? `${quiz.duration} phút` : 'Không giới hạn') : `${quiz.duration} phút`;
-                    const accentHover = isWriting ? 'hover:border-indigo-400 hover:shadow-md' : 'hover:border-blue-400 hover:shadow-md';
-                    const iconBox = isWriting ? 'bg-indigo-50 text-indigo-600 border-indigo-100' : 'bg-blue-50 text-blue-600 border-blue-100';
-                    const footerBg = isWriting ? 'bg-indigo-50/60 group-hover:bg-indigo-600 group-hover:text-white text-indigo-700 border-indigo-100' : 'bg-blue-50/60 group-hover:bg-blue-600 group-hover:text-white text-blue-700 border-blue-100';
-
+            const rowsHtml = classQuizzes.length === 0 
+                ? `<tr><td colspan="6" class="py-12 text-center text-slate-400 text-sm">Chưa có bài kiểm tra nào trong ${escapeHtml(cat.name)}. Bấm "Thêm bài kiểm tra" để tạo hoặc bóc tách đề từ Word/PDF/HTML.</td></tr>`
+                : classQuizzes.map(quiz => {
+                    const subCount = state.submissions.filter(s => s.quizId === quiz.id).length;
                     return `
-                        <div role="button" tabindex="0"
-                            onclick="openQuizScoreboardView('${quiz.id}')"
-                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuizScoreboardView('${quiz.id}');}"
-                            class="group bg-white rounded-2xl border border-slate-200 ${accentHover} transition-all duration-150 cursor-pointer flex flex-col overflow-hidden shadow-2xs">
-                            <div class="p-4 sm:p-5 flex-1 flex flex-col gap-3">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                                        <div class="w-10 h-10 rounded-xl border ${iconBox} flex items-center justify-center shrink-0 text-sm">
-                                            <i class="fa-solid ${isWriting ? 'fa-pen-nib' : 'fa-file-signature'}"></i>
-                                        </div>
-                                        <div class="min-w-0 flex-1">
-                                            <h4 class="font-bold text-slate-800 text-sm sm:text-base leading-snug break-words group-hover:${isWriting ? 'text-indigo-700' : 'text-blue-700'} transition-colors">${escapeHtml(quiz.title)}</h4>
-                                            <div class="flex flex-wrap gap-1 mt-1.5">${qBadges.join('')}</div>
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
-                                        <button type="button" onclick="event.stopPropagation(); openTeacherEditorView('${quiz.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition" title="Chỉnh sửa đề">
-                                            <i class="fa-solid fa-pen-to-square text-xs"></i>
-                                        </button>
-                                        ${!isWriting ? `
-                                        <button type="button" onclick="event.stopPropagation(); exportQuizPdf('${quiz.id}')" class="p-1.5 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition" title="Trộn đề và xuất PDF">
-                                            <i class="fa-solid fa-file-pdf text-xs"></i>
-                                        </button>` : ''}
-                                        <button type="button" onclick="event.stopPropagation(); openModal('delete_quiz', '${quiz.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Xóa bài kiểm tra">
-                                            <i class="fa-solid fa-trash-can text-xs"></i>
-                                        </button>
-                                    </div>
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3.5 px-5 font-bold text-slate-800">${escapeHtml(quiz.title)}</td>
+                            <td class="py-3.5 px-5"><span class="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-md text-xs font-semibold">${escapeHtml(quiz.subject || 'Tổng hợp')}</span></td>
+                            <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.questionCount || quiz.questions?.length || 0} câu</td>
+                            <td class="py-3.5 px-5 text-slate-600 text-xs">${quiz.duration} phút</td>
+                            <td class="py-3.5 px-5 text-center">
+                                <button type="button" onclick="openQuizScoreboardView('${quiz.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-semibold transition border border-amber-200">
+                                    <i class="fa-solid fa-trophy text-amber-600 text-[11px]"></i>
+                                    <span>${subCount} bài nộp</span>
+                                </button>
+                            </td>
+                            <td class="py-3.5 px-5 text-right">
+                                <div class="inline-flex items-center gap-1">
+                                    ${USE_SPARK_CLIENT_CLASS_FLOW
+                                        ? '<span class="px-2.5 py-1.5 text-slate-400 text-xs">Không sửa đề đã xuất bản</span>'
+                                        : `<button type="button" onclick="openTeacherEditorView('${quiz.id}')" class="px-2.5 py-1.5 text-brand-600 hover:bg-brand-50 rounded-lg text-xs font-semibold transition" title="Chỉnh sửa đề"><i class="fa-solid fa-pen-to-square sm:mr-1"></i><span class="hidden sm:inline">Sửa</span></button>`}
+                                    <button type="button" onclick="exportQuizPdf('${quiz.id}')" class="px-2.5 py-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition" title="Trộn đề và xuất PDF">
+                                        <i class="fa-solid fa-file-pdf sm:mr-1"></i><span class="hidden sm:inline">PDF</span>
+                                    </button>
+                                    ${renderQuizLifecycleButton(quiz)}
                                 </div>
-
-                                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
-                                    <div class="bg-slate-50 rounded-xl py-2 px-1.5">
-                                        <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">${isWriting ? 'Độ dài' : 'Số câu'}</div>
-                                        <div class="text-xs font-bold text-slate-700 mt-0.5">${countCol}</div>
-                                    </div>
-                                    <div class="bg-slate-50 rounded-xl py-2 px-1.5">
-                                        <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Thời gian</div>
-                                        <div class="text-xs font-bold text-slate-700 mt-0.5">${durCol}</div>
-                                    </div>
-                                    <div class="bg-slate-50 rounded-xl py-2 px-1.5">
-                                        <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">${isWriting ? 'Đã chấm' : 'Bài nộp'}</div>
-                                        <div class="text-xs font-bold ${isWriting ? 'text-indigo-700' : 'text-amber-700'} mt-0.5">
-                                            ${isWriting ? `${gradedWritingCount}/${subCount}` : `${subCount} nộp${avgScore !== null ? ` • ${avgScore.toFixed(1)}` : ''}`}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="px-4 sm:px-5 py-2.5 border-t ${footerBg} transition-colors flex items-center justify-between text-xs font-bold">
-                                <span class="inline-flex items-center gap-1.5">
-                                    <i class="fa-solid ${isWriting ? 'fa-clipboard-check' : 'fa-chart-column'} text-[11px]"></i>
-                                    <span>${isWriting ? `Xem bài viết & chấm điểm (${subCount} nộp)` : `Xem bài làm & điểm học sinh (${subCount})`}</span>
-                                </span>
-                                <i class="fa-solid fa-arrow-right text-[11px] transform group-hover:translate-x-0.5 transition-transform"></i>
-                            </div>
-                        </div>
+                            </td>
+                        </tr>
                     `;
                 }).join('');
 
@@ -10351,26 +10290,19 @@ html.eq-dark .swr-suggest-box {
                                             ${dateStr ? `<span class="text-[11px] text-slate-400">Đăng ngày ${escapeHtml(dateStr)}</span>` : ''}
                                         </div>
                                         ${m.description ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(m.description)}</p>` : ''}
-                                        <div class="flex flex-wrap gap-2 pt-1">
-                                            ${m.linkUrl ? `
-                                                <a href="${escapeHtml(m.linkUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
-                                                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
-                                                    <span>Mở link tài liệu</span>
-                                                </a>
-                                            ` : ''}
-                                            ${m.dataUrl ? `
+                                        ${m.dataUrl ? `
+                                            <div class="pt-1">
                                                 <a href="${m.dataUrl}" download="${escapeHtml(m.name || title)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-100 text-xs font-semibold transition">
                                                     <i class="fa-solid fa-paperclip text-[11px]"></i>
                                                     <span>${escapeHtml(m.name || 'Tải tệp đính kèm')}</span>
                                                 </a>
-                                            ` : ''}
-                                        </div>
+                                            </div>
+                                        ` : ''}
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                                        <button type="button" onclick="deleteClassMaterial('${m.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition inline-flex items-center gap-1" title="Xóa bài tập">
-                                            <i class="fa-solid fa-trash-can text-[11px]"></i>
-                                            <span>Xóa</span>
-                                        </button>
+                                        ${USE_SPARK_CLIENT_CLASS_FLOW
+                                            ? '<span class="text-[11px] text-slate-400">Chỉ đọc</span>'
+                                            : `<button type="button" onclick="deleteClassMaterial('${m.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition inline-flex items-center gap-1" title="Xóa bài tập"><i class="fa-solid fa-trash-can text-[11px]"></i><span>Xóa</span></button>`}
                                     </div>
                                 </div>
                             `;
@@ -10379,84 +10311,52 @@ html.eq-dark .swr-suggest-box {
                 `;
 
             const activeSectionHtml = activeTab === 'quizzes' ? `
-                <!-- Bài kiểm tra Section (Tách riêng Trắc nghiệm & IELTS Writing) -->
+                <!-- Bài kiểm tra Section -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <div class="inline-flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl">
-                                <button type="button" onclick="switchTeacherQuizTypeTab('mcq')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 ${quizTypeTab === 'mcq' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
-                                    <i class="fa-solid fa-list-check text-[11px]"></i>
-                                    <span>Trắc nghiệm (${mcqQuizzes.length})</span>
-                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] ${quizTypeTab === 'mcq' ? 'bg-blue-50 text-blue-700' : 'bg-slate-300/60 text-slate-600'}">${mcqTotalSubs} nộp</span>
-                                </button>
-                                <button type="button" onclick="switchTeacherQuizTypeTab('writing')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 ${quizTypeTab === 'writing' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
-                                    <i class="fa-solid fa-pen-nib text-[11px]"></i>
-                                    <span>IELTS Writing (${writingQuizzes.length})</span>
-                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] ${quizTypeTab === 'writing' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-300/60 text-slate-600'}">${writingTotalSubs} nộp</span>
-                                </button>
-                            </div>
-                            <p class="text-[11px] text-slate-500 hidden sm:block">
-                                ${quizTypeTab === 'writing'
-                                    ? 'Bấm vào từng bài IELTS Writing để xem bài viết, số từ và chấm điểm từng học sinh.'
-                                    : 'Bấm vào từng bài kiểm tra để xem bài làm và điểm số từng học sinh.'}
-                            </p>
+                    <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Danh sách bài kiểm tra (${classQuizzes.length})</h3>
+                            <p class="text-[11px] text-slate-500">Hỗ trợ bóc tách đề tự động từ Word (.docx), PDF, HTML hoặc dán trực tiếp từ Word.</p>
                         </div>
-                        ${quizTypeTab === 'writing' ? `
-                        <button type="button" onclick="openTeacherWritingEditorNew()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl transition inline-flex items-center gap-1.5">
-                            <i class="fa-solid fa-plus"></i>
-                            <span>Thêm bài Writing</span>
-                        </button>` : `
+                        <button type="button" onclick="openTeacherWritingEditorNew()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition"><i class="fa-solid fa-pen-nib mr-1.5"></i>Thêm bài IELTS Writing</button>
                         <button type="button" onclick="openTeacherEditorView(null)" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl transition inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-plus"></i>
                             <span>Thêm bài kiểm tra</span>
-                        </button>`}
+                        </button>
                     </div>
-                    <div class="p-4 sm:p-5">
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                            ${quizCardsHtml}
-                        </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
+                                    <th class="py-3 px-5 font-semibold">Tên bài kiểm tra</th>
+                                    <th class="py-3 px-5 font-semibold">Môn học</th>
+                                    <th class="py-3 px-5 font-semibold">Số câu</th>
+                                    <th class="py-3 px-5 font-semibold">Thời gian</th>
+                                    <th class="py-3 px-5 font-semibold text-center">Kết quả</th>
+                                    <th class="py-3 px-5 font-semibold text-right">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             ` : `
                 <!-- Bài tập & Tài liệu Section -->
                 <div class="space-y-4">
-                    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3.5">
-                        <div>
-                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-                                <i class="fa-solid fa-book-open text-amber-600"></i>
-                                <span>Thêm bài tập mới cho lớp ${escapeHtml(cat.name)}</span>
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Học sinh thuộc lớp sẽ nhìn thấy nội dung bài tập, hạn nộp và tải được tệp đính kèm (nếu có).</p>
-                        </div>
-                        <form onsubmit="uploadClassMaterial(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <div class="lg:col-span-4">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên bài tập *</label>
-                                <input type="text" id="class-assignment-title" placeholder="VD: Bài tập về nhà Unit 3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-4">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Yêu cầu / Hướng dẫn</label>
-                                <input type="text" id="class-assignment-desc" placeholder="VD: Hoàn thành bài 1-4 trang 25..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-2">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hạn nộp</label>
-                                <input type="date" id="class-assignment-due" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="lg:col-span-2 flex items-end">
-                                <button type="submit" class="w-full px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition inline-flex items-center justify-center gap-1.5">
-                                    <i class="fa-solid fa-plus"></i>
-                                    <span>Giao bài tập</span>
-                                </button>
-                            </div>
-                            <div class="sm:col-span-2 lg:col-span-6 pt-1">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1"><i class="fa-solid fa-link mr-1 text-blue-500"></i>Link tài liệu (Google Drive, OneDrive, PDF online...)</label>
-                                <input type="text" id="class-assignment-link" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
-                            </div>
-                            <div class="sm:col-span-2 lg:col-span-6 pt-1 flex flex-col justify-end">
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1"><i class="fa-solid fa-paperclip mr-1 text-slate-400"></i>Hoặc tệp nhỏ trực tiếp (tối đa 500KB)</label>
-                                <input type="file" id="class-material-file" class="text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-white file:text-slate-700 file:font-semibold hover:file:bg-slate-100">
-                            </div>
-                        </form>
-                    </div>
+                    ${USE_SPARK_CLIENT_CLASS_FLOW
+                        ? `<div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-sm text-sky-900"><strong>Chế độ Spark:</strong> tài liệu hiện chỉ đọc metadata đã có. Tạo, sửa, xóa hoặc tải tệp chưa được bật; không sử dụng Firebase Storage.</div>`
+                        : `<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3.5">
+                            <div><h3 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-book-open text-amber-600"></i><span>Thêm bài tập mới cho lớp ${escapeHtml(cat.name)}</span></h3><p class="text-xs text-slate-500 mt-0.5">Học sinh thuộc lớp sẽ nhìn thấy nội dung bài tập, hạn nộp và tải được tệp đính kèm (nếu có).</p></div>
+                            <form onsubmit="uploadClassMaterial(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                                <div class="lg:col-span-4"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên bài tập *</label><input type="text" id="class-assignment-title" placeholder="VD: Bài tập về nhà Unit 3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-4"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Yêu cầu / Hướng dẫn</label><input type="text" id="class-assignment-desc" placeholder="VD: Hoàn thành bài 1-4 trang 25..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-2"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Hạn nộp</label><input type="date" id="class-assignment-due" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"></div>
+                                <div class="lg:col-span-2 flex items-end"><button type="submit" class="w-full px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition inline-flex items-center justify-center gap-1.5"><i class="fa-solid fa-plus"></i><span>Giao bài tập</span></button></div>
+                                <div class="sm:col-span-2 lg:col-span-12 pt-1"><p class="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">Tệp đính kèm sẽ được mở sau khi cấu hình Firebase Storage. Hiện tại chỉ hỗ trợ giao hướng dẫn dạng văn bản.</p></div>
+                            </form>
+                        </div>`}
 
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                         <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
