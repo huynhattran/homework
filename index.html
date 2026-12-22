@@ -2623,7 +2623,8 @@ html.eq-dark .swr-suggest-box {
             quizEndAt: null,
             isDesktopNavOpen: true,
             isMobileNavOpen: false,
-            editorQuiz: null
+            editorQuiz: null,
+            antiCheatOnlyFilter: false
         };
 
         // ================= 4. APPLICATION INITIALIZATION & CROSS-PLATFORM HISTORY =================
@@ -6134,7 +6135,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                         submittedAt: new Date().toLocaleString('vi-VN'),
                         userAnswers: { ...state.userAnswers },
                         questionsSnapshot: JSON.parse(JSON.stringify(variantQuestions)),
-                        practiceOnly: true, verifiedByServer: false
+                        practiceOnly: true, verifiedByServer: false, antiCheat: saved.antiCheat || getAntiCheatSnapshot()
                     };
                     state.submissions.push(submission);
                     state.activeSubmission = submission;
@@ -9168,99 +9169,145 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
             navigateView('teacher_scoreboard');
         }
 
+        // ===== TEACHER ANTI-CHEAT REVIEW =====
+        let _antiCheatOnlyFilter = false;
+        function getSubmissionAntiCheat(sub) {
+            const raw = sub?.antiCheat && typeof sub.antiCheat === 'object' ? sub.antiCheat : {};
+            return {
+                tabSwitchCount: Math.max(0, Number(raw.tabSwitchCount ?? sub?.tabSwitchCount) || 0),
+                totalAwayMs: Math.max(0, Number(raw.totalAwayMs ?? sub?.totalAwayMs) || 0),
+                fullscreenExits: Math.max(0, Number(raw.fullscreenExits ?? sub?.fullscreenExits) || 0),
+                pasteCount: Math.max(0, Number(raw.pasteCount ?? sub?.pasteCount) || 0),
+                autoSubmittedByAntiCheat: !!(raw.autoSubmittedByAntiCheat || sub?.autoSubmittedByAntiCheat),
+                events: Array.isArray(raw.events) ? raw.events : (Array.isArray(raw.log) ? raw.log : (Array.isArray(sub?.antiCheatLog) ? sub.antiCheatLog : []))
+            };
+        }
+        function isSubmissionSuspicious(sub) {
+            const ac = getSubmissionAntiCheat(sub);
+            return ac.autoSubmittedByAntiCheat || ac.tabSwitchCount >= 2 || ac.fullscreenExits >= 1 || ac.pasteCount >= 1;
+        }
+        function formatAntiCheatAway(ms) {
+            const seconds = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+            return seconds < 60 ? seconds + ' giây' : Math.floor(seconds / 60) + ' phút ' + (seconds % 60) + ' giây';
+        }
+        function setAntiCheatOnlyFilter(value) {
+            _antiCheatOnlyFilter = !!value;
+            const node = document.getElementById('app-container');
+            if (node) renderTeacherScoreboardView(node);
+        }
+        function openAntiCheatLogModal(subId) {
+            const sub = state.submissions.find(item => item.id === subId);
+            if (!sub) return;
+            const ac = getSubmissionAntiCheat(sub);
+            const container = document.getElementById('modal-container');
+            const content = document.getElementById('modal-content');
+            if (!container || !content) return;
+            const labels = {
+                tab_hide: 'Rời tab / ẩn trình duyệt',
+                window_blur: 'Chuyển khỏi cửa sổ bài làm',
+                blur: 'Mất tiêu điểm cửa sổ',
+                tab_return: 'Quay lại bài làm',
+                return: 'Quay lại bài làm',
+                fullscreen_exit: 'Thoát toàn màn hình',
+                paste: 'Dán nội dung IELTS Writing'
+            };
+            const events = ac.events.slice(-60);
+            content.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">Nhật ký giám sát bài làm</h3>
+                            <p class="text-xs text-slate-500">${escapeHtml(sub.studentName || sub.username || 'Học sinh')} · ${escapeHtml(sub.quizTitle || 'Bài kiểm tra')}</p>
+                        </div>
+                        <button type="button" onclick="closeModal()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><span class="block text-rose-700">Rời tab</span><strong class="text-xl text-rose-800">${ac.tabSwitchCount}</strong></div>
+                        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><span class="block text-amber-700">Thời gian rời</span><strong class="text-base text-amber-800">${formatAntiCheatAway(ac.totalAwayMs)}</strong></div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><span class="block text-slate-600">Thoát toàn màn hình</span><strong class="text-xl text-slate-800">${ac.fullscreenExits}</strong></div>
+                        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200"><span class="block text-blue-700">Dán nội dung</span><strong class="text-xl text-blue-800">${ac.pasteCount}</strong></div>
+                    </div>
+                    ${ac.autoSubmittedByAntiCheat ? '<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">Bài được ghi nhận là đã tự nộp do vượt ngưỡng rời tab.</div>' : ''}
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="px-3 py-2 bg-slate-50 text-xs font-bold text-slate-700">Các sự kiện gần nhất</div>
+                        <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                            ${events.length ? events.map(ev => {
+                                const time = ev.at && !Number.isNaN(Date.parse(ev.at)) ? new Date(ev.at).toLocaleString('vi-VN') : '--';
+                                return `<div class="px-3 py-2.5 flex flex-wrap justify-between gap-2 text-xs"><span class="font-semibold text-slate-700">${escapeHtml(labels[ev.type] || ev.type || 'Sự kiện')}</span><span class="text-slate-500 tabular-nums">${escapeHtml(time)}${ev.awayMs ? ' · ' + escapeHtml(formatAntiCheatAway(ev.awayMs)) : ''}</span></div>`;
+                            }).join('') : '<div class="p-4 text-center text-xs text-slate-400">Chưa có nhật ký sự kiện chi tiết cho lượt làm này.</div>'}
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Dữ liệu giám sát từ trình duyệt chỉ là tín hiệu tham khảo, không phải bằng chứng tuyệt đối về gian lận.</p>
+                    <div class="flex justify-end"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Đóng</button></div>
+                </div>`;
+            container.classList.remove('hidden');
+        }
+
         function renderTeacherScoreboardView(container) {
             const quiz = state.quizzes.find(q => q.id === state.activeQuizId);
             if (quiz && quiz.type === 'writing') { renderTeacherWritingScoreboardView(container, quiz); return; }
-            if (!quiz) {
-                navigateView('teacher_categories');
-                return;
-            }
+            if (!quiz) { navigateView('teacher_categories'); return; }
 
-            const attempts = state.submissions.filter(s => s.quizId === quiz.id);
-            attempts.sort((a, b) => b.score - a.score || a.timeTakenSec - b.timeTakenSec);
+            const allAttempts = state.submissions.filter(s => s.quizId === quiz.id && s.type !== 'writing')
+                .sort((a, b) => Number(b.score || 0) - Number(a.score || 0) || Number(a.timeTakenSec || 0) - Number(b.timeTakenSec || 0));
+            const attempts = _antiCheatOnlyFilter ? allAttempts.filter(isSubmissionSuspicious) : allAttempts;
+            const count = allAttempts.length;
+            const suspiciousCount = allAttempts.filter(isSubmissionSuspicious).length;
+            const maxScore = count ? Math.max(...allAttempts.map(s => Number(s.score) || 0)).toFixed(1) : '0.0';
+            const avgScore = count ? (allAttempts.reduce((sum, s) => sum + (Number(s.score) || 0), 0) / count).toFixed(1) : '0.0';
 
-            const count = attempts.length;
-            const maxScore = count > 0 ? Math.max(...attempts.map(s => s.score)).toFixed(1) : '0.0';
-            const avgScore = count > 0 ? (attempts.reduce((acc, s) => acc + s.score, 0) / count).toFixed(1) : '0.0';
-
-            const rowsHtml = count === 0 ? `
-                <tr><td colspan="6" class="py-12 text-center text-slate-400 text-sm">Chưa có học sinh nào nộp bài kiểm tra này.</td></tr>
-            ` : attempts.map((sub, rankIdx) => {
-                let badge = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">${rankIdx + 1}</span>`;
-                if (rankIdx === 0) badge = `<span class="text-lg">🥇</span>`;
-                if (rankIdx === 1) badge = `<span class="text-lg">🥈</span>`;
-                if (rankIdx === 2) badge = `<span class="text-lg">🥉</span>`;
-
-                const timeMin = Math.floor(sub.timeTakenSec / 60);
-                const timeSec = sub.timeTakenSec % 60;
-
+            const rowsHtml = attempts.length ? attempts.map((sub, rankIdx) => {
+                const ac = getSubmissionAntiCheat(sub);
+                const flagged = isSubmissionSuspicious(sub);
+                const timeMin = Math.floor((Number(sub.timeTakenSec) || 0) / 60);
+                const timeSec = (Number(sub.timeTakenSec) || 0) % 60;
+                const warning = (ac.tabSwitchCount || ac.fullscreenExits || ac.pasteCount || ac.autoSubmittedByAntiCheat)
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg ${flagged ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'} text-[11px] font-bold"><i class="fa-solid fa-shield-halved"></i>${ac.tabSwitchCount} tab · ${ac.fullscreenExits} FS${ac.pasteCount ? ' · ' + ac.pasteCount + ' dán' : ''}</span>`
+                    : '<span class="text-xs text-slate-400">Không ghi nhận</span>';
+                const badge = rankIdx < 3 ? ['🥇','🥈','🥉'][rankIdx] : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">${rankIdx + 1}</span>`;
                 return `
                     <tr class="hover:bg-slate-50/80 transition-colors">
-                        <td class="py-3.5 px-5 text-center">${badge}</td>
-                        <td class="py-3.5 px-5 font-semibold text-slate-800">${escapeHtml(sub.studentName || sub.username)}</td>
-                        <td class="py-3.5 px-5 text-xs text-slate-500">${sub.submittedAt}</td>
-                        <td class="py-3.5 px-5 text-xs text-slate-600">${timeMin}p ${timeSec}s</td>
-                        <td class="py-3.5 px-5 text-right font-extrabold text-brand-600 text-sm">${sub.score.toFixed(1)}</td>
-                        <td class="py-3.5 px-5 text-right">
-                            <button type="button" onclick="viewPastSubmissionDetail('${sub.id}')" class="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs rounded-lg transition">
-                                Xem bài làm
-                            </button>
+                        <td class="py-3.5 px-4 text-center">${badge}</td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-800">${escapeHtml(sub.studentName || sub.username || 'Học sinh')}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-500">${escapeHtml(sub.submittedAt || '--')}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600">${timeMin}p ${timeSec}s</td>
+                        <td class="py-3.5 px-4 text-center">${warning}</td>
+                        <td class="py-3.5 px-4 text-right font-extrabold text-brand-600 text-sm">${(Number(sub.score) || 0).toFixed(1)}</td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <button type="button" onclick="openAntiCheatLogModal('${escapeHtml(sub.id)}')" class="px-2.5 py-1.5 mr-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs rounded-lg transition">Nhật ký</button>
+                            <button type="button" onclick="viewPastSubmissionDetail('${escapeHtml(sub.id)}')" class="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs rounded-lg transition">Xem bài làm</button>
                         </td>
-                    </tr>
-                `;
-            }).join('');
+                    </tr>`;
+            }).join('') : `<tr><td colspan="7" class="py-12 text-center text-slate-400 text-sm">${_antiCheatOnlyFilter ? 'Không có bài làm nào bị gắn cờ theo bộ lọc hiện tại.' : 'Chưa có học sinh nào nộp bài kiểm tra này.'}</td></tr>`;
 
             container.innerHTML = `
                 <div class="space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <button type="button" onclick="goBackOrNavigate('teacher_class_quizzes')" class="text-slate-500 hover:text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition">
-                            <i class="fa-solid fa-arrow-left"></i> Quay lại danh sách đề
-                        </button>
-                        <div class="text-right">
-                            <h2 class="text-lg sm:text-xl font-extrabold text-slate-800">${escapeHtml(quiz.title)}</h2>
-                            <p class="text-xs text-slate-500">${USE_SPARK_CLIENT_CLASS_FLOW ? 'Kết quả luyện tập do trình duyệt tự chấm; không dùng làm điểm thi chính thức.' : 'Xếp hạng tự động theo điểm số và thời gian hoàn thành'}</p>
-                        </div>
+                        <button type="button" onclick="goBackOrNavigate('teacher_class_quizzes')" class="text-slate-500 hover:text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-arrow-left"></i> Quay lại danh sách đề</button>
+                        <div class="text-right"><h2 class="text-lg sm:text-xl font-extrabold text-slate-800">${escapeHtml(quiz.title)}</h2><p class="text-xs text-slate-500">${USE_SPARK_CLIENT_CLASS_FLOW ? 'Kết quả luyện tập do trình duyệt tự chấm; không dùng làm điểm thi chính thức.' : 'Xếp hạng và nhật ký giám sát bài làm'}</p></div>
                     </div>
-
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
-                            <span class="text-xs text-slate-500 block">Lượt nộp bài</span>
-                            <strong class="text-xl font-extrabold text-slate-800 mt-0.5 block">${count}</strong>
-                        </div>
-                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
-                            <span class="text-xs text-slate-500 block">Điểm cao nhất</span>
-                            <strong class="text-xl font-extrabold text-amber-600 mt-0.5 block">${maxScore}</strong>
-                        </div>
-                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
-                            <span class="text-xs text-slate-500 block">Điểm trung bình</span>
-                            <strong class="text-xl font-extrabold text-emerald-600 mt-0.5 block">${avgScore}</strong>
-                        </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs"><span class="text-xs text-slate-500 block">Lượt nộp bài</span><strong class="text-xl font-extrabold text-slate-800 mt-0.5 block">${count}</strong></div>
+                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs"><span class="text-xs text-slate-500 block">Điểm cao nhất</span><strong class="text-xl font-extrabold text-amber-600 mt-0.5 block">${maxScore}</strong></div>
+                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs"><span class="text-xs text-slate-500 block">Điểm trung bình</span><strong class="text-xl font-extrabold text-emerald-600 mt-0.5 block">${avgScore}</strong></div>
+                        <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-xs"><span class="text-xs text-slate-500 block">Bài cần xem lại</span><strong class="text-xl font-extrabold text-rose-700 mt-0.5 block">${suspiciousCount}</strong></div>
                     </div>
-
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
-                                        <th class="py-3 px-5 font-semibold w-16 text-center">Hạng</th>
-                                        <th class="py-3 px-5 font-semibold">Học sinh</th>
-                                        <th class="py-3 px-5 font-semibold">Thời gian nộp</th>
-                                        <th class="py-3 px-5 font-semibold">Thời lượng</th>
-                                        <th class="py-3 px-5 font-semibold text-right">Điểm số</th>
-                                        <th class="py-3 px-5 font-semibold text-right">Chi tiết</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 text-sm">
-                                    ${rowsHtml}
-                                </tbody>
-                            </table>
+                        <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer"><input type="checkbox" ${_antiCheatOnlyFilter ? 'checked' : ''} onchange="setAntiCheatOnlyFilter(this.checked)" class="w-4 h-4 accent-rose-600"><span>Chỉ hiển thị bài có dấu hiệu cần xem lại</span></label>
+                            <span class="text-xs text-slate-500">Đang hiển thị ${attempts.length}/${count} bài</span>
                         </div>
+                        <div class="overflow-x-auto"><table class="w-full text-left border-collapse min-w-[850px]">
+                            <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
+                                <th class="py-3 px-4 font-semibold w-14 text-center">Hạng</th><th class="py-3 px-4 font-semibold">Học sinh</th><th class="py-3 px-4 font-semibold">Thời gian nộp</th><th class="py-3 px-4 font-semibold">Thời lượng</th><th class="py-3 px-4 font-semibold text-center">Giám sát</th><th class="py-3 px-4 font-semibold text-right">Điểm số</th><th class="py-3 px-4 font-semibold text-right">Chi tiết</th>
+                            </tr></thead><tbody class="divide-y divide-slate-100 text-sm">${rowsHtml}</tbody>
+                        </table></div>
                     </div>
-                </div>
-            `;
+                    <p class="text-[11px] text-slate-400">Cảnh báo là tín hiệu từ trình duyệt để giáo viên xem xét, không tự kết luận học sinh gian lận.</p>
+                </div>`;
         }
 
-        // ================= 8. MODAL ENGINE =================
+                // ================= 8. MODAL ENGINE =================
         function openModal(modalType, payload = null) {
             const container = document.getElementById('modal-container');
             const content = document.getElementById('modal-content');
@@ -10471,6 +10518,7 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                     essayText: finalText,
                     wordCount: finalWords,
                     status: 'submitted',
+                    antiCheat: getAntiCheatSnapshot(),
                     startedAt: writingSession.startedAtIso,
                     submittedAt: submittedAtText,
                     lastSavedAtText: submittedAtText
@@ -12562,6 +12610,20 @@ state.teacherQuizTypeTab = state.teacherQuizTypeTab || 'mcq';
                                     </button>
                                 ` : ''}
                             </div>
+                        </div>
+
+                        <div class="mx-4 mt-3 p-3 rounded-xl border border-amber-200 bg-amber-50/70 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs font-bold text-amber-900"><i class="fa-solid fa-shield-halved mr-1.5"></i>Giám sát chống gian lận</div>
+                                <button type="button" onclick="openAntiCheatLogModal('${escapeHtml(activeSub.id)}')" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 text-xs font-semibold">Xem nhật ký chi tiết</button>
+                            </div>
+                            <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-amber-900">
+                                <span>Rời tab: <strong>${getSubmissionAntiCheat(activeSub).tabSwitchCount}</strong></span>
+                                <span>Thời gian rời: <strong>${formatAntiCheatAway(getSubmissionAntiCheat(activeSub).totalAwayMs)}</strong></span>
+                                <span>Thoát toàn màn hình: <strong>${getSubmissionAntiCheat(activeSub).fullscreenExits}</strong></span>
+                                <span>Dán nội dung: <strong>${getSubmissionAntiCheat(activeSub).pasteCount}</strong></span>
+                            </div>
+                            <p class="text-[10px] text-amber-800/80">Dữ liệu trình duyệt chỉ mang tính tham khảo; không phải bằng chứng tuyệt đối.</p>
                         </div>
 
                         <!-- Compact Single-Line Legend Strip -->
