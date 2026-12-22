@@ -48,7 +48,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/categories/$(classId)).data.ownerUid == profile().teacherUid;
     }
 
-    function quizForStudent(quizId) {
+function writingQuizForStudent(quizId) {
+      return isStudent()
+        && exists(/databases/$(database)/documents/quizzes/$(quizId))
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.type == "writing"
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == "published"
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.categoryId == profile().classId
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherUid == profile().teacherUid
+        && assignedToClass(profile().classId);
+    }
+
+        function quizForStudent(quizId) {
       return isStudent()
         && exists(/databases/$(database)/documents/quizzes/$(quizId))
         && get(/databases/$(database)/documents/quizzes/$(quizId)).data.published == true
@@ -114,15 +124,29 @@ service cloud.firestore {
 
     match /quizzes/{quizId} {
       allow get, list: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
-        || (resource.data.published == true
-          && resource.data.schemaVersion == 2
-          && resource.data.sparkReady == true
-          && isStudent()
-          && resource.data.categoryId == profile().classId
-          && resource.data.teacherUid == profile().teacherUid
-          && assignedToClass(profile().classId));
+        || (resource.data.published == true && resource.data.schemaVersion == 2 && resource.data.sparkReady == true
+          && isStudent() && resource.data.categoryId == profile().classId
+          && resource.data.teacherUid == profile().teacherUid && assignedToClass(profile().classId))
+        || (resource.data.type == "writing" && resource.data.status == "published"
+          && isStudent() && resource.data.categoryId == profile().classId
+          && resource.data.teacherUid == profile().teacherUid && assignedToClass(profile().classId));
 
-      allow create: if isTeacher()
+      allow create: if (isTeacher()
+        && request.resource.data.type == "writing"
+        && request.resource.data.keys().hasOnly(["id","type","status","title","subject","categoryId","teacherUid","ownerUid","duration","openAt","closeAt","writingTask","writingPrompt","writingInstructions","writingGeneralNotes","questions","hasSeparateAnswerKey","updatedAt"])
+        && request.resource.data.keys().hasAll(["type","status","title","categoryId","teacherUid","ownerUid","duration","writingTask","writingPrompt"])
+        && request.resource.data.status in ["draft","published"]
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 160
+        && request.resource.data.categoryId is string && ownsClass(request.resource.data.categoryId)
+        && request.resource.data.teacherUid == request.auth.uid && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.duration is int && request.resource.data.duration >= 0 && request.resource.data.duration <= 300
+        && request.resource.data.writingTask in ["task1","task2"]
+        && request.resource.data.writingPrompt is string && request.resource.data.writingPrompt.size() > 0 && request.resource.data.writingPrompt.size() <= 12000
+        && request.resource.data.writingInstructions is string && request.resource.data.writingInstructions.size() <= 4000
+        && request.resource.data.writingGeneralNotes is string && request.resource.data.writingGeneralNotes.size() <= 4000
+        && request.resource.data.questions is list && request.resource.data.questions.size() == 0
+        && request.resource.data.hasSeparateAnswerKey == false)
+        || (isTeacher()
         && request.resource.data.keys().hasOnly([
           "title", "categoryId", "teacherUid", "ownerUid", "duration", "published",
           "questionCount", "subject", "schemaVersion", "sparkReady",
@@ -148,9 +172,23 @@ service cloud.firestore {
         && request.resource.data.hasAttempts == false
         && request.resource.data.schemaVersion == 2
         && request.resource.data.sparkReady == true
-        && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]);
+        && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]));
 
-      allow update: if isTeacher()
+      allow update: if (isTeacher()
+        && resource.data.type == "writing" && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.type == "writing"
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.categoryId == resource.data.categoryId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","title","subject","duration","openAt","closeAt","writingTask","writingPrompt","writingInstructions","writingGeneralNotes","updatedAt"])
+        && request.resource.data.status in ["draft","published"]
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 160
+        && request.resource.data.duration is int && request.resource.data.duration >= 0 && request.resource.data.duration <= 300
+        && request.resource.data.writingTask in ["task1","task2"]
+        && request.resource.data.writingPrompt is string && request.resource.data.writingPrompt.size() > 0 && request.resource.data.writingPrompt.size() <= 12000
+        && request.resource.data.writingInstructions is string && request.resource.data.writingInstructions.size() <= 4000
+        && request.resource.data.writingGeneralNotes is string && request.resource.data.writingGeneralNotes.size() <= 4000)
+        || (isTeacher()
         && resource.data.teacherUid == request.auth.uid
         && request.resource.data.keys().hasOnly([
           "title", "categoryId", "teacherUid", "ownerUid", "duration", "published",
@@ -180,8 +218,7 @@ service cloud.firestore {
         && request.resource.data.sparkReady == resource.data.sparkReady
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["title", "duration", "published", "updatedAt", "questionCount", "subject", "shuffleQuestions", "shuffleOptions"])
-        && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]);
-
+        && !request.resource.data.keys().hasAny(["questions", "answer", "correctAnswer", "explanation"]));
       allow delete: if false;
 
       match /questions/{questionId} {
@@ -241,33 +278,70 @@ service cloud.firestore {
           && resource.data.teacherUid == request.auth.uid
           && ownsClass(resource.data.categoryId));
 
-      // Client-computed scores are accepted only as practice data. Students
-      // can create their own immutable submissions, never write for others.
-      allow create: if isStudent()
-        && request.resource.data.keys().hasOnly([
-          "quizId", "categoryId", "teacherUid", "studentUid",
-          "score", "userAnswers", "totalQuestions", "submittedAt", "practiceOnly"
-        ])
-        && request.resource.data.keys().hasAll([
-          "quizId", "categoryId", "teacherUid", "studentUid",
-          "score", "userAnswers", "totalQuestions", "submittedAt", "practiceOnly"
-        ])
+      // Writing submissions are owned by one student; only the assigned teacher can grade them.
+      allow create: if (isStudent()
+        && request.resource.data.type == "writing"
+        && request.resource.data.keys().hasOnly(["id","type","assignmentId","quizId","quizTitle","classId","categoryId","studentId","studentUid","teacherUid","username","studentName","writingTask","essayText","wordCount","status","startedAt","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt"])
+        && request.resource.data.keys().hasAll(["type","quizId","categoryId","studentUid","teacherUid","writingTask","essayText","wordCount","status"])
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.teacherUid == profile().teacherUid
+        && request.resource.data.categoryId == profile().classId
+        && writingQuizForStudent(request.resource.data.quizId)
+        && request.resource.data.status == "in_progress"
+        && request.resource.data.writingTask in ["task1","task2"]
+        && request.resource.data.essayText is string && request.resource.data.essayText.size() <= 30000
+        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000)
+        || (isStudent()
+        && request.resource.data.keys().hasOnly(["quizId","categoryId","teacherUid","studentUid","score","userAnswers","totalQuestions","submittedAt","practiceOnly"])
+        && request.resource.data.keys().hasAll(["quizId","categoryId","teacherUid","studentUid","score","userAnswers","totalQuestions","submittedAt","practiceOnly"])
         && request.resource.data.studentUid == request.auth.uid
         && request.resource.data.teacherUid == profile().teacherUid
         && request.resource.data.categoryId == profile().classId
         && quizForStudent(request.resource.data.quizId)
         && request.resource.data.userAnswers is map
-        && request.resource.data.score is number
-        && request.resource.data.score >= 0
-        && request.resource.data.score <= 10
-        && request.resource.data.totalQuestions is int
-        && request.resource.data.totalQuestions >= 1
-        && request.resource.data.totalQuestions <= 100
-        && request.resource.data.practiceOnly == true;
-      allow update, delete: if false;
+        && request.resource.data.score is number && request.resource.data.score >= 0 && request.resource.data.score <= 10
+        && request.resource.data.totalQuestions is int && request.resource.data.totalQuestions >= 1 && request.resource.data.totalQuestions <= 100
+        && request.resource.data.practiceOnly == true);
+
+      allow update: if (isStudent()
+        && resource.data.type == "writing" && resource.data.studentUid == request.auth.uid
+        && resource.data.status == "in_progress"
+        && request.resource.data.studentUid == resource.data.studentUid
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.categoryId == resource.data.categoryId
+        && request.resource.data.quizId == resource.data.quizId
+        && request.resource.data.type == "writing"
+        && request.resource.data.status in ["in_progress","submitted"]
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["essayText","wordCount","status","submittedAt","submittedAtServer","lastSavedAtText","lastSavedAt"])
+        && request.resource.data.essayText is string && request.resource.data.essayText.size() <= 30000
+        && request.resource.data.wordCount is int && request.resource.data.wordCount >= 0 && request.resource.data.wordCount <= 12000)
+        || (isTeacher() && resource.data.type == "writing"
+        && resource.data.teacherUid == request.auth.uid && ownsClass(resource.data.categoryId)
+        && request.resource.data.studentUid == resource.data.studentUid
+        && request.resource.data.teacherUid == resource.data.teacherUid
+        && request.resource.data.categoryId == resource.data.categoryId
+        && request.resource.data.quizId == resource.data.quizId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["grade","status","gradedAtServer","reopenedAt","reopenedAtServer"])
+        && request.resource.data.status in ["submitted","graded","in_progress"]);
+      allow delete: if false;
     }
 
-    match /class_materials/{materialId} {
+    match /writing_grade_drafts/{submissionId} {
+      allow get, list: if isTeacher() && resource.data.teacherUid == request.auth.uid;
+      allow create, update: if isTeacher()
+        && request.resource.data.keys().hasOnly(["submissionId","quizId","categoryId","studentUid","teacherUid","grade","updatedAt"])
+        && request.resource.data.keys().hasAll(["submissionId","quizId","categoryId","studentUid","teacherUid","grade"])
+        && request.resource.data.teacherUid == request.auth.uid
+        && ownsClass(request.resource.data.categoryId)
+        && exists(/databases/$(database)/documents/submissions/$(submissionId))
+        && get(/databases/$(database)/documents/submissions/$(submissionId)).data.teacherUid == request.auth.uid
+        && get(/databases/$(database)/documents/submissions/$(submissionId)).data.studentUid == request.resource.data.studentUid;
+      allow delete: if isTeacher() && resource.data.teacherUid == request.auth.uid
+        && ownsClass(resource.data.categoryId);
+    }
+
+        match /class_materials/{materialId} {
       allow get, list: if isAdmin() || (isTeacher() && resource.data.teacherUid == request.auth.uid)
         || (isStudent()
           && resource.data.classId == profile().classId

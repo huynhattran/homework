@@ -121,7 +121,7 @@ test("browser Firestore access is limited to own profile reads and teacher-owned
   const collectionNames = [...html.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1]);
   assert.ok(collectionNames.length > 0, "expected explicit Firestore paths");
-  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "class_materials", "items", "questions", "quizzes", "submissions", "users"]);
+  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "class_materials", "items", "questions", "quizzes", "submissions", "users", "writing_grade_drafts"]);
   assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)(?!\s*\.(?:doc|where)\s*\()/);
   assert.match(html, /\.collection\(['"]categories['"]\)\s*\n\s*\.where\(['"]ownerUid['"],\s*['"]==['"],\s*authUser\.uid\)/);
 });
@@ -158,4 +158,15 @@ test("Spark teacher student query has a matching composite Firestore index", asy
     item.collectionGroup === "users" &&
     item.fields.map(field => field.fieldPath).join(",") === "role,status,teacherUid,createdBy");
   assert.ok(index, "missing users role/status/teacherUid/createdBy composite index");
+});
+
+test("IELTS Writing is integrated into the authenticated main application", () => {
+  assert.match(html, /const writingSession =/);
+  assert.match(html, /case 'writing_taking'/);
+  assert.match(html, /case 'writing_result'/);
+  assert.match(html, /renderStudentWritingCard\(quiz, mySubmissions\)/);
+  assert.match(html, /renderTeacherWritingScoreboardView\(container, quiz\)/);
+  assert.match(html, /openTeacherWritingEditorNew/);
+  assert.match(html, /function saveWritingGrade/);
+  assert.match(html, /writing_grade_drafts/);
 });
