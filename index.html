@@ -3664,18 +3664,21 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
 
         // Firebase account provisioning: use a secondary Auth instance so creating a user never signs out the Admin.
         function eduQuizInternalEmail(username) {
-            const alias = String(username || '').trim().normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
+            const normalized = String(username || '').trim().toLowerCase();
+            const alias = normalized.normalize('NFD')
+                .replace(/[\\u0300-\\u036f]/g, '')
                 .replace(/[đĐ]/g, 'd')
-                .toLowerCase()
                 .replace(/[^a-z0-9._-]+/g, '.')
-                .replace(/\.{2,}/g, '.')
+                .replace(/\\.{2,}/g, '.')
                 .replace(/^[._-]+|[._-]+$/g, '')
                 .slice(0, 50);
-            if (!alias) throw new Error('Tên đăng nhập cần có ít nhất một chữ cái hoặc chữ số.');
-            return alias + '@accounts.eduquiz.local';
+            let fallback = 2166136261;
+            for (const byte of new TextEncoder().encode(normalized)) {
+                fallback ^= byte;
+                fallback = Math.imul(fallback, 16777619) >>> 0;
+            }
+            return (alias || ('user-' + fallback.toString(36))) + '@accounts.eduquiz.local';
         }
-
         // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
         // The endpoint URL is derived from Firebase config; region must match functions/index.js.
         const FIREBASE_FUNCTIONS_REGION = 'us-central1';
@@ -4842,7 +4845,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
             if (!username || username.length > 50 || /[\/\u0000-\u001F\u007F]/.test(username) || !ownedClass) {
-                showToast('Vui lòng nhập tên đăng nhập hợp lệ (tối đa 50 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
+                showToast('Vui lòng nhập tên đăng nhập (tối đa 80 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
             }
             if (!USE_SERVER_ACCOUNT_PROVISIONING) {
                 showToast('Chức năng cấp tài khoản cần triển khai Cloud Functions createManagedUser trước khi sử dụng.', 'error');
@@ -6749,7 +6752,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                         </div>
 
                         <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <input id="new-student-username" type="text" required maxlength="50" autocomplete="off" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
+                            <input id="new-student-username" type="text" required maxlength="80" autocomplete="off" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
                             <select id="new-student-class" required aria-label="Lớp của học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
                                 ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
                             </select>
@@ -6939,7 +6942,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                 const clsOptions = state.categories.filter(c => c.ownerUid === state.currentUser?.uid).map(c => '<option value="' + escapeHtml(c.id) + '" ' + (u.classId === c.id ? 'selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
                 return '<tr class="hover:bg-slate-50"><td class="px-4 py-3 font-semibold text-slate-800">' + escapeHtml(u.username || u.name || 'Học sinh') + '</td><td class="px-4 py-3 text-xs text-slate-500">' + escapeHtml(u.name || '') + '</td><td class="px-4 py-3 text-right">' + (USE_SERVER_DATA_FLOW ? '<select onchange="moveManagedStudent(\'' + escapeHtml(u.username) + '\',this.value)" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"><option value="">Chuyển lớp</option>' + clsOptions + '</select>' : '<span class="text-xs text-slate-400">Chỉ xem</span>') + '</td></tr>';
             }).join('') || '<tr><td colspan="3" class="px-4 py-8 text-center text-sm text-slate-400">Lớp này chưa có học sinh.</td></tr>';
-            const studentsSectionHtml = '<section class="bg-white border border-slate-200 rounded-2xl overflow-hidden"><div class="p-4 border-b border-slate-200"><div class="flex items-center justify-between gap-2"><div><h3 class="font-bold text-slate-800">Học sinh lớp ' + escapeHtml(cat.name) + '</h3><p class="text-xs text-slate-500 mt-1">' + classStudents.length + ' học sinh</p></div><span class="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">Quản lý lớp</span></div></div><div class="p-4 border-b border-slate-100"><form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input id="new-student-username" type="text" required maxlength="50" autocomplete="off" placeholder="Tên đăng nhập học sinh" aria-label="Tên đăng nhập học sinh" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm"><select id="new-student-class" required class="hidden" aria-hidden="true" tabindex="-1"><option value="' + escapeHtml(cat.id) + '" selected>' + escapeHtml(cat.name) + '</option></select><div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2"><p class="text-[11px] text-slate-500">Chỉ cần tên đăng nhập. Hệ thống tự tạo mật khẩu tạm và tự động xếp học sinh vào lớp ' + escapeHtml(cat.name) + '.</p><button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white"><i class="fa-solid fa-user-plus"></i>Tạo tài khoản học sinh</button></div></form></div><div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr><th class="px-4 py-3">Tài khoản</th><th class="px-4 py-3">Họ tên</th><th class="px-4 py-3 text-right">Chuyển lớp</th></tr></thead><tbody class="divide-y divide-slate-100 text-sm">' + classStudentRows + '</tbody></table></div></section>';
+            const studentsSectionHtml = '<section class="bg-white border border-slate-200 rounded-2xl overflow-hidden"><div class="p-4 border-b border-slate-200"><div class="flex items-center justify-between gap-2"><div><h3 class="font-bold text-slate-800">Học sinh lớp ' + escapeHtml(cat.name) + '</h3><p class="text-xs text-slate-500 mt-1">' + classStudents.length + ' học sinh</p></div><span class="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">Quản lý lớp</span></div></div><div class="p-4 border-b border-slate-100"><form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input id="new-student-username" type="text" required maxlength="80" autocomplete="off" placeholder="Tên đăng nhập học sinh" aria-label="Tên đăng nhập học sinh" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm"><select id="new-student-class" required class="hidden" aria-hidden="true" tabindex="-1"><option value="' + escapeHtml(cat.id) + '" selected>' + escapeHtml(cat.name) + '</option></select><div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2"><p class="text-[11px] text-slate-500">Chỉ cần tên đăng nhập. Hệ thống tự tạo mật khẩu tạm và tự động xếp học sinh vào lớp ' + escapeHtml(cat.name) + '.</p><button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white"><i class="fa-solid fa-user-plus"></i>Tạo tài khoản học sinh</button></div></form></div><div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr><th class="px-4 py-3">Tài khoản</th><th class="px-4 py-3">Họ tên</th><th class="px-4 py-3 text-right">Chuyển lớp</th></tr></thead><tbody class="divide-y divide-slate-100 text-sm">' + classStudentRows + '</tbody></table></div></section>';
             const activeSectionHtml = activeTab === 'students' ? studentsSectionHtml : activeTab === 'quizzes' ? `
                 <!-- Bài kiểm tra Section -->
 <div class="flex flex-wrap items-center gap-2 mb-3">
