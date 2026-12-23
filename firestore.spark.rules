@@ -88,8 +88,9 @@ function writingQuizForStudent(quizId) {
         && resource.data.teacherUid == request.auth.uid
         && resource.data.createdBy == request.auth.uid);
 
-      // Only an active Admin may create a teacher profile. The client cannot
-      // create Admin/student roles, change existing roles, or edit/delete profiles.
+      // Admins may create teacher profiles; teachers may create student profiles
+      // only for their own classes, paired atomically with a username reservation.
+      // No browser client can create an Admin profile or change an existing role.
       allow create: if (
         isAdmin()
         && request.resource.data.keys().hasOnly(["username", "name", "role", "status", "createdAt"])
@@ -432,10 +433,6 @@ function writingQuizForStudent(quizId) {
       // Spark release currently supports metadata reads only; uploads and writes
       // are intentionally disabled to avoid Storage/billing and unreviewed URLs.
       allow create, update, delete: if false;
-    }
-
-    match /usernames/{username} {
-      allow read, write: if false;
     }
 
     // Explicitly private data and all unspecified collections remain denied.
