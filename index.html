@@ -7080,6 +7080,21 @@ function getQuizAccessStatus(quiz, options = {}) {
                             <p id="student-provisioning-status" class="sm:col-span-3 text-[11px] ${ownedClasses.length > 0 ? 'text-slate-500' : 'text-amber-700'}" role="status" aria-live="polite">${ownedClasses.length === 0 ? 'Bạn cần tạo ít nhất một lớp trước khi cấp tài khoản học sinh.' : 'Chỉ cần tạo tên tài khoản. Học sinh đăng nhập bằng tên tài khoản, không cần mật khẩu.'}</p>
                         </form>
 
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-users mr-1.5 text-emerald-600"></i>Tạo nhiều tài khoản học sinh</h3>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Nhập hoặc dán danh sách tên đăng nhập, mỗi học sinh một dòng.</p>
+                                </div>
+                                <span class="text-[10px] font-semibold text-emerald-700">Tối đa 100 tài khoản/lần</span>
+                            </div>
+                            <textarea id="bulk-student-usernames" rows="5" maxlength="12000" placeholder="nguyen van a&#10;tran thi b&#10;le van c" class="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm resize-y bg-white"></textarea>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p id="bulk-student-status" class="text-[11px] text-slate-500">Có thể sao chép trực tiếp danh sách từ Excel hoặc Google Sheets.</p>
+                                <button id="bulk-student-submit" type="button" onclick="createManagedStudentsBulk(event)" ${ownedClasses.length === 0 || !USE_SPARK_CLIENT_ACCOUNT_PROVISIONING ? 'disabled aria-disabled="true"' : ''} class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white"><i class="fa-solid fa-user-plus"></i>Tạo hàng loạt</button>
+                            </div>
+                        </div>
+
                         <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
                             <table class="w-full text-left border-collapse">
                                 <thead>
