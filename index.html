@@ -4303,6 +4303,9 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 } else {
                     await user.updatePassword(newPwd);
                 }
+                if (state.role === 'student' && mustChangePassword) {
+                    await firestoreDb.collection('users').doc(user.uid).update({ mustChangePassword: false });
+                }
                 if (state.currentUser) state.currentUser.mustChangePassword = false;
                 saveActiveSession();
                 closeModal();
