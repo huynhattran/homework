@@ -4,7 +4,7 @@ import {
   initializeTestEnvironment, assertFails, assertSucceeds
 } from "@firebase/rules-unit-testing";
 import {
-  collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch
+  collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch
 } from "firebase/firestore";
 
 const projectId = "demo-eduquiz-spark-rules";
@@ -22,7 +22,7 @@ try {
       uid: "teacher-b", role: "teacher", status: "active"
     });
     await setDoc(doc(db, "users", "student-a"), {
-      uid: "student-a", role: "student", status: "active",
+      uid: "student-a", role: "student", status: "active", mustChangePassword: true,
       classId: "class-a", teacherUid: "teacher-a", createdBy: "teacher-a"
     });
     await setDoc(doc(db, "users", "student-b"), {
@@ -95,6 +95,11 @@ try {
     where("teacherUid", "==", "teacher-a"), where("createdBy", "==", "teacher-a"))));
   await assertFails(setDoc(doc(studentA, "users", "student-a"), { role: "teacher" }));
   await assertFails(setDoc(doc(studentA, "users", "forged"), { role: "teacher", status: "active" }));
+  await assertSucceeds(updateDoc(doc(studentA, "users", "student-a"), { mustChangePassword: false }));
+  await assertFails(updateDoc(doc(studentA, "users", "student-a"), { role: "teacher" }));
+  await assertFails(updateDoc(doc(studentA, "users", "student-a"), {
+    mustChangePassword: false, teacherUid: "student-a"
+  }));
 
   // Spark student provisioning: atomically create a student profile and username reservation.
   const studentProvisionBatch = writeBatch(teacherA);
