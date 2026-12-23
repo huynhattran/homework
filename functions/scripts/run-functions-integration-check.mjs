@@ -242,6 +242,15 @@ async function main() {
   });
   assert.equal(generatedManaged.status, 201, JSON.stringify(generatedManaged.data));
   assert.match(generatedManaged.data.user.temporaryPassword, /^[A-Za-z0-9_-]{24}$/);
+  const punctuationManaged = await requestApi("createManagedUser", teacher.token, {
+    method: "POST",
+    body: { username: "!!!", role: "student", classId: "class-it" }
+  });
+  assert.equal(punctuationManaged.status, 201, JSON.stringify(punctuationManaged.data));
+  const punctuationAuth = createClientAuth("eduquiz-it-punctuation-student");
+  let punctuationHash = 2166136261;
+  for (const byte of Buffer.from("!!!", "utf8")) { punctuationHash ^= byte; punctuationHash = Math.imul(punctuationHash, 16777619) >>> 0; }
+  await signInWithEmailAndPassword(punctuationAuth, "user-" + punctuationHash.toString(36) + "@accounts.eduquiz.local", punctuationManaged.data.user.temporaryPassword);
   const generatedAuth = createClientAuth("eduquiz-it-generated-student");
   await signInWithEmailAndPassword(
     generatedAuth,
