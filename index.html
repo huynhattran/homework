@@ -7543,11 +7543,6 @@ function getQuizAccessStatus(quiz, options = {}) {
                 </div>`;
             const workspaceOverview = workspace === 'overview' && activeTab === 'quizzes';
             const mainWorkspace = `<div class="space-y-4">
-                <nav class="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5" aria-label="Điều hướng quản lý lớp">
-                    <button type="button" onclick="returnTeacherClassOverview()" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${workspaceOverview ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-layer-group mr-1.5"></i>Không gian làm việc</button>
-                    <button type="button" onclick="switchTeacherClassTab('students')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'students' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-users mr-1.5"></i>Học sinh</button>
-                    <button type="button" onclick="openTeacherClassAssignments()" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'assignments' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-book-open mr-1.5"></i>Bài tập & tài liệu</button>
-                </nav>
                 <style>
 @media (max-width: 767px) {
   .workspace-assessment-stack { grid-template-columns:minmax(0,1fr) !important; }
