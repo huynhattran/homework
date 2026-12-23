@@ -4934,7 +4934,10 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 showToast('Vui lòng nhập tên đăng nhập (tối đa 80 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
             }
             if (!USE_SERVER_ACCOUNT_PROVISIONING) {
-                showToast('Chức năng cấp tài khoản đang tạm khóa an toàn: Cloud Functions createManagedUser chưa được triển khai trên Firebase.', 'error');
+                const message = 'Chưa thể tạo tài khoản: backend Firebase Cloud Functions chưa được triển khai.';
+                const status = document.getElementById('student-provisioning-status');
+                if (status) status.textContent = message;
+                showToast(message, 'error');
                 return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
@@ -6841,8 +6844,8 @@ function getQuizAccessStatus(quiz, options = {}) {
                             <select id="new-student-class" required aria-label="Lớp của học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
                                 ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
                             </select>
-                            <button type="submit" ${ownedClasses.length === 0 || !USE_SERVER_ACCOUNT_PROVISIONING ? 'disabled' : ''} class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>Tạo tài khoản</span></button>
-                            <p class="sm:col-span-3 text-[11px] text-slate-500">${USE_SERVER_ACCOUNT_PROVISIONING ? 'Chỉ cần nhập tên đăng nhập. Hệ thống tự tạo mật khẩu tạm an toàn; sau khi tạo, giáo viên gửi mật khẩu tạm cho học sinh.' : 'Chỉ cần tên đăng nhập; hệ thống sẽ tự tạo mật khẩu tạm. Chức năng hiện tạm khóa vì Cloud Functions cấp tài khoản chưa được triển khai và kiểm thử trên Firebase.'}</p>
+                            <button type="submit" ${ownedClasses.length === 0 || !USE_SERVER_ACCOUNT_PROVISIONING ? 'disabled aria-disabled="true" title="Backend Firebase chưa được triển khai"' : ''} class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>${ownedClasses.length === 0 ? 'Cần tạo lớp trước' : USE_SERVER_ACCOUNT_PROVISIONING ? 'Tạo tài khoản' : 'Chưa thể tạo tài khoản'}</span></button>
+                            <p id="student-provisioning-status" class="sm:col-span-3 text-[11px] ${USE_SERVER_ACCOUNT_PROVISIONING && ownedClasses.length > 0 ? 'text-slate-500' : 'text-amber-700'}" role="status" aria-live="polite">${ownedClasses.length === 0 ? 'Bạn cần tạo ít nhất một lớp trước khi cấp tài khoản học sinh.' : USE_SERVER_ACCOUNT_PROVISIONING ? 'Chỉ cần nhập tên đăng nhập. Hệ thống sẽ tự tạo mật khẩu tạm an toàn.' : 'Chưa thể tạo tài khoản: backend Firebase Cloud Functions chưa được triển khai. Nút đang khóa để tránh báo tạo thành công giả hoặc làm mất dữ liệu.'}</p>
                         </form>
 
                         <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
