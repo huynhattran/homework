@@ -28,8 +28,11 @@ page.on("request", (request) => {
 try {
   const response = await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "domcontentloaded" });
   assert.equal(response.status(), 200, "static app should load");
-  await page.getByRole("heading", { name: "EduQuiz Pro" }).waitFor();
+  await page.getByRole("heading", { name: "EduQuiz Pro" }).waitFor({ state: "visible" });
   assert.match(await page.title(), /EduQuiz Pro/);
+  await page.locator("#app-container").waitFor();
+  assert.ok((await page.locator("#app-container").innerText()).trim().length > 50, "application must render visible content, not an empty shell");
+  assert.equal(await page.locator("#app-startup-fallback").count(), 0, "startup fallback must be replaced after successful app initialization");
   assert.equal(await page.getByRole("button", { name: /Học Sinh/ }).count(), 1, "student sign-in entry should be available");
   assert.equal(await page.getByRole("button", { name: /Giáo Viên/ }).count(), 1, "teacher sign-in entry should be available");
   assert.equal(await page.getByRole("button", { name: /Quản Trị/ }).count(), 1, "admin sign-in entry should be available");
@@ -40,7 +43,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.getByRole("heading", { name: "EduQuiz Pro" }).isVisible(), true, "landing page should render on mobile");
   assert.deepEqual(pageErrors, [], "browser must not report uncaught JavaScript errors");
-  console.log("Browser smoke checks passed: Firebase project, role entry points, unauthenticated data isolation, desktop/mobile rendering.");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "EduQuiz Pro" }).waitFor({ state: "visible" });
+  assert.ok((await page.locator("#app-container").innerText()).trim().length > 50, "application must render after a full page reload");
+  console.log("Browser smoke checks passed: visible startup, Firebase project, role entry points, unauthenticated data isolation, desktop/mobile rendering, and reload.");
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
