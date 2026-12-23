@@ -47,7 +47,7 @@ jobs:
       - name: Install browser smoke-test dependencies
         run: |
           npm install --no-audit --no-fund --prefix functions
-          npm install --no-save --no-package-lock --no-audit --no-fund --prefix functions firebase@10.14.1 esbuild@0.24.0
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix functions firebase@11.0.0 esbuild@0.24.0
           mkdir -p functions/vendor
           functions/node_modules/.bin/esbuild functions/firebase-compat-entry.js --bundle --format=iife --platform=browser --outfile=functions/vendor/firebase-compat.js
           npm exec --prefix functions -- playwright install --with-deps chromium
