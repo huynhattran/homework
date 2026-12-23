@@ -4,7 +4,13 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const html = await readFile(new URL("../../index.html", import.meta.url));
+const firebaseBundle = await readFile(new URL("../vendor/firebase-compat.js", import.meta.url));
 const server = createServer((req, res) => {
+  if (req.url === "/vendor/firebase-compat.js") {
+    res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+    res.end(firebaseBundle);
+    return;
+  }
   if (req.url !== "/" && req.url !== "/index.html") {
     res.writeHead(404).end("Not found");
     return;
