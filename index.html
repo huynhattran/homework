@@ -3946,8 +3946,12 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         async function createManagedUserViaFunction(input) {
             const currentUser = firebaseAuth.currentUser;
             if (!currentUser) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-            const token = await currentUser.getIdToken();
-            const appCheckToken = await getFirebaseAppCheckToken();
+            // Fetch both short-lived credentials concurrently; they are independent.
+            // This avoids serial token waits on the account-creation critical path.
+            const [token, appCheckToken] = await Promise.all([
+                currentUser.getIdToken(),
+                getFirebaseAppCheckToken()
+            ]);
             const endpoint = `https://${FIREBASE_FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/createManagedUser`;
             let response;
             try {
@@ -3968,7 +3972,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             try { result = await response.json(); } catch (error) { /* Ignore non-JSON error responses. */ }
             if (!response.ok) {
                 const messages = {
-                    400: 'Thông tin tài khoản không hợp lệ. Mật khẩu phải gồm đúng 6 chữ số.',
+                    400: 'Tên đăng nhập hoặc thông tin lớp không hợp lệ. Vui lòng kiểm tra lại.',
                     401: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
                     403: 'Tài khoản hiện tại không có quyền cấp loại tài khoản này hoặc lớp không thuộc quyền quản lý.',
                     409: 'Tên đăng nhập đã tồn tại. Hãy chọn tên khác.'
