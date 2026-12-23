@@ -2839,11 +2839,30 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         }
 
         window.onload = async function() {
-            // Spark-only public holding mode: do not restore accounts or read student/class data.
+            const startupTimeout = (promise, ms, label) => Promise.race([
+                Promise.resolve(promise),
+                new Promise((_, reject) => setTimeout(() => reject(new Error(label + ' timed out')), ms))
+            ]);
+
+            // Always paint a usable screen first. Storage/Auth/Firestore must never block first render.
+            try {
+                renderAppHeader();
+                renderCurrentView();
+                initHistoryStack();
+            } catch (error) {
+                console.error('Initial EduQuiz render failed:', error);
+            }
+
             if (SPARK_ONLY_PUBLIC_MODE) {
-                try { if (firebaseAuth.currentUser) await firebaseAuth.signOut(); } catch (error) {
-                    console.warn('Could not clear previous Firebase session:', error);
+                try {
+                    await startupTimeout(PersistStore.hydrateFromBackup(), 1200, 'Local storage restore');
+                } catch (error) {
+                    console.warn('Local storage restore skipped:', error);
                 }
+                try { initPersistentData(); } catch (error) {
+                    console.warn('Local data initialization skipped:', error);
+                }
+                try { await startupTimeout(firebaseAuth.signOut(), 1500, 'Firebase sign out'); } catch (error) {}
                 PersistStore.removeItem(STORAGE_KEYS.SESSION);
                 state.role = 'student';
                 state.isTeacherAuthenticated = false;
@@ -2856,40 +2875,91 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 return;
             }
 
-            await PersistStore.hydrateFromBackup();
-            initPersistentData();
+            try {
+                await startupTimeout(PersistStore.hydrateFromBackup(), 1500, 'Local storage restore');
+            } catch (error) {
+                console.warn('Continuing without IndexedDB backup restore:', error);
+            }
+            try {
+                initPersistentData();
+            } catch (error) {
+                console.error('Local data initialization failed:', error);
+            }
+
             let firebaseUser = null;
-            try { firebaseUser = await new Promise(resolve => { const unsub = firebaseAuth.onAuthStateChanged(user => { unsub(); resolve(user); }); }); } catch (e) {}
+            try {
+                firebaseUser = await startupTimeout(new Promise(resolve => {
+                    let unsub = null;
+                    unsub = firebaseAuth.onAuthStateChanged(user => {
+                        if (unsub) unsub();
+                        resolve(user);
+                    }, () => resolve(null));
+                }), 5000, 'Firebase authentication restore');
+            } catch (error) {
+                console.warn('Firebase session restore delayed; showing sign-in screen:', error);
+            }
+
             if (firebaseUser) {
                 try {
-                    const snap = await firestoreDb.collection('users').doc(firebaseUser.uid).get();
+                    const snap = await startupTimeout(
+                        firestoreDb.collection('users').doc(firebaseUser.uid).get(),
+                        5000,
+                        'Firebase profile lookup'
+                    );
                     const profile = snap.exists ? (snap.data() || {}) : {};
                     if (profile.status === 'active' && ['admin', 'teacher', 'student'].includes(profile.role)) {
                         state.role = profile.role;
                         state.isTeacherAuthenticated = profile.role === 'teacher';
-                        state.currentUser = { uid: firebaseUser.uid, email: firebaseUser.email || '', username: profile.username || firebaseUser.email || '', name: profile.name || profile.username || 'Người dùng', role: profile.role, classId: profile.classId || null, teacherUid: profile.teacherUid || null, mustChangePassword: profile.mustChangePassword === true };
+                        state.currentUser = {
+                            uid: firebaseUser.uid,
+                            email: firebaseUser.email || '',
+                            username: profile.username || firebaseUser.email || '',
+                            name: profile.name || profile.username || 'Người dùng',
+                            role: profile.role,
+                            classId: profile.classId || null,
+                            teacherUid: profile.teacherUid || null,
+                            mustChangePassword: profile.mustChangePassword === true
+                        };
                         state.currentView = profile.role === 'admin' ? 'admin_dashboard' : (profile.role === 'teacher' ? 'teacher_home' : 'student_home');
-                        if (profile.role === 'teacher') await loadTeacherCloudData();
-                        if (profile.role === 'student') await loadStudentCloudData(state.currentUser);
+
+                        // Show the authenticated shell before fetching the larger class/student datasets.
+                        renderAppHeader();
+                        renderCurrentView();
+                        initHistoryStack();
+
+                        if (profile.role === 'teacher' || profile.role === 'student') {
+                            const cloudLoad = profile.role === 'teacher'
+                                ? loadTeacherCloudData()
+                                : loadStudentCloudData(state.currentUser);
+                            try {
+                                await startupTimeout(cloudLoad, 8000, 'Cloud data restore');
+                            } catch (error) {
+                                console.warn('Cloud data restore is still pending; keeping the app visible:', error);
+                                cloudLoad.then(() => {
+                                    renderAppHeader();
+                                    renderCurrentView();
+                                }).catch(loadError => console.warn('Background cloud data restore failed:', loadError));
+                            }
+                        }
                     } else {
-                        await firebaseAuth.signOut();
+                        await startupTimeout(firebaseAuth.signOut(), 1500, 'Firebase sign out');
                         restorePersistentSession();
                     }
-                } catch (e) {
-                    console.warn('Không thể khôi phục phiên Admin:', e);
-                    await firebaseAuth.signOut();
+                } catch (error) {
+                    console.warn('Could not restore Firebase profile; returning to sign-in:', error);
+                    try { await startupTimeout(firebaseAuth.signOut(), 1500, 'Firebase sign out'); } catch (signOutError) {}
                     restorePersistentSession();
                 }
             } else {
                 restorePersistentSession();
             }
+
             const resumedQuiz = tryResumeQuizProgress();
             renderAppHeader();
             renderCurrentView();
-            if (resumedQuiz) finishResumeQuiz();
             initHistoryStack();
+            if (resumedQuiz) finishResumeQuiz();
         };
-
         window.addEventListener('popstate', function(event) {
             if (_ignoringNextPop) {
                 _ignoringNextPop = false;
