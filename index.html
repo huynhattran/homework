@@ -9117,7 +9117,7 @@ D. Cần Thơ" class="word-paste-area w-full min-h-[96px] max-h-[160px] overflow
         }
 
         function escapeRegExp(string) {
-            return string.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         }
 
         async function saveEditorQuizSubmit() {
