@@ -4841,7 +4841,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             const classId = document.getElementById('new-student-class')?.value || '';
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
-            if (!username || username.length > 50 || /[\\/\\u0000-\\u001F\\u007F]/.test(username) || !ownedClass) {
+            if (!username || username.length > 50 || /[\/\u0000-\u001F\u007F]/.test(username) || !ownedClass) {
                 showToast('Vui lòng nhập tên đăng nhập hợp lệ (tối đa 50 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
             }
             if (!USE_SERVER_ACCOUNT_PROVISIONING) {
@@ -4865,9 +4865,9 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 saveUsers();
                 const tempPassword = created.temporaryPassword;
                 renderCurrentView();
-                window.alert('Đã tạo tài khoản học sinh thành công.\\n\\nTên đăng nhập: ' + (created.username || username) +
-                    '\\nMật khẩu tạm: ' + tempPassword +
-                    '\\n\\nHãy sao chép và gửi mật khẩu tạm này cho học sinh. Học sinh nên đổi mật khẩu sau khi đăng nhập.');
+                window.alert('Đã tạo tài khoản học sinh thành công.\n\nTên đăng nhập: ' + (created.username || username) +
+                    '\nMật khẩu tạm: ' + tempPassword +
+                    '\n\nHãy sao chép và gửi mật khẩu tạm này cho học sinh. Học sinh nên đổi mật khẩu sau khi đăng nhập.');
             } catch (err) {
                 console.error('Create student account failed:', err);
                 showToast(err.message || 'Không thể tạo tài khoản học sinh.', 'error');
