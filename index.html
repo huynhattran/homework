@@ -2542,6 +2542,20 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         }
         const firebaseAuth = firebase.auth();
         const firestoreDb = firebase.firestore();
+
+        // Secondary Auth app creates student credentials without replacing the teacher's session.
+        let sparkProvisioningAuth = null;
+        function getSparkProvisioningAuth() {
+            if (sparkProvisioningAuth) return sparkProvisioningAuth;
+            const appName = 'eduquiz-student-provisioning';
+            let app = firebase.apps.find(item => item.name === appName);
+            if (!app) app = firebase.initializeApp(firebaseConfig, appName);
+            sparkProvisioningAuth = app.auth();
+            if (new URLSearchParams(window.location.search).get('firebaseEmulator') === '1') {
+                sparkProvisioningAuth.useEmulator('http://127.0.0.1:9099');
+            }
+            return sparkProvisioningAuth;
+        }
         // Emulator wiring is opt-in and only enabled by the automated local E2E harness.
         if (new URLSearchParams(window.location.search).get('firebaseEmulator') === '1') {
             firebaseAuth.useEmulator('http://127.0.0.1:9099');
@@ -3764,10 +3778,10 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         // Keep disabled until Cloud Functions are deployed and smoke-tested in Firebase.
         // The endpoint URL is derived from Firebase config; region must match functions/index.js.
         const FIREBASE_FUNCTIONS_REGION = 'us-central1';
-        // Spark-only release: enable Firebase Auth + Firestore client flows.
-        // Student account provisioning uses the authenticated createManagedUser Cloud Function.
+        // Firebase Spark-compatible student account creation; Firestore Rules enforce teacher scope.
         const SPARK_ONLY_PUBLIC_MODE = false;
         const USE_SERVER_ACCOUNT_PROVISIONING = false;
+        const USE_SPARK_CLIENT_ACCOUNT_PROVISIONING = true;
 
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
         const USE_SERVER_QUIZ_FLOW = false;
@@ -3981,6 +3995,72 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             }
             if (!result.ok || !result.user?.uid) throw new Error('Backend trả về kết quả không hợp lệ.');
             return result.user;
+        }
+
+        async function createManagedStudentViaSpark({ username, classId }) {
+            const teacher = firebaseAuth.currentUser;
+            if (!teacher || state.role !== 'teacher' || state.currentUser?.uid !== teacher.uid) {
+                throw new Error('Phiên giáo viên chưa được xác thực.');
+            }
+            const cleanUsername = String(username || '').trim();
+            if (!cleanUsername || cleanUsername.length > 80 || cleanUsername.includes('/') ||
+                /[\\u0000-\\u001F\\u007F]/.test(cleanUsername)) {
+                throw new Error('Tên đăng nhập phải có từ 1 đến 80 ký tự và không chứa dấu / hoặc ký tự điều khiển.');
+            }
+            const classSnap = await firestoreDb.collection('categories').doc(String(classId || '')).get();
+            if (!classSnap.exists || classSnap.data()?.ownerUid !== teacher.uid) {
+                throw new Error('Lớp không tồn tại hoặc không thuộc quyền quản lý của bạn.');
+            }
+
+            const randomBytes = new Uint8Array(24);
+            window.crypto.getRandomValues(randomBytes);
+            const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+            const temporaryPassword = Array.from(randomBytes, byte => alphabet[byte % alphabet.length]).join('');
+            const auth = getSparkProvisioningAuth();
+            let createdUser = null;
+            let profileSaved = false;
+            try {
+                const credential = await auth.createUserWithEmailAndPassword(
+                    eduQuizInternalEmail(cleanUsername), temporaryPassword
+                );
+                createdUser = credential.user;
+                const batch = firestoreDb.batch();
+                const timestamp = firebase.firestore.FieldValue.serverTimestamp();
+                batch.set(firestoreDb.collection('users').doc(createdUser.uid), {
+                    uid: createdUser.uid, username: cleanUsername, name: cleanUsername,
+                    fullName: cleanUsername, role: 'student', status: 'active',
+                    classId: String(classId), teacherUid: teacher.uid, createdBy: teacher.uid,
+                    authProvider: 'password', mustChangePassword: true, createdAt: timestamp
+                });
+                batch.set(firestoreDb.collection('usernames').doc(cleanUsername), {
+                    uid: createdUser.uid, username: cleanUsername, classId: String(classId),
+                    teacherUid: teacher.uid, createdBy: teacher.uid, status: 'active',
+                    createdAt: timestamp
+                });
+                // The profile and username reservation are atomic; Rules validate ownership and role.
+                await batch.commit();
+                profileSaved = true;
+                return { uid: createdUser.uid, username: cleanUsername, name: cleanUsername,
+                    classId: String(classId), temporaryPassword };
+            } catch (error) {
+                if (createdUser && !profileSaved) {
+                    try { await createdUser.delete(); }
+                    catch (cleanupError) {
+                        console.error('Could not roll back unprofiled Firebase Auth user:', cleanupError);
+                    }
+                }
+                if (error.code === 'auth/email-already-in-use') {
+                    throw new Error('Tên đăng nhập đã được sử dụng hoặc trùng với một tài khoản hiện có.');
+                }
+                if (error.code === 'permission-denied' || error.code === 'firestore/permission-denied') {
+                    throw new Error('Không thể ghi hồ sơ: tên đăng nhập có thể đã được sử dụng hoặc lớp không còn thuộc quyền quản lý của bạn.');
+                }
+                throw error;
+            } finally {
+                try { await auth.signOut(); } catch (signOutError) {
+                    console.warn('Secondary Firebase Auth sign-out failed:', signOutError);
+                }
+            }
         }
 
         async function createFirebaseManagedAccount(e) {
@@ -4209,7 +4289,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 return;
             }
             const mustChangePassword = state.currentUser?.mustChangePassword === true;
-            if (mustChangePassword && !USE_SERVER_ACCOUNT_PROVISIONING) {
+            if (mustChangePassword && state.role !== 'student' && !USE_SERVER_ACCOUNT_PROVISIONING) {
                 showToast('Backend xác nhận đổi mật khẩu lần đầu chưa được triển khai. Hãy thử lại sau khi máy chủ sẵn sàng.', 'error');
                 return;
             }
@@ -4218,7 +4298,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 await user.reauthenticateWithCredential(credential);
                 if (USE_SERVER_ACCOUNT_PROVISIONING) {
                     await changeOwnPasswordViaFunction(newPwd);
-                } else if (mustChangePassword) {
+                } else if (mustChangePassword && state.role !== 'student') {
                     throw new Error('Backend đổi mật khẩu lần đầu chưa sẵn sàng.');
                 } else {
                     await user.updatePassword(newPwd);
@@ -4933,8 +5013,8 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             if (!username || username.length > 80 || /[\u0000-\u001F\u007F]/.test(username) || !ownedClass) {
                 showToast('Vui lòng nhập tên đăng nhập (tối đa 80 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
             }
-            if (!USE_SERVER_ACCOUNT_PROVISIONING) {
-                const message = 'Chưa thể tạo tài khoản: backend Firebase Cloud Functions chưa được triển khai.';
+            if (!USE_SPARK_CLIENT_ACCOUNT_PROVISIONING) {
+                const message = 'Tính năng tạo tài khoản học sinh hiện đang tạm khóa.';
                 const status = document.getElementById('student-provisioning-status');
                 if (status) status.textContent = message;
                 showToast(message, 'error');
@@ -4942,11 +5022,9 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
             try {
-                const created = await createManagedUserViaFunction({
-                    username, name: username, role: 'student', classId
-                });
+                const created = await createManagedStudentViaSpark({ username, classId });
                 if (!created.uid || !created.temporaryPassword) {
-                    throw new Error('Backend chưa trả về thông tin cấp tài khoản an toàn. Vui lòng kiểm tra lại Cloud Functions.');
+                    throw new Error('Firebase chưa trả về thông tin tài khoản hợp lệ.');
                 }
                 state.users.push({
                     uid: created.uid, username: created.username || username,
@@ -6844,8 +6922,8 @@ function getQuizAccessStatus(quiz, options = {}) {
                             <select id="new-student-class" required aria-label="Lớp của học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
                                 ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
                             </select>
-                            <button type="submit" ${ownedClasses.length === 0 || !USE_SERVER_ACCOUNT_PROVISIONING ? 'disabled aria-disabled="true" title="Backend Firebase chưa được triển khai"' : ''} class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>${ownedClasses.length === 0 ? 'Cần tạo lớp trước' : USE_SERVER_ACCOUNT_PROVISIONING ? 'Tạo tài khoản' : 'Chưa thể tạo tài khoản'}</span></button>
-                            <p id="student-provisioning-status" class="sm:col-span-3 text-[11px] ${USE_SERVER_ACCOUNT_PROVISIONING && ownedClasses.length > 0 ? 'text-slate-500' : 'text-amber-700'}" role="status" aria-live="polite">${ownedClasses.length === 0 ? 'Bạn cần tạo ít nhất một lớp trước khi cấp tài khoản học sinh.' : USE_SERVER_ACCOUNT_PROVISIONING ? 'Chỉ cần nhập tên đăng nhập. Hệ thống sẽ tự tạo mật khẩu tạm an toàn.' : 'Chưa thể tạo tài khoản: backend Firebase Cloud Functions chưa được triển khai. Nút đang khóa để tránh báo tạo thành công giả hoặc làm mất dữ liệu.'}</p>
+                            <button type="submit" ${ownedClasses.length === 0 || !USE_SPARK_CLIENT_ACCOUNT_PROVISIONING ? 'disabled aria-disabled="true" title="Tạo lớp trước khi cấp tài khoản"' : ''} class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>${ownedClasses.length === 0 ? 'Cần tạo lớp trước' : 'Tạo tài khoản'}</span></button>
+                            <p id="student-provisioning-status" class="sm:col-span-3 text-[11px] ${ownedClasses.length > 0 ? 'text-slate-500' : 'text-amber-700'}" role="status" aria-live="polite">${ownedClasses.length === 0 ? 'Bạn cần tạo ít nhất một lớp trước khi cấp tài khoản học sinh.' : 'Chỉ cần nhập tên đăng nhập. Hệ thống tự tạo mật khẩu tạm và lưu tài khoản trên Firebase Spark miễn phí.'}</p>
                         </form>
 
                         <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
