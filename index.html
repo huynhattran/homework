@@ -2406,6 +2406,57 @@ html.dark .class-workspace-viewport .border-amber-200 {
     border-color: #6A512C !important;
 }
 
+
+/* Complete dark palette for translucent utility classes used across all roles. */
+html.dark [class*="bg-white/"],
+html.dark [class*="bg-slate-50/"] {
+    background-color: var(--surface, #1A2123) !important;
+}
+html.dark [class*="bg-slate-100/"],
+html.dark [class*="bg-slate-200/"] {
+    background-color: var(--surface-muted, #202A2C) !important;
+}
+html.dark [class*="bg-indigo-50"],
+html.dark [class*="bg-purple-50"],
+html.dark [class*="bg-violet-50"] {
+    background-color: #292541 !important;
+}
+html.dark [class*="bg-blue-50"],
+html.dark [class*="bg-sky-50"],
+html.dark [class*="bg-teal-50"],
+html.dark [class*="bg-cyan-50"] {
+    background-color: #17343A !important;
+}
+html.dark [class*="bg-emerald-50"],
+html.dark [class*="bg-green-50"] {
+    background-color: #17351F !important;
+}
+html.dark [class*="bg-amber-50"],
+html.dark [class*="bg-yellow-50"],
+html.dark [class*="bg-orange-50"] {
+    background-color: #3A3020 !important;
+}
+html.dark [class*="bg-rose-50"],
+html.dark [class*="bg-red-50"],
+html.dark [class*="bg-pink-50"] {
+    background-color: #3A2222 !important;
+}
+html.dark [class*="text-indigo-"],
+html.dark [class*="text-purple-"],
+html.dark [class*="text-violet-"] { color: #C4B5FD !important; }
+html.dark [class*="text-blue-"],
+html.dark [class*="text-sky-"],
+html.dark [class*="text-teal-"],
+html.dark [class*="text-cyan-"] { color: #7FCBD1 !important; }
+html.dark [class*="text-emerald-"],
+html.dark [class*="text-green-"] { color: #6CCB82 !important; }
+html.dark [class*="text-amber-"],
+html.dark [class*="text-yellow-"],
+html.dark [class*="text-orange-"] { color: #E5B45B !important; }
+html.dark [class*="text-rose-"],
+html.dark [class*="text-red-"],
+html.dark [class*="text-pink-"] { color: #F2857A !important; }
+
 </style>
     <script>(function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}})();</script>
 </head>
