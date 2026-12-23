@@ -2468,6 +2468,164 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
 
 </style>
     <script>(function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}})();</script>
+
+    <!-- EduQuiz Pro UI/UX refresh: design tokens and responsive presentation only. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style id="eduquiz-ux-refresh">
+      :root {
+        color-scheme: light;
+        --page: #F5F7FB;
+        --surface: #FFFFFF;
+        --surface-muted: #EEF2F7;
+        --text: #172033;
+        --text-muted: #596579;
+        --border: #DCE3ED;
+        --primary: #2457A6;
+        --primary-hover: #1D4788;
+        --primary-soft: #EAF0FA;
+        --focus: #2457A6;
+        --radius-card: 16px;
+        --radius-control: 10px;
+        --shadow-card: 0 2px 10px rgba(23, 32, 51, .045);
+      }
+      html.dark {
+        color-scheme: dark;
+        --page: #111827;
+        --surface: #1F2937;
+        --surface-muted: #273449;
+        --text: #F3F4F6;
+        --text-muted: #B6C2D2;
+        --border: #3B475A;
+        --primary: #8FB7FF;
+        --primary-hover: #B2CCFF;
+        --primary-soft: #263B5B;
+        --focus: #8FB7FF;
+        --shadow-card: 0 2px 12px rgba(0, 0, 0, .18);
+      }
+      html, body { background: var(--page) !important; color: var(--text); }
+      body, button, input, select, textarea {
+        font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+      }
+      h1, h2, h3, h4, .font-display {
+        font-family: 'Be Vietnam Pro', system-ui, sans-serif !important;
+        letter-spacing: -.018em;
+      }
+      #app-header {
+        min-height: 64px;
+        background: color-mix(in srgb, var(--surface) 96%, transparent) !important;
+        border-color: var(--border) !important;
+        box-shadow: 0 1px 3px rgba(23, 32, 51, .035) !important;
+      }
+      #app-container { padding-top: clamp(1rem, 2.2vw, 2rem); padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+      #app-container h1 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); line-height: 1.25; font-weight: 800; }
+      #app-container h2 { line-height: 1.35; font-weight: 700; }
+      #app-container p { line-height: 1.6; }
+      .eq-card, #app-container article.eq-card {
+        background: var(--surface) !important;
+        border: 1px solid var(--border) !important;
+        border-radius: var(--radius-card) !important;
+        box-shadow: var(--shadow-card) !important;
+      }
+      #app-container .bg-white.border, #app-container section.bg-white {
+        background: var(--surface) !important;
+        border-color: var(--border) !important;
+        border-radius: var(--radius-card) !important;
+      }
+      #app-container .shadow-xs, #app-container .shadow-sm, #app-container .shadow-md,
+      #app-container .shadow-lg, #app-container .shadow-xl, #app-container .shadow-2xl {
+        box-shadow: var(--shadow-card) !important;
+      }
+      #app-container .bg-brand-50, #app-container .bg-brand-100,
+      #app-container .bg-blue-50, #app-container .bg-blue-100 {
+        background-color: var(--primary-soft) !important;
+      }
+      #app-container .text-brand-600, #app-container .text-brand-700,
+      #app-container .text-blue-600, #app-container .text-blue-700 {
+        color: var(--primary) !important;
+      }
+      #app-container .bg-brand-500, #app-container .bg-brand-600,
+      #app-container .bg-blue-600 {
+        background-color: var(--primary) !important;
+      }
+      #app-container [class~="hover:bg-brand-700"]:hover, #app-container [class~="hover:bg-blue-700"]:hover {
+        background-color: var(--primary-hover) !important;
+      }
+      #app-container .border-brand-100, #app-container .border-brand-200,
+      #app-container .border-blue-100, #app-container .border-blue-200 {
+        border-color: var(--border) !important;
+      }
+      button, [role="button"], input, select, textarea {
+        border-radius: var(--radius-control);
+      }
+      button, [role="button"] {
+        min-height: 40px;
+        font-weight: 600;
+        transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+      }
+      button:active:not(:disabled), [role="button"]:active { transform: translateY(1px); }
+      button:disabled, [role="button"][aria-disabled="true"] { cursor: not-allowed; opacity: .58; }
+      input, select, textarea {
+        min-height: 42px;
+        border: 1px solid var(--border) !important;
+        background: var(--surface) !important;
+        color: var(--text) !important;
+        border-radius: var(--radius-control) !important;
+      }
+      input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: .82; }
+      button:focus-visible, a:focus-visible, [role="button"]:focus-visible,
+      select:focus-visible, input:focus-visible, textarea:focus-visible {
+        outline: 2px solid var(--focus) !important;
+        outline-offset: 3px;
+      }
+      #modal-container { padding: 1rem; }
+      #modal-content {
+        max-height: min(88dvh, 860px);
+        overflow-y: auto;
+        background: var(--surface) !important;
+        color: var(--text) !important;
+        border: 1px solid var(--border);
+        border-radius: 18px !important;
+      }
+      #toast-container { top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); }
+      #app-container .overflow-x-auto { max-width: 100%; overscroll-behavior-x: contain; }
+      #app-container table { border-collapse: separate; border-spacing: 0; }
+      #app-container th { font-weight: 600; letter-spacing: .015em; }
+      .quiz-bar { border-radius: 14px !important; }
+      .quiz-card { border-radius: 14px !important; }
+      .writing-split { gap: 1rem; }
+      .writing-pane-scroll { scrollbar-gutter: stable; }
+      @media (max-width: 767px) {
+        #app-container { padding-left: 1rem; padding-right: 1rem; }
+        #app-header > div { min-height: 60px; height: auto; padding-top: .45rem; padding-bottom: .45rem; }
+        #app-header .text-lg { font-size: 1rem; }
+        #modal-container { padding: 0; align-items: flex-end; }
+        #modal-content {
+          width: 100%;
+          max-width: none;
+          max-height: min(92dvh, 900px);
+          border-radius: 18px 18px 0 0 !important;
+          padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+        }
+        #app-container .overflow-x-auto { margin-inline: -.25rem; }
+        #app-container th, #app-container td { white-space: normal; }
+        .writing-split { grid-template-columns: minmax(0, 1fr) !important; }
+        .writing-pane-scroll { max-height: none !important; min-height: 220px; }
+        .quiz-bar { top: calc(var(--hdr-h, 0px) + .35rem); }
+      }
+      @media (min-width: 768px) and (max-width: 1023px) {
+        #app-container { padding-left: 1.25rem; padding-right: 1.25rem; }
+        #modal-content { max-width: min(92vw, 680px); }
+      }
+      @media (min-width: 1440px) {
+        #app-container { max-width: 1320px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+      }
+    </style>
+
 </head>
 <body class="h-full flex flex-col font-sans text-slate-800 bg-slate-50 antialiased selection:bg-brand-500 selection:text-white">
 
