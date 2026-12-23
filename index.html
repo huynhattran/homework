@@ -4198,7 +4198,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 }
                 console.warn('Firebase student login failed:', err);
                 state.authErrorMsg = err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password'
-                    ? 'Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản chưa được Admin cấp trên Firebase.'
+                    ? 'Tên tài khoản không tồn tại hoặc chưa được giáo viên tạo.'
                     : (err.message || 'Không thể đăng nhập.');
                 renderCurrentView();
             }
@@ -5025,8 +5025,8 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 });
                 saveUsers();
                 renderCurrentView();
-                window.alert('Đã tạo tài khoản học sinh thành công.\\n\\nTên đăng nhập: ' + (created.username || username) +
-                    '\\n\\nHọc sinh chỉ cần nhập tên tài khoản để đăng nhập.');
+                window.alert('Đã tạo tài khoản học sinh thành công.\n\nTên đăng nhập: ' + (created.username || username) +
+                    '\n\nHọc sinh chỉ cần nhập tên tài khoản để đăng nhập.');
             } catch (err) {
                 console.error('Create student account failed:', err);
                 showToast(err.message || 'Không thể tạo tài khoản học sinh.', 'error');
