@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getAppCheck } from "firebase-admin/app-check";
@@ -14,7 +14,6 @@ const ALLOWED_ORIGINS = [
   "http://localhost:5000",
   "http://127.0.0.1:5000"
 ];
-const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
 const INTERNAL_EMAIL_DOMAIN = "@accounts.eduquiz.local";
 
 setGlobalOptions({ region: REGION, maxInstances: 10 });
@@ -138,21 +137,39 @@ function normalizeUsername(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
+function usernameToEmailAlias(value) {
+  return normalizeUsername(value).normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .replace(/[^a-z0-9._-]+/g, ".")
+    .replace(/\\.{2,}/g, ".")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .slice(0, 50);
+}
+
+function isValidUsername(value) {
+  return value.length > 0 && value.length <= 50 && !/[\\/\\u0000-\\u001F\\u007F]/.test(value)
+    && usernameToEmailAlias(value).length > 0;
+}
+
 export function validateManagedUser(input) {
   const username = normalizeUsername(input.username);
-  const name = String(input.name ?? input.fullName ?? "").trim();
-  const password = String(input.password ?? "");
+  const name = String(input.name ?? input.fullName ?? username).trim();
   const role = String(input.role ?? "");
   const classId = input.classId ? String(input.classId).trim() : null;
+  const suppliedPassword = String(input.password ?? "");
+  const password = role === "student" && !suppliedPassword
+    ? randomBytes(18).toString("base64url")
+    : suppliedPassword;
 
-  if (!USERNAME_PATTERN.test(username)) return { error: "Invalid username" };
+  if (!isValidUsername(username)) return { error: "Invalid username" };
   if (!name || name.length > 80) return { error: "Invalid name" };
   if (password.length < 8 || password.length > 128) return { error: "Password must be 8–128 characters" };
   if (!["teacher", "student"].includes(role)) return { error: "Invalid role" };
   if (role === "student" && !classId) return { error: "Student must have a classId" };
   if (role === "teacher" && classId) return { error: "Teacher account cannot be assigned to a student class" };
 
-  return { username, name, password, role, classId };
+  return { username, name, password, role, classId, generatedPassword: role === "student" && !suppliedPassword };
 }
 
 export const usernameToEmail = onRequest(async (req, res) => {
@@ -161,10 +178,10 @@ export const usernameToEmail = onRequest(async (req, res) => {
   const input = parseJson(req, res);
   if (!input) return;
   const username = normalizeUsername(input.username);
-  if (!USERNAME_PATTERN.test(username)) return send(res, 400, { error: "Invalid username" });
+  if (!isValidUsername(username)) return send(res, 400, { error: "Invalid username" });
 
   // This is a deterministic mapping only; it does not reveal whether an account exists.
-  return send(res, 200, { email: username + INTERNAL_EMAIL_DOMAIN });
+  const alias = usernameToEmailAlias(username);\n  return send(res, 200, { email: alias + INTERNAL_EMAIL_DOMAIN });
 });
 
 export const createManagedUser = onRequest(async (req, res) => {
@@ -179,7 +196,7 @@ export const createManagedUser = onRequest(async (req, res) => {
   const validated = validateManagedUser(input);
   if (validated.error) return send(res, 400, { error: validated.error });
 
-  const { username, name, password, role, classId } = validated;
+  const { username, name, password, role, classId, generatedPassword } = validated;
   if (actor.profile.role === "admin" && role !== "teacher") {
     return send(res, 403, { error: "Admins may create teacher accounts only" });
   }
@@ -221,7 +238,7 @@ export const createManagedUser = onRequest(async (req, res) => {
     reserved = true;
 
     const user = await auth.createUser({
-      email: username + INTERNAL_EMAIL_DOMAIN,
+      email: usernameToEmailAlias(username) + INTERNAL_EMAIL_DOMAIN,
       password,
       displayName: name,
       disabled: false
@@ -266,7 +283,7 @@ export const createManagedUser = onRequest(async (req, res) => {
 
     return send(res, 201, {
       ok: true,
-      user: { uid, username, name, role, classId, teacherUid, mustChangePassword: true }
+      user: { uid, username, name, role, classId, teacherUid, mustChangePassword: true, ...(generatedPassword ? { temporaryPassword: password } : {}) }
     });
   } catch (error) {
     if (uid) {
