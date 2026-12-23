@@ -108,7 +108,8 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.keys().hasAll(["uid","username","name","role","status","classId","teacherUid","createdBy","authProvider","mustChangePassword"])
         && request.resource.data.uid == uid
         && request.resource.data.username is string
-        && request.resource.data.username.matches("^[a-z0-9._-]{3,30}$")
+        && request.resource.data.username.size() > 0
+        && request.resource.data.username.size() <= 80
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -128,7 +129,8 @@ function writingQuizForStudent(quizId) {
 
     match /usernames/{username} {
       allow create: if isTeacher()
-        && username.matches("^[a-z0-9._-]{3,30}$")
+        && username.size() > 0
+        && username.size() <= 80
         && request.resource.data.keys().hasOnly(["uid","username","classId","teacherUid","createdBy","status","createdAt"])
         && request.resource.data.keys().hasAll(["uid","username","classId","teacherUid","createdBy","status"])
         && request.resource.data.username == username
