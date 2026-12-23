@@ -235,6 +235,20 @@ async function main() {
   assert.equal(managedProfile.data().mustChangePassword, true);
   assert.equal(managedProfile.data().teacherUid, teacher.uid);
 
+  // Student provisioning accepts a natural-language username and generates its own temporary password.
+  const generatedManaged = await requestApi("createManagedUser", teacher.token, {
+    method: "POST",
+    body: { username: "Học sinh mới 01", role: "student", classId: "class-it" }
+  });
+  assert.equal(generatedManaged.status, 201, JSON.stringify(generatedManaged.data));
+  assert.match(generatedManaged.data.user.temporaryPassword, /^[A-Za-z0-9_-]{24}$/);
+  const generatedAuth = createClientAuth("eduquiz-it-generated-student");
+  await signInWithEmailAndPassword(
+    generatedAuth,
+    "hoc.sinh.moi.01@accounts.eduquiz.local",
+    generatedManaged.data.user.temporaryPassword
+  );
+
   const badManaged = await requestApi("createManagedUser", teacher.token, {
     method: "POST",
     body: { username: "managed-bad-it", name: "Bad Student", password: PASSWORD, role: "student", classId: "other-class-it" }
