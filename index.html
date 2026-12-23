@@ -3991,6 +3991,44 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             return result.user;
         }
 
+        async function removeManagedStudent(studentUid) {
+            if (state.role !== 'teacher' || !firebaseAuth.currentUser || firebaseAuth.currentUser.uid !== state.currentUser?.uid) {
+                showToast('Chỉ giáo viên đang đăng nhập mới được xóa học sinh.', 'error');
+                return;
+            }
+            const student = state.users.find(u => u.uid === studentUid);
+            const classInfo = state.categories.find(c => c.id === student?.classId);
+            if (!student || !classInfo || classInfo.ownerUid !== firebaseAuth.currentUser.uid ||
+                student.teacherUid !== firebaseAuth.currentUser.uid || student.createdBy !== firebaseAuth.currentUser.uid) {
+                showToast('Không tìm thấy học sinh thuộc quyền quản lý của bạn.', 'error');
+                return;
+            }
+            const label = student.username || student.name || 'học sinh này';
+            if (!window.confirm('Bạn có chắc muốn xóa học sinh "' + label + '" khỏi lớp "' + classInfo.name + '"? Tài khoản sẽ bị vô hiệu hóa và không thể đăng nhập; lịch sử bài làm vẫn được giữ lại.')) return;
+            try {
+                const profileRef = firestoreDb.collection('users').doc(studentUid);
+                const usernameRef = firestoreDb.collection('usernames').doc(String(student.username || ''));
+                const [profileSnap, usernameSnap] = await Promise.all([profileRef.get(), usernameRef.get()]);
+                if (!profileSnap.exists || profileSnap.data()?.teacherUid !== firebaseAuth.currentUser.uid ||
+                    profileSnap.data()?.role !== 'student' || profileSnap.data()?.status !== 'active' ||
+                    !usernameSnap.exists || usernameSnap.data()?.uid !== studentUid ||
+                    usernameSnap.data()?.teacherUid !== firebaseAuth.currentUser.uid) {
+                    throw new Error('Hồ sơ học sinh không còn hợp lệ hoặc đã được thay đổi.');
+                }
+                const batch = firestoreDb.batch();
+                batch.update(profileRef, { status: 'inactive' });
+                batch.update(usernameRef, { status: 'inactive' });
+                await batch.commit();
+                state.users = state.users.filter(u => u.uid !== studentUid);
+                saveUsers();
+                showToast('Đã xóa học sinh khỏi lớp và vô hiệu hóa tài khoản.', 'success');
+                renderCurrentView();
+            } catch (error) {
+                console.error('Remove managed student failed:', error);
+                showToast(error.message || 'Không thể xóa học sinh. Hãy kiểm tra Firestore Rules đã được cập nhật và xuất bản.', 'error');
+            }
+        }
+
         async function createManagedStudentViaSpark({ username, classId }) {
             const teacher = firebaseAuth.currentUser;
             if (!teacher || state.role !== 'teacher' || state.currentUser?.uid !== teacher.uid) {
@@ -7017,7 +7055,7 @@ function getQuizAccessStatus(quiz, options = {}) {
             const visibleQuizzes = activeQuizType === 'writing' ? writingQuizzes : mcqQuizzes;
             const materials = state.classMaterials.filter(m => m.classId === cat.id);
             const activeTab = ['students', 'assignments'].includes(state.teacherClassTab) ? state.teacherClassTab : 'quizzes';
-            const classStudents = state.users.filter(u => u.classId === cat.id).sort((a,b) => String(a.username || '').localeCompare(String(b.username || ''), 'vi', {numeric:true, sensitivity:'base'}));
+            const classStudents = state.users.filter(u => u.classId === cat.id && u.status !== 'inactive' && u.status !== 'deleted').sort((a,b) => String(a.username || '').localeCompare(String(b.username || ''), 'vi', {numeric:true, sensitivity:'base'}));
 
             const rowsHtml = visibleQuizzes.length === 0 
                 ? `<tr><td colspan="6" class="py-12 text-center text-slate-400 text-sm">Chưa có bài kiểm tra nào trong ${escapeHtml(cat.name)}. Bấm "Thêm bài kiểm tra" để tạo hoặc bóc tách đề từ Word/PDF/HTML.</td></tr>`
@@ -7189,9 +7227,10 @@ function getQuizAccessStatus(quiz, options = {}) {
                     ${activeSectionHtml}
                 </div>`;
             const studentSidebarRows = classStudents.length ? classStudents.map(u => `
-                <div class="flex items-center gap-2.5 rounded-xl border border-slate-100 px-3 py-2.5">
+                <div class="flex items-center gap-2 rounded-xl border border-slate-100 px-2.5 py-2.5">
                     <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold">${escapeHtml((u.username || 'H').charAt(0).toUpperCase())}</span>
-                    <div class="min-w-0"><p class="truncate text-xs font-bold text-slate-800">${escapeHtml(u.name || u.username || 'Học sinh')}</p><p class="truncate text-[11px] text-slate-500">${escapeHtml(u.username || '')}</p></div>
+                    <div class="min-w-0 flex-1"><p class="truncate text-xs font-bold text-slate-800">${escapeHtml(u.name || u.username || 'Học sinh')}</p><p class="truncate text-[11px] text-slate-500">${escapeHtml(u.username || '')}</p></div>
+                    <button type="button" onclick="removeManagedStudent('${escapeHtml(u.uid)}')" class="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Xóa học sinh" aria-label="Xóa học sinh"><i class="fa-solid fa-trash-can text-xs"></i></button>
                 </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
 
             container.innerHTML = `
