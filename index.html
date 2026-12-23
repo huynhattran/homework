@@ -2364,6 +2364,9 @@ html.eq-dark .swr-suggest-box {
 }
 
     
+/* Put class navigation directly in the global header while a class workspace is open. */
+body:has(.class-workspace-viewport) #class-workspace-back { display: inline-flex !important; }
+body:has(.class-workspace-viewport) #class-workspace-title { display: block !important; }
 /* Teacher class workspace: lock page scroll and hide visible scrollbars while retaining inner scrolling. */
 html:has(.class-workspace-viewport), body:has(.class-workspace-viewport) { height: 100%; overflow: hidden !important; }
 body:has(.class-workspace-viewport) * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
@@ -2636,6 +2639,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
     <header id="app-header" class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm hidden">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
             <!-- Brand Logo -->
+            <button id="class-workspace-back" type="button" onclick="goBackOrNavigate('teacher_categories')" class="hidden w-8 h-8 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 items-center justify-center transition" title="Danh sách lớp" aria-label="Quay lại danh sách lớp"><i class="fa-solid fa-arrow-left"></i></button>
             <div class="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer shrink-0" onclick="handleBrandLogoClick()">
                 <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white shadow-sm">
                     <i class="fa-solid fa-graduation-cap text-base sm:text-lg"></i>
@@ -2648,6 +2652,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
 
             <!-- Header Right Action Controls -->
             <div class="flex items-center gap-2 sm:gap-3"><span class="theme-control-wrap"><button type="button" class="theme-control" aria-label="Chế độ giao diện" aria-haspopup="true" aria-expanded="false" onclick="toggleEduQuizThemeMenu(this)"><span class="theme-control-label">Theo hệ thống</span><svg class="theme-control-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="theme-menu" role="menu"><button type="button" class="theme-option" role="menuitemradio" data-theme-value="system" aria-checked="true" onclick="setEduQuizTheme('system')">Theo hệ thống <span class="theme-option-check">✓</span></button><button type="button" class="theme-option" role="menuitemradio" data-theme-value="light" aria-checked="false" onclick="setEduQuizTheme('light')">Sáng <span class="theme-option-check">✓</span></button><button type="button" class="theme-option" role="menuitemradio" data-theme-value="dark" aria-checked="false" onclick="setEduQuizTheme('dark')">Tối <span class="theme-option-check">✓</span></button></div></span><div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"></div></div>
+            <div id="class-workspace-title" class="hidden max-w-[32vw] truncate text-sm sm:text-base font-extrabold text-slate-800 text-right" aria-live="polite"></div>
         </div>
     </header>
 
@@ -7572,12 +7577,11 @@ function getQuizAccessStatus(quiz, options = {}) {
                     <button type="button" onclick="removeManagedStudent('${escapeHtml(u.uid)}', '${escapeHtml(cat.id)}')" class="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Xóa học sinh" aria-label="Xóa học sinh"><i class="fa-solid fa-trash-can text-xs"></i></button>
                 </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
 
+            const workspaceTitle = document.getElementById('class-workspace-title');
+            if (workspaceTitle) workspaceTitle.textContent = cat.name || '';
+
             container.innerHTML = `
-                <div class="class-workspace-viewport fixed inset-x-0 top-14 bottom-3 z-10 overflow-hidden flex flex-col gap-2 px-3 sm:px-4 pb-0">
-                    <div class="flex items-center gap-2 shrink-0 min-h-0" aria-label="Thông tin lớp">
-                        <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="w-8 h-8 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 inline-flex items-center justify-center transition" title="Danh sách lớp" aria-label="Quay lại danh sách lớp"><i class="fa-solid fa-arrow-left"></i></button>
-                        <h2 class="truncate text-base sm:text-lg font-extrabold text-slate-800">${escapeHtml(cat.name)}</h2>
-                    </div>
+                <div class="class-workspace-viewport fixed inset-x-0 top-16 bottom-3 z-10 overflow-hidden flex flex-col gap-2 px-3 sm:px-4 pb-0">
                     <div class="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0">
                         <aside class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col min-h-0 overflow-hidden">
                             <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
