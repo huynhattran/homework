@@ -7552,15 +7552,29 @@ function getQuizAccessStatus(quiz, options = {}) {
                         <span class="shrink-0 inline-flex items-center gap-2 text-xs font-bold text-slate-500 group-hover:text-amber-700">${materials.length} mục <i class="fa-solid fa-chevron-right"></i></span>
                     </button>
                 </div>`;
-            const mainWorkspace = workspace === 'overview'
-                ? workspaceCards
-                : `<div class="space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <button type="button" onclick="returnTeacherClassOverview()" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-700"><i class="fa-solid fa-arrow-left"></i>Quay lại không gian lớp</button>
-                        <span class="rounded-lg px-3 py-1.5 text-xs font-bold ${workspace === 'writing' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'}">${workspace === 'writing' ? 'IELTS Writing' : workspace === 'assignments' ? 'Bài tập và tài liệu lớp' : 'Trắc nghiệm'}</span>
+            const mainWorkspace = `<div class="space-y-4">
+                <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div><p class="text-[11px] font-bold uppercase tracking-[.14em] text-blue-600">TỔNG QUAN LỚP HỌC</p><h3 class="mt-1 text-base sm:text-lg font-extrabold text-slate-800">Hoạt động và quản lý lớp</h3><p class="mt-1 text-xs text-slate-500">Truy cập trực tiếp các công cụ giảng dạy, không cần chọn không gian.</p></div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="openTeacherEditorView(null)" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition"><i class="fa-solid fa-plus"></i>Tạo bài kiểm tra</button>
+                            <button type="button" onclick="openTeacherStudentManagerForClass('${cat.id}')" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"><i class="fa-solid fa-user-gear"></i>Quản lý học sinh</button>
+                        </div>
                     </div>
-                    ${activeSectionHtml}
-                </div>`;
+                    <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><p class="text-[11px] text-slate-500">Học sinh</p><p class="mt-1 text-xl font-extrabold text-slate-800">${classStudents.length}</p></div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><p class="text-[11px] text-slate-500">Bài kiểm tra</p><p class="mt-1 text-xl font-extrabold text-slate-800">${classQuizzes.length}</p></div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><p class="text-[11px] text-slate-500">IELTS Writing</p><p class="mt-1 text-xl font-extrabold text-indigo-700">${writingQuizzes.length}</p></div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-100 p-3"><p class="text-[11px] text-slate-500">Trắc nghiệm</p><p class="mt-1 text-xl font-extrabold text-blue-700">${mcqQuizzes.length}</p></div>
+                    </div>
+                </section>
+                <nav class="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5" aria-label="Điều hướng quản lý lớp">
+                    <button type="button" onclick="switchTeacherClassTab('quizzes')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'quizzes' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-clipboard-list mr-1.5"></i>Bài kiểm tra</button>
+                    <button type="button" onclick="switchTeacherClassTab('students')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'students' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-users mr-1.5"></i>Học sinh</button>
+                    <button type="button" onclick="switchTeacherClassTab('assignments')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'assignments' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-book-open mr-1.5"></i>Bài tập & tài liệu</button>
+                </nav>
+                ${activeSectionHtml}
+            </div>`;
             const studentSidebarRows = classStudents.length ? classStudents.map(u => `
                 <div class="flex items-center gap-2 rounded-xl border border-slate-100 px-2.5 py-2.5">
                     <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold">${escapeHtml((u.username || 'H').charAt(0).toUpperCase())}</span>
