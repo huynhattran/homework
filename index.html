@@ -2486,7 +2486,11 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
 
     <!-- SINGLE DYNAMIC CONTAINER - EVERYTHING RENDERS HERE -->
     <main id="app-container" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
-        <!-- Rendered View Injected by JavaScript -->
+        <section id="app-startup-fallback" role="status" aria-live="polite" style="max-width:680px;margin:12vh auto;padding:32px;border:1px solid #334155;border-radius:18px;background:#1c2526;color:#f1f5f9;text-align:center;font-family:system-ui,sans-serif">
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 12px">EduQuiz Pro</h1>
+            <p style="margin:0;color:#cbd5e1">Đang khởi động ứng dụng…</p>
+            <p style="margin:12px 0 0;color:#94a3b8;font-size:13px">Nếu màn hình này không tự chuyển, vui lòng tải lại sau ít phút.</p>
+        </section>
     </main>
 
     <!-- GLOBAL MODAL CONTAINER -->
@@ -2502,10 +2506,8 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <!-- Firebase Authentication + Firestore (Admin sign-in phase) -->
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
+    <!-- Firebase compat is bundled locally during Pages build; app startup must not depend on a third-party CDN. -->
+    <script src="./vendor/firebase-compat.js"></script>
 
     <!-- MAIN APPLICATION JAVASCRIPT -->
     <script>
