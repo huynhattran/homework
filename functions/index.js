@@ -140,10 +140,10 @@ function normalizeUsername(value) {
 function usernameToEmailAlias(value) {
   const normalized = normalizeUsername(value);
   const alias = normalized.normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
     .replace(/[^a-z0-9._-]+/g, ".")
-    .replace(/\\.{2,}/g, ".")
+    .replace(/\.{2,}/g, ".")
     .replace(/^[._-]+|[._-]+$/g, "")
     .slice(0, 50);
   let hash = 2166136261;
@@ -155,7 +155,7 @@ function usernameToEmailAlias(value) {
 }
 
 function isValidUsername(value) {
-  return value.length > 0 && value.length <= 80 && !/[\\u0000-\\u001F\\u007F]/.test(value);
+  return value.length > 0 && value.length <= 80 && !/[\u0000-\u001F\u007F]/.test(value);
 }
 
 export function validateManagedUser(input) {
