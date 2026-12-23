@@ -139,16 +139,16 @@ function normalizeUsername(value) {
 
 function usernameToEmailAlias(value) {
   return normalizeUsername(value).normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
     .replace(/[^a-z0-9._-]+/g, ".")
-    .replace(/\\.{2,}/g, ".")
+    .replace(/\.{2,}/g, ".")
     .replace(/^[._-]+|[._-]+$/g, "")
     .slice(0, 50);
 }
 
 function isValidUsername(value) {
-  return value.length > 0 && value.length <= 50 && !/[\\/\\u0000-\\u001F\\u007F]/.test(value)
+  return value.length > 0 && value.length <= 50 && !/[\/\u0000-\u001F\u007F]/.test(value)
     && usernameToEmailAlias(value).length > 0;
 }
 
@@ -181,7 +181,8 @@ export const usernameToEmail = onRequest(async (req, res) => {
   if (!isValidUsername(username)) return send(res, 400, { error: "Invalid username" });
 
   // This is a deterministic mapping only; it does not reveal whether an account exists.
-  const alias = usernameToEmailAlias(username);\n  return send(res, 200, { email: alias + INTERNAL_EMAIL_DOMAIN });
+  const alias = usernameToEmailAlias(username);
+  return send(res, 200, { email: alias + INTERNAL_EMAIL_DOMAIN });
 });
 
 export const createManagedUser = onRequest(async (req, res) => {
