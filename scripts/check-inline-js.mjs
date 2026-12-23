@@ -93,8 +93,11 @@ if (/allow\s+(?:read|write|create|update|delete|get|list)[^;]*:\s*if\s+true\s*;/
 }
 process.stdout.write("Spark Firestore Rules selection and deny-by-default checks: OK\n");
 
-if (/firestoreDb\.collection\(\s*['"]usernames['"]\s*\)/.test(source)) {
-  throw new Error("Browser access to username lookup collection is forbidden.");
+if (/firestoreDb\.collection\(\s*['"]usernames['"]\s*\)\s*\.(?:get|where)/.test(source)) {
+  throw new Error("Browser username lookup reads are forbidden; reservations must be create-only.");
+}
+if (!/batch\.set\(firestoreDb\.collection\(['"]usernames['"]\)/.test(source)) {
+  throw new Error("Student provisioning must atomically reserve usernames in Firestore.");
 }
 if (!/practiceOnly:\s*true/.test(source)) {
   throw new Error("Client-scored submissions must be explicitly marked practice-only.");
