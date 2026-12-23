@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = await readFile(resolve(root, "index.html"), "utf8");
 const diagnostic = await readFile(resolve(root, "firebase-check.html"), "utf8");
+const firebaseCompat = await readFile(resolve(root, "functions/firebase-compat-entry.js"), "utf8");
 
 test("public frontend does not ship built-in demo credentials", () => {
   assert.doesNotMatch(html, /password\s*:\s*['"]123456['"]/i);
@@ -58,18 +59,25 @@ test("new managed accounts have a Firebase password-change flow", () => {
   assert.match(html, /updatePassword/);
 });
 
-test("browser code cannot provision Firebase users or write protected collections directly", () => {
-  assert.doesNotMatch(html, /createUserWithEmailAndPassword/);
-  assert.doesNotMatch(html, /\.password\s*===\s*password/);
-  assert.doesNotMatch(html, /teacherAccounts\.find/);
-  assert.doesNotMatch(html, /firestoreDb\.collection\(['"]usernames['"]\)/);
+test("Spark student provisioning uses secondary Auth and class-scoped atomic Firestore writes", () => {
+  assert.match(html, /function getSparkProvisioningAuth/);
+  assert.match(html, /function createManagedStudentViaSpark/);
+  assert.match(html, /createUserWithEmailAndPassword/);
+  assert.match(html, /firebase\\.initializeApp\\(firebaseConfig, appName\\)/);
+  assert.match(html, /batch\\.set\\(firestoreDb\\.collection\\('users'\\)/);
+  assert.match(html, /batch\\.set\\(firestoreDb\\.collection\\('usernames'\\)/);
+  assert.match(html, /role: 'student'/);
+  assert.match(html, /teacherUid: teacher\\.uid/);
+  assert.match(html, /await batch\\.commit\\(\\)/);
+  assert.doesNotMatch(html, /\\.password\\s*===\\s*password/);
+  assert.doesNotMatch(html, /teacherAccounts\\.find/);
   assert.match(html, /practiceOnly: true/);
   assert.match(html, /async function getTeacherMaterialsFromFirestore/);
   assert.match(html, /async function getStudentMaterialsFromFirestore/);
   assert.match(html, /async function createTeacherClassInFirestore/);
   assert.match(html, /async function updateTeacherClassInFirestore/);
-  assert.match(html, /ownerUid: authUser\.uid/);
-  assert.match(html, /createdBy: authUser\.uid/);
+  assert.match(html, /ownerUid: authUser\\.uid/);
+  assert.match(html, /createdBy: authUser\\.uid/);
 });
 
 test("Spark student management view does not offer class moves without trusted backend", () => {
@@ -108,8 +116,8 @@ test("Spark class writes derive ownership from Firebase Auth and cannot alter ow
 
 
 
-test("server-backed frontend transports support Firebase App Check tokens", () => {
-  assert.match(html, /firebase-app-check-compat/);
+test("Firebase compatibility bundle includes App Check support for server-backed transports", () => {
+  assert.match(firebaseCompat, /firebase\\/compat\\/app-check/);
   assert.match(html, /ReCaptchaEnterpriseProvider/);
   assert.match(html, /getFirebaseAppCheckToken/);
   assert.match(html, /X-Firebase-AppCheck/);
@@ -121,7 +129,7 @@ test("browser Firestore access is limited to own profile reads and teacher-owned
   const collectionNames = [...html.matchAll(/\.collection\s*\(\s*['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1]);
   assert.ok(collectionNames.length > 0, "expected explicit Firestore paths");
-  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "class_materials", "items", "questions", "quizzes", "submissions", "users", "writing_grade_drafts"]);
+  assert.deepEqual([...new Set(collectionNames)].sort(), ["answer_keys", "categories", "class_materials", "items", "questions", "quizzes", "submissions", "usernames", "users", "writing_grade_drafts"]);
   assert.doesNotMatch(html, /\.collection\s*\(\s*['"]users['"]\s*\)(?!\s*\.(?:doc|where)\s*\()/);
   assert.match(html, /\.collection\(['"]categories['"]\)\s*\n\s*\.where\(['"]ownerUid['"],\s*['"]==['"],\s*authUser\.uid\)/);
 });
@@ -145,9 +153,11 @@ test("Spark teacher quiz publishing separates unpublished metadata from question
   assert.match(html, /Không sửa đề đã xuất bản/);
 });
 
-test("Spark materials are read-only and account provisioning is not offered in the browser UI", () => {
+test("Spark materials remain read-only while teachers can provision students without Cloud Functions", () => {
   assert.match(html, /tài liệu hiện chỉ đọc metadata đã có/);
-  assert.match(html, /chủ dự án cấp thủ công trong Firebase Console/i);
+  assert.match(html, /USE_SPARK_CLIENT_ACCOUNT_PROVISIONING\\s*=\\s*true/);
+  assert.match(html, /createManagedStudentViaSpark/);
+  assert.match(html, /Firebase Spark miễn phí/);
   assert.match(html, /Chỉ đọc/);
 });
 
