@@ -2359,6 +2359,53 @@ html.eq-dark .swr-suggest-box {
 html:has(.class-workspace-viewport), body:has(.class-workspace-viewport) { height: 100%; overflow: hidden !important; }
 body:has(.class-workspace-viewport) * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
 body:has(.class-workspace-viewport) *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+
+/* Dark theme completion: teacher class workspace and translucent Tailwind surfaces. */
+html.dark .class-workspace-viewport main.bg-slate-50\\/60,
+html.dark .class-workspace-viewport .bg-slate-50\\/60,
+html.dark .class-workspace-viewport .bg-slate-50\\/50,
+html.dark .class-workspace-viewport .hover\\:bg-slate-50\\/70:hover {
+    background-color: var(--surface-muted, #202A2C) !important;
+}
+html.dark .class-workspace-viewport aside,
+html.dark .class-workspace-viewport main {
+    color: var(--text, #E6ECEC);
+    border-color: var(--border, #2C3739) !important;
+}
+html.dark .class-workspace-viewport .bg-indigo-50 {
+    background-color: #292541 !important;
+}
+html.dark .class-workspace-viewport .text-indigo-700 {
+    color: #C4B5FD !important;
+}
+html.dark .class-workspace-viewport .border-indigo-200 {
+    border-color: #554B7A !important;
+}
+html.dark .class-workspace-viewport .hover\\:border-indigo-400:hover {
+    border-color: #8B7CC0 !important;
+}
+html.dark .class-workspace-viewport .bg-blue-50 {
+    background-color: #17343A !important;
+}
+html.dark .class-workspace-viewport .text-blue-700 {
+    color: #7FCBD1 !important;
+}
+html.dark .class-workspace-viewport .border-blue-200 {
+    border-color: #2C5054 !important;
+}
+html.dark .class-workspace-viewport .hover\\:border-blue-400:hover {
+    border-color: #5FB8BF !important;
+}
+html.dark .class-workspace-viewport .bg-amber-50 {
+    background-color: #3A3020 !important;
+}
+html.dark .class-workspace-viewport .text-amber-800 {
+    color: #E5A54B !important;
+}
+html.dark .class-workspace-viewport .border-amber-200 {
+    border-color: #6A512C !important;
+}
+
 </style>
     <script>(function(){try{var p=localStorage.getItem("eduquiz_theme")||"system";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=d?"#121718":"#F6F7F7";}catch(e){}})();</script>
 </head>
