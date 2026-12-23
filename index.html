@@ -3682,7 +3682,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         // Spark-only release: enable Firebase Auth + Firestore client flows.
         // Before publishing, deploy firestore.spark.rules and the indexes; keep account provisioning manual.
         const SPARK_ONLY_PUBLIC_MODE = false;
-        const USE_SERVER_ACCOUNT_PROVISIONING = false;
+        const USE_SERVER_ACCOUNT_PROVISIONING = true;
 
         // Server-backed quiz transport. Keep disabled until quiz migration and emulator checks pass.
         const USE_SERVER_QUIZ_FLOW = false;
@@ -4837,53 +4837,40 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         async function createManagedStudent(e) {
             if (e) e.preventDefault();
             if (!(state.role === 'teacher' && state.isTeacherAuthenticated && firebaseAuth.currentUser)) return;
-            const username = (document.getElementById('new-student-username')?.value || '').trim().toLowerCase();
-            const password = document.getElementById('new-student-password')?.value || '';
+            const username = (document.getElementById('new-student-username')?.value || '').trim();
             const classId = document.getElementById('new-student-class')?.value || '';
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
-            if (!/^[a-z0-9._-]{3,30}$/.test(username) || password.length < 8 || !ownedClass) {
-                showToast('Tên đăng nhập phải 3–30 ký tự (chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang), mật khẩu ít nhất 8 ký tự và phải chọn lớp do bạn tạo.', 'error'); return;
+            if (!username || username.length > 50 || /[\\/\\u0000-\\u001F\\u007F]/.test(username) || !ownedClass) {
+                showToast('Vui lòng nhập tên đăng nhập hợp lệ (tối đa 50 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
+            }
+            if (!USE_SERVER_ACCOUNT_PROVISIONING) {
+                showToast('Chức năng cấp tài khoản cần triển khai Cloud Functions createManagedUser trước khi sử dụng.', 'error');
+                return;
             }
             if (button) { button.disabled = true; button.textContent = 'Đang tạo…'; }
-            let secondaryUser = null;
             try {
-                let secondaryApp = firebase.apps.find(app => app.name === 'eduquiz-student-provisioning');
-                if (!secondaryApp) secondaryApp = firebase.initializeApp(firebaseConfig, 'eduquiz-student-provisioning');
-                const secondaryAuth = secondaryApp.auth();
-                const credential = await secondaryAuth.createUserWithEmailAndPassword(eduQuizInternalEmail(username), password);
-                secondaryUser = credential.user;
-                const uid = secondaryUser.uid;
-                const batch = firestoreDb.batch();
-                const usernameRef = firestoreDb.collection('usernames').doc(username);
-                const profileRef = firestoreDb.collection('users').doc(uid);
-                batch.set(usernameRef, {
-                    uid, username, classId, teacherUid: state.currentUser.uid,
-                    createdBy: state.currentUser.uid, status: 'active',
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                const result = await callQuizFunction('createManagedUser', {
+                    body: { username, name: username, role: 'student', classId }
                 });
-                batch.set(profileRef, {
-                    uid, username, name: username, fullName: username, role: 'student',
-                    status: 'active', classId, teacherUid: state.currentUser.uid,
-                    createdBy: state.currentUser.uid, authProvider: 'password',
-                    mustChangePassword: true,
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                await batch.commit();
-                const created = { uid, username, name: username, classId };
+                const created = result.user || {};
+                if (!created.uid || !created.temporaryPassword) {
+                    throw new Error('Backend chưa trả về thông tin cấp tài khoản an toàn. Vui lòng kiểm tra lại Cloud Functions.');
+                }
                 state.users.push({
-                    uid: created.uid, username: created.username, name: created.name || username,
-                    classId: created.classId || classId, createdBy: state.currentUser.uid
+                    uid: created.uid, username: created.username || username,
+                    name: created.name || username, classId: created.classId || classId,
+                    createdBy: state.currentUser.uid
                 });
                 saveUsers();
-                document.getElementById('new-student-password').value = '';
-                showToast('Đã tạo tài khoản học sinh trên Firebase và xếp vào lớp.', 'success');
+                const tempPassword = created.temporaryPassword;
                 renderCurrentView();
+                window.alert('Đã tạo tài khoản học sinh thành công.\\n\\nTên đăng nhập: ' + (created.username || username) +
+                    '\\nMật khẩu tạm: ' + tempPassword +
+                    '\\n\\nHãy sao chép và gửi mật khẩu tạm này cho học sinh. Học sinh nên đổi mật khẩu sau khi đăng nhập.');
             } catch (err) {
                 console.error('Create student account failed:', err);
-                if (secondaryUser) { try { await secondaryUser.delete(); } catch (cleanupErr) { console.warn(cleanupErr); } }
-                const msg = err.code === 'auth/email-already-in-use' ? 'Username này đã được sử dụng.' : (err.message || 'Không thể tạo tài khoản học sinh.');
-                showToast(msg, 'error');
+                showToast(err.message || 'Không thể tạo tài khoản học sinh.', 'error');
             } finally {
                 if (button) { button.disabled = false; button.innerHTML = '<i class="fa-solid fa-user-plus mr-1"></i>Tạo tài khoản'; }
             }
@@ -6761,14 +6748,13 @@ function getQuizAccessStatus(quiz, options = {}) {
                             </div>
                         </div>
 
-                        <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
-                            <input id="new-student-username" required minlength="3" maxlength="30" pattern="[a-z0-9._-]+" autocomplete="off" placeholder="Tên đăng nhập (3–30 ký tự)" aria-label="Tên đăng nhập học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
-                            <input id="new-student-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Mật khẩu (ít nhất 8 ký tự)" aria-label="Mật khẩu cấp cho học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
+                        <form onsubmit="createManagedStudent(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/70">
+                            <input id="new-student-username" type="text" required maxlength="50" autocomplete="off" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
                             <select id="new-student-class" required aria-label="Lớp của học sinh" class="px-3 py-2 border border-slate-200 rounded-xl text-xs sm:text-sm bg-white">
                                 ${ownedClasses.length > 0 ? ownedClasses.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') : '<option value="">Hãy tạo lớp trước...</option>'}
                             </select>
                             <button type="submit" ${ownedClasses.length === 0 ? 'disabled' : ''} class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-user-plus"></i><span>Tạo tài khoản</span></button>
-                            <p class="sm:col-span-2 lg:col-span-4 text-[11px] text-slate-500">Tài khoản sẽ được tạo trên Firebase và tự động xếp vào lớp đã chọn. Mật khẩu được cấp riêng cho học sinh.</p>
+                            <p class="sm:col-span-3 text-[11px] text-slate-500">Chỉ cần nhập tên đăng nhập. Hệ thống tự tạo mật khẩu tạm an toàn; sau khi tạo, giáo viên gửi mật khẩu tạm cho học sinh.</p>
                         </form>
 
                         <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
