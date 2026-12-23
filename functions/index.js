@@ -155,7 +155,9 @@ function usernameToEmailAlias(value) {
 }
 
 function isValidUsername(value) {
-  return value.length > 0 && value.length <= 80 && !/[\u0000-\u001F\u007F]/.test(value);
+  return value.length > 0 && value.length <= 80
+    && !value.includes("/")
+    && !/[\u0000-\u001F\u007F]/.test(value);
 }
 
 export function validateManagedUser(input) {
