@@ -124,7 +124,16 @@ function writingQuizForStudent(quizId) {
         && request.resource.data.mustChangePassword == true
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid
       );
-      allow update, delete: if false;
+      // A student may only clear the one-time password-change flag on their own profile.
+      // Identity, role, class assignment, and ownership fields remain immutable to clients.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && resource.data.role == "student"
+        && resource.data.status == "active"
+        && resource.data.mustChangePassword == true
+        && request.resource.data.mustChangePassword == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["mustChangePassword"]);
+      allow delete: if false;
     }
 
     match /usernames/{username} {
