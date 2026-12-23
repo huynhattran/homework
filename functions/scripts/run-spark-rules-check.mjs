@@ -265,7 +265,8 @@ try {
   await assertSucceeds(setDoc(doc(studentA, "submissions", "practice-a"), {
     studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
     quizId: "quiz-a", score: 9, userAnswers: { q1: "A" },
-    totalQuestions: 1, submittedAt: new Date(), practiceOnly: true
+    totalQuestions: 1, submittedAt: new Date(), practiceOnly: true,
+    antiCheat: { tabSwitchCount: 0, totalAwayMs: 0, fullscreenExits: 0, pasteCount: 0, events: [] }
   }));
   await assertFails(setDoc(doc(studentA, "submissions", "practice-extra"), {
     studentUid: "student-a", teacherUid: "teacher-a", categoryId: "class-a",
