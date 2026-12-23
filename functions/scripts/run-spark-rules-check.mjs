@@ -4,7 +4,7 @@ import {
   initializeTestEnvironment, assertFails, assertSucceeds
 } from "@firebase/rules-unit-testing";
 import {
-  collection, doc, getDoc, getDocs, query, setDoc, where
+  collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch
 } from "firebase/firestore";
 
 const projectId = "demo-eduquiz-spark-rules";
@@ -95,6 +95,45 @@ try {
     where("teacherUid", "==", "teacher-a"), where("createdBy", "==", "teacher-a"))));
   await assertFails(setDoc(doc(studentA, "users", "student-a"), { role: "teacher" }));
   await assertFails(setDoc(doc(studentA, "users", "forged"), { role: "teacher", status: "active" }));
+
+  // Spark student provisioning: atomically create a student profile and username reservation.
+  const studentProvisionBatch = writeBatch(teacherA);
+  studentProvisionBatch.set(doc(teacherA, "users", "student-created"), {
+    uid: "student-created", username: "Lớp 10 - An", name: "Lớp 10 - An",
+    fullName: "Lớp 10 - An", role: "student", status: "active",
+    classId: "class-a", teacherUid: "teacher-a", createdBy: "teacher-a",
+    authProvider: "password", mustChangePassword: true
+  });
+  studentProvisionBatch.set(doc(teacherA, "usernames", "Lớp 10 - An"), {
+    uid: "student-created", username: "Lớp 10 - An", classId: "class-a",
+    teacherUid: "teacher-a", createdBy: "teacher-a", status: "active"
+  });
+  await assertSucceeds(studentProvisionBatch.commit());
+
+  const forgedStudentBatch = writeBatch(teacherA);
+  forgedStudentBatch.set(doc(teacherA, "users", "student-forged"), {
+    uid: "student-forged", username: "forged", name: "Forged", fullName: "Forged",
+    role: "admin", status: "active", classId: "class-a", teacherUid: "teacher-a",
+    createdBy: "teacher-a", authProvider: "password", mustChangePassword: true
+  });
+  forgedStudentBatch.set(doc(teacherA, "usernames", "forged"), {
+    uid: "student-forged", username: "forged", classId: "class-a",
+    teacherUid: "teacher-a", createdBy: "teacher-a", status: "active"
+  });
+  await assertFails(forgedStudentBatch.commit());
+
+  const crossClassStudentBatch = writeBatch(teacherA);
+  crossClassStudentBatch.set(doc(teacherA, "users", "student-cross-class"), {
+    uid: "student-cross-class", username: "cross-class", name: "Cross class",
+    fullName: "Cross class", role: "student", status: "active",
+    classId: "class-b", teacherUid: "teacher-a", createdBy: "teacher-a",
+    authProvider: "password", mustChangePassword: true
+  });
+  crossClassStudentBatch.set(doc(teacherA, "usernames", "cross-class"), {
+    uid: "student-cross-class", username: "cross-class", classId: "class-b",
+    teacherUid: "teacher-a", createdBy: "teacher-a", status: "active"
+  });
+  await assertFails(crossClassStudentBatch.commit());
 
   // Teacher class ownership and immutable ownership metadata.
   await assertSucceeds(setDoc(doc(teacherA, "categories", "class-a-new"), {
