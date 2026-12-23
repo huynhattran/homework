@@ -7552,12 +7552,12 @@ function getQuizAccessStatus(quiz, options = {}) {
                         <span class="shrink-0 inline-flex items-center gap-2 text-xs font-bold text-slate-500 group-hover:text-amber-700">${materials.length} mục <i class="fa-solid fa-chevron-right"></i></span>
                     </button>
                 </div>`;
+            const workspaceOverview = workspace === 'overview' && activeTab === 'quizzes';
             const mainWorkspace = `<div class="space-y-4">
                 <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div><p class="text-[11px] font-bold uppercase tracking-[.14em] text-blue-600">TỔNG QUAN LỚP HỌC</p><h3 class="mt-1 text-base sm:text-lg font-extrabold text-slate-800">Hoạt động và quản lý lớp</h3><p class="mt-1 text-xs text-slate-500">Truy cập trực tiếp các công cụ giảng dạy, không cần chọn không gian.</p></div>
+                        <div><p class="text-[11px] font-bold uppercase tracking-[.14em] text-blue-600">TỔNG QUAN LỚP HỌC</p><h3 class="mt-1 text-base sm:text-lg font-extrabold text-slate-800">Hoạt động và quản lý lớp</h3><p class="mt-1 text-xs text-slate-500">Chọn đúng khu vực để quản lý từng loại bài kiểm tra.</p></div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="openTeacherEditorView(null)" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition"><i class="fa-solid fa-plus"></i>Tạo bài kiểm tra</button>
                             <button type="button" onclick="openTeacherStudentManagerForClass('${cat.id}')" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"><i class="fa-solid fa-user-gear"></i>Quản lý học sinh</button>
                         </div>
                     </div>
@@ -7569,11 +7569,32 @@ function getQuizAccessStatus(quiz, options = {}) {
                     </div>
                 </section>
                 <nav class="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1.5" aria-label="Điều hướng quản lý lớp">
-                    <button type="button" onclick="switchTeacherClassTab('quizzes')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'quizzes' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-clipboard-list mr-1.5"></i>Bài kiểm tra</button>
+                    <button type="button" onclick="returnTeacherClassOverview()" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${workspaceOverview ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-layer-group mr-1.5"></i>Không gian làm việc</button>
                     <button type="button" onclick="switchTeacherClassTab('students')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'students' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-users mr-1.5"></i>Học sinh</button>
-                    <button type="button" onclick="switchTeacherClassTab('assignments')" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'assignments' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-book-open mr-1.5"></i>Bài tập & tài liệu</button>
+                    <button type="button" onclick="openTeacherClassAssignments()" class="rounded-lg px-4 py-2.5 text-xs font-bold transition ${activeTab === 'assignments' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"><i class="fa-solid fa-book-open mr-1.5"></i>Bài tập & tài liệu</button>
                 </nav>
-                ${activeSectionHtml}
+                ${workspaceOverview ? `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <button type="button" onclick="openTeacherClassWorkspace('writing')" class="group min-h-[190px] rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                            <div class="flex items-center justify-between"><span class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 text-lg"><i class="fa-solid fa-pen-nib"></i></span><span class="rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700">${writingQuizzes.length} bài kiểm tra</span></div>
+                            <h3 class="mt-5 text-lg font-extrabold text-slate-800">Quản lý bài kiểm tra IELTS Writing</h3>
+                            <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Tạo đề Writing, quản lý bài viết đã giao, bài nộp và kết quả chấm.</p>
+                            <span class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-indigo-700">Vào khu vực IELTS Writing <i class="fa-solid fa-arrow-right transition-transform group-hover:translate-x-1"></i></span>
+                        </button>
+                        <button type="button" onclick="openTeacherClassWorkspace('mcq')" class="group min-h-[190px] rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+                            <div class="flex items-center justify-between"><span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700 text-lg"><i class="fa-solid fa-list-check"></i></span><span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">${mcqQuizzes.length} bài kiểm tra</span></div>
+                            <h3 class="mt-5 text-lg font-extrabold text-slate-800">Quản lý bài kiểm tra Trắc nghiệm</h3>
+                            <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Tạo đề trắc nghiệm, quản lý ngân hàng đề, lượt làm và kết quả.</p>
+                            <span class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-blue-700">Vào khu vực Trắc nghiệm <i class="fa-solid fa-arrow-right transition-transform group-hover:translate-x-1"></i></span>
+                        </button>
+                    </div>
+                ` : workspace !== 'overview' && activeTab === 'quizzes' ? `
+                    <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                        <div><p class="text-[11px] font-bold uppercase tracking-wider ${workspace === 'writing' ? 'text-indigo-600' : 'text-blue-600'}">KHÔNG GIAN QUẢN LÝ</p><h3 class="text-base font-extrabold text-slate-800">${workspace === 'writing' ? 'IELTS Writing' : 'Trắc nghiệm'}</h3></div>
+                        <button type="button" onclick="returnTeacherClassOverview()" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"><i class="fa-solid fa-arrow-left mr-1"></i>Hai khu vực</button>
+                    </div>
+                    ${activeSectionHtml}
+                ` : activeSectionHtml}
             </div>`;
             const studentSidebarRows = classStudents.length ? classStudents.map(u => `
                 <div class="flex items-center gap-2 rounded-xl border border-slate-100 px-2.5 py-2.5">
