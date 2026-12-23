@@ -67,3 +67,10 @@ test("managed account creation cannot fall back to browser-side account provisio
   assert.match(studentFlow, /!USE_SERVER_ACCOUNT_PROVISIONING/);
   assert.match(studentFlow, /createManagedUserViaFunction/);
 });
+
+test("student account creation obtains auth and App Check credentials concurrently", () => {
+  const requestHelper = sectionBetween("async function createManagedUserViaFunction", "async function createFirebaseManagedAccount");
+  assert.match(requestHelper, /Promise\.all\(\[/);
+  assert.match(requestHelper, /currentUser\.getIdToken\(\)/);
+  assert.match(requestHelper, /getFirebaseAppCheckToken\(\)/);
+});
