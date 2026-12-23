@@ -165,12 +165,35 @@ function writingQuizForStudent(quizId) {
       allow get: if isTeacher() && resource.data.teacherUid == request.auth.uid;
       // A teacher may release a student login only by marking its reservation inactive.
       // Keep the username document to prevent another account from claiming the same login.
-      allow update: if isTeacher()
+      allow update: if (
+        // Existing active username: teacher may only deactivate it.
+        isTeacher()
         && resource.data.teacherUid == request.auth.uid
         && resource.data.createdBy == request.auth.uid
         && resource.data.status == "active"
         && request.resource.data.status == "inactive"
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+      ) || (
+        // Reuse a previously deactivated username for a new student
+        // created by the same teacher, with both documents written atomically.
+        isTeacher()
+        && resource.data.teacherUid == request.auth.uid
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.status == "inactive"
+        && request.resource.data.username == username
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == "active"
+        && request.resource.data.uid is string
+        && request.resource.data.classId is string
+        && ownsClass(request.resource.data.classId)
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.uid == request.resource.data.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.username == username
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == "student"
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.teacherUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.classId == request.resource.data.classId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["uid","classId","status","createdAt"])
+      );
       allow list, delete: if false;
     }
 
