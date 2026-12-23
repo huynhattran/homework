@@ -7573,18 +7573,12 @@ function getQuizAccessStatus(quiz, options = {}) {
                 </div>`).join('') : '<div class="rounded-xl border border-dashed border-slate-300 px-3 py-7 text-center text-xs text-slate-400">Chưa có học sinh trong lớp.</div>';
 
             container.innerHTML = `
-                <div class="class-workspace-viewport fixed inset-x-0 top-14 bottom-3 z-10 overflow-hidden flex flex-col gap-3 px-4 sm:px-[22px] pb-0">
-                    <header class="flex flex-wrap items-center justify-between gap-3 shrink-0 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="w-9 h-9 shrink-0 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 inline-flex items-center justify-center transition" title="Danh sách lớp" aria-label="Quay lại danh sách lớp"><i class="fa-solid fa-arrow-left"></i></button>
-                            <div class="min-w-0"><p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Bảng điều khiển lớp học</p><h2 class="truncate text-lg sm:text-xl font-extrabold text-slate-800">${escapeHtml(cat.name)}</h2></div>
-                        </div>
-                        <div class="flex items-center gap-2 text-xs">
-                            <span class="rounded-lg bg-blue-50 px-3 py-2 font-semibold text-blue-700"><i class="fa-solid fa-users mr-1.5"></i>${classStudents.length} học sinh</span>
-                            <span class="hidden sm:inline-flex rounded-lg bg-slate-100 px-3 py-2 font-semibold text-slate-600"><i class="fa-solid fa-file-lines mr-1.5"></i>${classQuizzes.length} bài kiểm tra</span>
-                        </div>
-                    </header>
-                    <div class="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-4 items-stretch flex-1 min-h-0">
+                <div class="class-workspace-viewport fixed inset-x-0 top-14 bottom-3 z-10 overflow-hidden flex flex-col gap-2 px-3 sm:px-4 pb-0">
+                    <div class="flex items-center gap-2 shrink-0 min-h-0" aria-label="Thông tin lớp">
+                        <button type="button" onclick="goBackOrNavigate('teacher_categories')" class="w-8 h-8 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 inline-flex items-center justify-center transition" title="Danh sách lớp" aria-label="Quay lại danh sách lớp"><i class="fa-solid fa-arrow-left"></i></button>
+                        <h2 class="truncate text-base sm:text-lg font-extrabold text-slate-800">${escapeHtml(cat.name)}</h2>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0">
                         <aside class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col min-h-0 overflow-hidden">
                             <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                                 <div><h3 class="font-extrabold text-slate-800">Danh sách học sinh</h3><p class="text-xs text-slate-500 mt-0.5">${classStudents.length} thành viên</p></div>
@@ -7593,7 +7587,7 @@ function getQuizAccessStatus(quiz, options = {}) {
                             <button type="button" onclick="openTeacherStudentManagerForClass('${cat.id}')" class="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-2.5 text-xs font-bold text-white transition"><i class="fa-solid fa-user-gear"></i>Quản lý học sinh</button>
                             <div class="mt-3 space-y-2 flex-1 min-h-0 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${studentSidebarRows}</div>
                         </aside>
-                        <main class="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/50 p-4 sm:p-6 h-full min-h-0 overflow-y-auto">
+                        <main class="min-w-0 rounded-xl border border-slate-200 bg-slate-50/50 p-2 sm:p-3 h-full min-h-0 overflow-y-auto">
                             ${workspace === 'overview' ? `
                                 <div class="mb-5"><h3 class="text-base font-extrabold text-slate-800">Không gian làm việc</h3><p class="mt-1 text-xs sm:text-sm text-slate-500">Chọn khu vực bạn muốn quản lý trong lớp ${escapeHtml(cat.name)}.</p></div>
                             ` : ''}
