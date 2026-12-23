@@ -5137,7 +5137,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 return;
             }
             const raw = String(textarea?.value || '');
-            const names = raw.split(/\\r?\\n/).map(v => v.trim()).filter(Boolean);
+            const names = raw.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
             const unique = [...new Set(names)];
             if (!unique.length) {
                 showToast('Hãy nhập ít nhất một tên đăng nhập, mỗi tên một dòng.', 'error');
@@ -5151,7 +5151,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                 showToast('Tính năng tạo tài khoản học sinh hiện đang tạm khóa.', 'error');
                 return;
             }
-            const invalid = unique.filter(v => v.length > 80 || v.includes('/') || /[\\u0000-\\u001F\\u007F]/.test(v));
+            const invalid = unique.filter(v => v.length > 80 || v.includes('/') || /[\u0000-\u001F\u007F]/.test(v));
             if (invalid.length) {
                 showToast('Có tên đăng nhập quá dài hoặc chứa ký tự không hợp lệ: ' + invalid.slice(0, 3).join(', '), 'error');
                 return;
@@ -5188,11 +5188,11 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
                         failures.push(username + ': ' + (err.message || 'Lỗi không xác định'));
                     }
                 }
-                if (textarea) textarea.value = failures.length ? failures.map(x => x.split(':')[0]).join('\\n') : '';
+                if (textarea) textarea.value = failures.length ? failures.map(x => x.split(':')[0]).join('\n') : '';
                 if (status) status.textContent = 'Hoàn tất: tạo thành công ' + createdCount + '/' + queue.length + ' tài khoản. ' + (failures.length ? failures.length + ' tài khoản lỗi (danh sách còn lại trong ô nhập).' : '');
                 renderCurrentView();
                 showToast('Đã tạo ' + createdCount + '/' + queue.length + ' tài khoản học sinh.', failures.length ? 'info' : 'success');
-                if (failures.length) window.alert('Tạo thành công: ' + createdCount + '\\nChưa tạo được: \\n' + failures.join('\\n'));
+                if (failures.length) window.alert('Tạo thành công: ' + createdCount + '\nChưa tạo được: \n' + failures.join('\n'));
             } finally {
                 if (button) button.disabled = false;
                 if (textarea) textarea.disabled = false;
