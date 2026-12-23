@@ -5202,14 +5202,36 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         async function moveManagedStudent(username, classId) {
             if (!classId || !(state.role === 'teacher' && state.isTeacherAuthenticated && firebaseAuth.currentUser)) return;
             const student = state.users.find(u => u.username === username);
-            const targetClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
-            if (!student?.uid || !targetClass) { showToast('Chỉ được xếp học sinh vào lớp do mày quản lý.', 'error'); renderCurrentView(); return; }
+            const targetClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser?.uid);
+            if (!student?.uid || !targetClass) { showToast('Chỉ được chuyển học sinh vào lớp do bạn quản lý.', 'error'); renderCurrentView(); return; }
+            if (String(student.classId) === String(classId)) return;
             try {
-                if (!USE_SERVER_DATA_FLOW) throw new Error('Backend quản lý lớp chưa được triển khai.');
-                await moveStudentToClassViaFunction(student.uid, classId);
-                student.classId = classId; saveUsers();
+                const teacherUid = firebaseAuth.currentUser.uid;
+                const profileRef = firestoreDb.collection('users').doc(String(student.uid));
+                const usernameRef = firestoreDb.collection('usernames').doc(String(student.username));
+                const [profileSnap, usernameSnap, classSnap] = await Promise.all([
+                    profileRef.get(), usernameRef.get(),
+                    firestoreDb.collection('categories').doc(String(classId)).get()
+                ]);
+                if (!classSnap.exists || classSnap.data()?.ownerUid !== teacherUid) throw new Error('Lớp đích không thuộc quyền quản lý của bạn.');
+                if (!profileSnap.exists) throw new Error('Không tìm thấy hồ sơ học sinh trên Firebase.');
+                const profile = profileSnap.data() || {};
+                if (profile.role !== 'student' || profile.status !== 'active' ||
+                    profile.teacherUid !== teacherUid || profile.createdBy !== teacherUid) {
+                    throw new Error('Hồ sơ học sinh không thuộc quyền quản lý của bạn hoặc đã bị vô hiệu hóa.');
+                }
+                if (usernameSnap.exists && usernameSnap.data()?.uid !== student.uid) throw new Error('Tên đăng nhập không khớp hồ sơ học sinh.');
+                const batch = firestoreDb.batch();
+                batch.update(profileRef, { classId: String(classId) });
+                if (usernameSnap.exists) batch.update(usernameRef, { classId: String(classId) });
+                await batch.commit();
+                student.classId = String(classId);
+                saveUsers();
                 showToast('Đã chuyển lớp và đồng bộ lên Firebase.', 'success');
-            } catch (err) { console.error(err); showToast('Không thể chuyển lớp: ' + (err.message || 'lỗi Firestore'), 'error'); }
+            } catch (err) {
+                console.error('Move student failed:', err);
+                showToast('Không thể chuyển lớp: ' + (err.message || 'lỗi Firestore. Hãy kiểm tra Rules đã xuất bản.'), 'error');
+            }
             renderCurrentView();
         }
         function switchTeacherClassTab(tab) {
@@ -7031,12 +7053,10 @@ function getQuizAccessStatus(quiz, options = {}) {
                                     : `<span class="text-xs text-slate-400">Chưa xếp lớp</span>`}
                             </td>
                             <td class="py-3 px-4 text-right">
-                                ${USE_SERVER_DATA_FLOW ? `
-                                    <select onchange="moveManagedStudent('${u.username}', this.value)" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white max-w-[180px]">
-                                        <option value="">Chuyển lớp...</option>
-                                        ${ownedClasses.map(c => `<option value="${c.id}" ${u.classId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-                                    </select>
-                                ` : '<span class="text-xs text-slate-400">Chỉ xem</span>'}
+                                <select onchange="moveManagedStudent('${u.username}', this.value)" class="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white max-w-[180px]">
+                                    <option value="">Chuyển lớp...</option>
+                                    ${ownedClasses.map(c => `<option value="${c.id}" ${u.classId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                                </select>
                             </td>
                         </tr>
                     `;
