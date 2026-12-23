@@ -7552,7 +7552,14 @@ function getQuizAccessStatus(quiz, options = {}) {
 .workspace-assessment-stack { flex:1 1 auto !important; min-height:0 !important; grid-template-rows:minmax(0,1fr) !important; }
 .workspace-assessment-stack { margin-bottom:0 !important; height:calc(100% - 12px) !important; }
 .workspace-assessment-panel { display:flex !important; flex-direction:column !important; min-height:0 !important; height:100% !important; }
+.workspace-assessment-panel > .flex.flex-wrap.items-center.justify-between { padding:8px 12px !important; gap:8px !important; min-height:52px !important; }
+.workspace-assessment-panel > .flex.flex-wrap.items-center.justify-between .w-10.h-10 { width:32px !important; height:32px !important; flex:0 0 32px !important; }
+.workspace-assessment-panel > .flex.flex-wrap.items-center.justify-between h3 { font-size:13px !important; line-height:1.2 !important; }
+.workspace-assessment-panel > .flex.flex-wrap.items-center.justify-between p { font-size:10px !important; line-height:1.2 !important; margin-top:2px !important; }
+.workspace-assessment-panel > .flex.flex-wrap.items-center.justify-between > button { padding:7px 10px !important; font-size:11px !important; }
 .workspace-assessment-panel > .overflow-x-auto { flex:1 1 auto !important; min-height:0 !important; overflow:auto !important; }
+.workspace-assessment-panel > .overflow-x-auto thead th { padding:7px 10px !important; font-size:10px !important; line-height:1.2 !important; }
+.workspace-assessment-panel > .overflow-x-auto tbody td { padding-top:10px !important; padding-bottom:10px !important; }
 @media (max-width: 767px) {
   .workspace-assessment-stack { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:auto !important; flex:0 0 auto !important; }
   .workspace-assessment-panel { min-height:300px !important; height:auto !important; }
