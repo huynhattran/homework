@@ -56,6 +56,11 @@ jobs:
         run: npm run test:functions --prefix functions
       - name: Check inline frontend JavaScript syntax
         run: node scripts/check-inline-js.mjs
+      - name: Build Firebase compatibility bundle for browser tests
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund --prefix functions esbuild@0.24.0
+          mkdir -p functions/vendor
+          functions/node_modules/.bin/esbuild functions/firebase-compat-entry.js --bundle --format=iife --platform=browser --outfile=functions/vendor/firebase-compat.js
       - name: Install Chromium for browser smoke tests
         run: npm exec --prefix functions -- playwright install --with-deps chromium
       - name: Run browser smoke tests
