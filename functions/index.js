@@ -138,18 +138,24 @@ function normalizeUsername(value) {
 }
 
 function usernameToEmailAlias(value) {
-  return normalizeUsername(value).normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  const normalized = normalizeUsername(value);
+  const alias = normalized.normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
     .replace(/[^a-z0-9._-]+/g, ".")
-    .replace(/\.{2,}/g, ".")
+    .replace(/\\.{2,}/g, ".")
     .replace(/^[._-]+|[._-]+$/g, "")
     .slice(0, 50);
+  let hash = 2166136261;
+  for (const byte of Buffer.from(normalized, "utf8")) {
+    hash ^= byte;
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return alias || `user-${hash.toString(36)}`;
 }
 
 function isValidUsername(value) {
-  return value.length > 0 && value.length <= 50 && !/[\/\u0000-\u001F\u007F]/.test(value)
-    && usernameToEmailAlias(value).length > 0;
+  return value.length > 0 && value.length <= 80 && !/[\\u0000-\\u001F\\u007F]/.test(value);
 }
 
 export function validateManagedUser(input) {
