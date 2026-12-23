@@ -127,13 +127,23 @@ function writingQuizForStudent(quizId) {
       );
       // A student may only clear the one-time password-change flag on their own profile.
       // Identity, role, class assignment, and ownership fields remain immutable to clients.
-      allow update: if signedIn()
+      allow update: if (
+        signedIn()
         && request.auth.uid == uid
         && resource.data.role == "student"
         && resource.data.status == "active"
         && resource.data.mustChangePassword == true
         && request.resource.data.mustChangePassword == false
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["mustChangePassword"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["mustChangePassword"])
+      ) || (
+        isTeacher()
+        && resource.data.role == "student"
+        && resource.data.status == "active"
+        && resource.data.teacherUid == request.auth.uid
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == "inactive"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+      );
       allow delete: if false;
     }
 
@@ -153,7 +163,15 @@ function writingQuizForStudent(quizId) {
         && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.username == username
         && getAfter(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == "student";
       allow get: if isTeacher() && resource.data.teacherUid == request.auth.uid;
-      allow list, update, delete: if false;
+      // A teacher may release a student login only by marking its reservation inactive.
+      // Keep the username document to prevent another account from claiming the same login.
+      allow update: if isTeacher()
+        && resource.data.teacherUid == request.auth.uid
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.status == "active"
+        && request.resource.data.status == "inactive"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]);
+      allow list, delete: if false;
     }
 
     match /categories/{classId} {
