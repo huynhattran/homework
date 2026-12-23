@@ -36,9 +36,18 @@ test("rejects short passwords", () => {
   }).error, "Password must be 8–128 characters");
 });
 
-test("rejects invalid usernames and roles", () => {
+test("accepts free-form usernames and rejects unsafe paths or roles", () => {
+  const freeForm = validateManagedUser({
+    username: "Lớp 10 - An",
+    name: "Student One",
+    password: "a-secure-password",
+    role: "student",
+    classId: "class_01"
+  });
+  assert.equal(freeForm.username, "lớp 10 - an");
+  assert.equal(freeForm.role, "student");
   assert.equal(validateManagedUser({
-    username: "bad name",
+    username: "bad/name",
     name: "Student One",
     password: "a-secure-password",
     role: "student",
