@@ -3666,10 +3666,10 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         function eduQuizInternalEmail(username) {
             const normalized = String(username || '').trim().toLowerCase();
             const alias = normalized.normalize('NFD')
-                .replace(/[\\u0300-\\u036f]/g, '')
+                .replace(/[\u0300-\u036f]/g, '')
                 .replace(/[đĐ]/g, 'd')
                 .replace(/[^a-z0-9._-]+/g, '.')
-                .replace(/\\.{2,}/g, '.')
+                .replace(/\.{2,}/g, '.')
                 .replace(/^[._-]+|[._-]+$/g, '')
                 .slice(0, 50);
             let fallback = 2166136261;
@@ -4844,7 +4844,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             const classId = document.getElementById('new-student-class')?.value || '';
             const button = e?.submitter || document.querySelector('form[onsubmit="createManagedStudent(event)"] button');
             const ownedClass = state.categories.find(c => c.id === classId && c.ownerUid === state.currentUser.uid);
-            if (!username || username.length > 50 || /[\/\u0000-\u001F\u007F]/.test(username) || !ownedClass) {
+            if (!username || username.length > 80 || /[\u0000-\u001F\u007F]/.test(username) || !ownedClass) {
                 showToast('Vui lòng nhập tên đăng nhập (tối đa 80 ký tự) và chọn lớp do bạn tạo.', 'error'); return;
             }
             if (!USE_SERVER_ACCOUNT_PROVISIONING) {
