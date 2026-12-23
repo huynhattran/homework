@@ -63,21 +63,21 @@ test("Spark student provisioning uses secondary Auth and class-scoped atomic Fir
   assert.match(html, /function getSparkProvisioningAuth/);
   assert.match(html, /function createManagedStudentViaSpark/);
   assert.match(html, /createUserWithEmailAndPassword/);
-  assert.match(html, /firebase\\.initializeApp\\(firebaseConfig, appName\\)/);
-  assert.match(html, /batch\\.set\\(firestoreDb\\.collection\\('users'\\)/);
-  assert.match(html, /batch\\.set\\(firestoreDb\\.collection\\('usernames'\\)/);
+  assert.match(html, /firebase\.initializeApp\(firebaseConfig, appName\)/);
+  assert.match(html, /batch\.set\(firestoreDb\.collection\('users'\)/);
+  assert.match(html, /batch\.set\(firestoreDb\.collection\('usernames'\)/);
   assert.match(html, /role: 'student'/);
-  assert.match(html, /teacherUid: teacher\\.uid/);
-  assert.match(html, /await batch\\.commit\\(\\)/);
-  assert.doesNotMatch(html, /\\.password\\s*===\\s*password/);
-  assert.doesNotMatch(html, /teacherAccounts\\.find/);
+  assert.match(html, /teacherUid: teacher\.uid/);
+  assert.match(html, /await batch\.commit\(\)/);
+  assert.doesNotMatch(html, /\.password\s*===\s*password/);
+  assert.doesNotMatch(html, /teacherAccounts\.find/);
   assert.match(html, /practiceOnly: true/);
   assert.match(html, /async function getTeacherMaterialsFromFirestore/);
   assert.match(html, /async function getStudentMaterialsFromFirestore/);
   assert.match(html, /async function createTeacherClassInFirestore/);
   assert.match(html, /async function updateTeacherClassInFirestore/);
-  assert.match(html, /ownerUid: authUser\\.uid/);
-  assert.match(html, /createdBy: authUser\\.uid/);
+  assert.match(html, /ownerUid: authUser\.uid/);
+  assert.match(html, /createdBy: authUser\.uid/);
 });
 
 test("Spark student management view does not offer class moves without trusted backend", () => {
@@ -117,7 +117,7 @@ test("Spark class writes derive ownership from Firebase Auth and cannot alter ow
 
 
 test("Firebase compatibility bundle includes App Check support for server-backed transports", () => {
-  assert.match(firebaseCompat, /firebase\\/compat\\/app-check/);
+  assert.match(firebaseCompat, /firebase\/compat\/app-check/);
   assert.match(html, /ReCaptchaEnterpriseProvider/);
   assert.match(html, /getFirebaseAppCheckToken/);
   assert.match(html, /X-Firebase-AppCheck/);
@@ -155,7 +155,7 @@ test("Spark teacher quiz publishing separates unpublished metadata from question
 
 test("Spark materials remain read-only while teachers can provision students without Cloud Functions", () => {
   assert.match(html, /tài liệu hiện chỉ đọc metadata đã có/);
-  assert.match(html, /USE_SPARK_CLIENT_ACCOUNT_PROVISIONING\\s*=\\s*true/);
+  assert.match(html, /USE_SPARK_CLIENT_ACCOUNT_PROVISIONING\s*=\s*true/);
   assert.match(html, /createManagedStudentViaSpark/);
   assert.match(html, /Firebase Spark miễn phí/);
   assert.match(html, /Chỉ đọc/);
