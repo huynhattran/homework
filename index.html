@@ -469,7 +469,7 @@
         [class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"] { font-size:13px!important; }
         button,a,label,select,summary,[role="button"] { min-height:44px; }
         button,a,[role="button"] { touch-action:manipulation; }
-.theme-control{min-height:44px;padding:0 32px 0 10px;border:1px solid var(--border);border-radius:10px;background-color:var(--surface);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235C6769' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px;color:var(--text);font-size:13px;cursor:pointer}
+.theme-control-wrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}.theme-control{min-height:44px;min-width:112px;padding:0 36px 0 10px!important;border:1px solid var(--border);border-radius:10px;background-color:var(--surface)!important;background-image:none!important;color:var(--text);font-size:13px;cursor:pointer;-webkit-appearance:none!important;appearance:none!important}.theme-control-arrow{position:absolute;right:11px;top:50%;width:14px;height:14px;transform:translateY(-50%);color:var(--text);opacity:.85;pointer-events:none}
         @media(max-width:639px){#modal-container{padding:0 0 env(safe-area-inset-bottom,0px)!important}#modal-content{width:100%;max-width:none;max-height:88dvh!important;overflow-y:auto;border-radius:10px 10px 0 0!important;padding:20px!important}#app-header>div{height:auto;min-height:56px}#app-container{padding-top:16px}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
     
@@ -2647,7 +2647,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             </div>
 
             <!-- Header Right Action Controls -->
-            <div class="flex items-center gap-2 sm:gap-3"><select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select><div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"></div></div>
+            <div class="flex items-center gap-2 sm:gap-3"><span class="theme-control-wrap"><select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select><svg class="theme-control-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><div id="header-auth-section" class="flex items-center gap-2 sm:gap-3"></div></div>
         </div>
     </header>
 
@@ -2721,7 +2721,7 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
         }
 
         function getEduQuizThemePreference(){try{return localStorage.getItem('eduquiz_theme')||'system';}catch(e){return 'system';}}
-        function getEduQuizThemeControlHtml(){const p=getEduQuizThemePreference();return '<select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system" '+(p==='system'?'selected':'')+'>Theo hệ thống</option><option value="light" '+(p==='light'?'selected':'')+'>Sáng</option><option value="dark" '+(p==='dark'?'selected':'')+'>Tối</option></select>';}
+        function getEduQuizThemeControlHtml(){const p=getEduQuizThemePreference();return '<span class="theme-control-wrap"><select class="theme-control" aria-label="Chế độ giao diện" onchange="setEduQuizTheme(this.value)"><option value="system" '+(p==='system'?'selected':'')+'>Theo hệ thống</option><option value="light" '+(p==='light'?'selected':'')+'>Sáng</option><option value="dark" '+(p==='dark'?'selected':'')+'>Tối</option></select><svg class="theme-control-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>';}
         function applyEduQuizTheme(){const p=getEduQuizThemePreference();const d=p==='dark'||(p==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',!!d);document.documentElement.dataset.themePreference=p;document.documentElement.style.colorScheme=d?'dark':'light';const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',d?'#121718':'#F6F7F7');document.querySelectorAll('.theme-control').forEach(el=>{el.value=p;});}
         function setEduQuizTheme(p){if(!['system','light','dark'].includes(p))p='system';try{localStorage.setItem('eduquiz_theme',p);}catch(e){}applyEduQuizTheme();}
         if(window.matchMedia){const q=window.matchMedia('(prefers-color-scheme: dark)');const onChange=()=>{if(getEduQuizThemePreference()==='system')applyEduQuizTheme();};if(q.addEventListener)q.addEventListener('change',onChange);else if(q.addListener)q.addListener(onChange);}
