@@ -22,6 +22,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js for frontend validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check inline application JavaScript syntax
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import vm from "node:vm";
+            const html = readFileSync("index.html", "utf8");
+            const marker = "<!-- MAIN APPLICATION JAVASCRIPT -->";
+            const markerIndex = html.indexOf(marker);
+            if (markerIndex < 0) throw new Error("Main application JavaScript marker missing");
+            const openTag = html.indexOf("<script>", markerIndex);
+            const start = openTag + "<script>".length;
+            const end = html.indexOf("</script>", start);
+            if (openTag < 0 || end < 0) throw new Error("Main application script boundaries invalid");
+            new vm.Script(html.slice(start, end), { filename: "index.html:inline-application" });
+            console.log("Inline application JavaScript syntax: OK");
+          '
+
+      - name: Install browser smoke-test dependencies
+        run: |
+          npm install --no-audit --no-fund --prefix functions
+          npm exec --prefix functions -- playwright install --with-deps chromium
+
+      - name: Verify the app renders in a real browser
+        run: npm run test:browser --prefix functions
+
       - name: Prepare static site
         run: |
           mkdir -p _site
