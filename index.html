@@ -2969,7 +2969,9 @@ html.dark [class*="text-pink-"] { color: #F2857A !important; }
             renderCurrentView();
             initHistoryStack();
             if (resumedQuiz) finishResumeQuiz();
-        }, { once: true });        window.addEventListener('popstate', function(event) {
+        }, { once: true });
+
+        window.addEventListener('popstate', function(event) {
             if (_ignoringNextPop) {
                 _ignoringNextPop = false;
                 return;
